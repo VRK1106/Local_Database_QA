@@ -103,12 +103,19 @@ def _premise_windows(evidence: list[str]) -> list[tuple[int, str, set[str]]]:
     """(chunk index, window text, content words) for each sentence and adjacent sentence pair."""
     windows = []
     for j, chunk in enumerate(evidence):
+        # A leading "[Document title]" line (added at ingestion) is context for every window.
+        title = ""
+        m = re.match(r"\s*\[([^\]\n]{3,160})\]\s*\n", chunk)
+        if m:
+            title, chunk = m.group(1).strip(), chunk[m.end():]
         sents = [_clean(s) for s in _sentences(chunk)]
         sents = [s for s in sents if s]
+        prefix = f"{title}: " if title else ""
         for k, s in enumerate(sents):
-            windows.append((j, s, _content_words(s)))
+            text = prefix + s
+            windows.append((j, text, _content_words(text)))
             if k + 1 < len(sents):
-                pair = f"{s} {sents[k + 1]}"
+                pair = f"{prefix}{s} {sents[k + 1]}"
                 windows.append((j, pair, _content_words(pair)))
     return windows
 

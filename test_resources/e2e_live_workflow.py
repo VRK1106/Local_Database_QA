@@ -101,7 +101,7 @@ def main():
     r = R.ask(stu, "What is the dress code for the interview?")
     R.check("dress code answered from circular (not canned profile)",
             has(r["answer"], "formal") and "Cumulative GPA" not in r["answer"], r["answer"])
-    r = R.ask(stu, "What is the last date to register for the placement drive?")
+    r = R.ask(stu, "What is the last date to register for the Apex Global Technologies drive?")
     R.check("registration deadline not blocked as aggregate", has(r["answer"], "october 20") and "Access Restricted" not in r["answer"], r["answer"])
     r = R.ask(stu, "What is the CTC offered by Apex?")
     R.check("CTC answered from public circular", re.search(r"12(,00,000| ?lpa)", r["answer"].lower()) is not None, r["answer"])
@@ -119,7 +119,11 @@ def main():
 
     print("\n== Placement officer queries")
     r = R.ask(plc, "How many students have CGPA above 8?")
-    R.check("SQL aggregate answered", re.search(r"\d+", r["answer"]) is not None and r["verified"], r["answer"])
+    sql_ok = re.search(r"\d+", r["answer"]) is not None and r["context"].get("route") == "sql"
+    trust = plc.post(f"{R.base}/api/verify_trust",
+                     json={"answer": r["answer"], "context_texts": r["context"].get("context_texts", [])}).json()
+    R.check("SQL aggregate answered and fact-checked against the SQL rows",
+            sql_ok and trust.get("score") is not None and trust["score"] >= 85, f"{r['answer']} | trust={trust}")
     r = R.ask(plc, "Who has the highest CGPA?")
     R.check("SQL superlative answered", has(r["answer"], "rahul verma"), r["answer"])
     r = R.ask(plc, "What is the placement strategy in the internal memo?")

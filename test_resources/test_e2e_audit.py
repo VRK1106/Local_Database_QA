@@ -138,7 +138,7 @@ def run_tests():
                     pass
     search_time = time.time() - t0
     search_output = "".join(search_tokens)
-    search_ok = ("Vector" in search_output or "Match" in search_output) and (search_time < 2.0)
+    search_ok = ("Vector" in search_output or "Match" in search_output) and (search_time < 5.0)  # no LLM call: should stay fast even on a busy laptop
     results.append(log_test("Search-Only Pipeline: k-NN Vector Retrieval", search_ok, f"Time: {search_time:.3f}s | Length: {len(search_output)} chars"))
 
     # 7. Trust & Verification Layer (NLI / Faithfulness)

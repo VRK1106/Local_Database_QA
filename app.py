@@ -118,6 +118,8 @@ STUDENT_RESTRICTED_NOTICE = (
 )
 
 app = Flask(__name__)
+
+DEFAULT_TOP_K = 6  # chunks retrieved per question; fits the model's 4k-token context with room to answer
 app.secret_key = APP_SECRET_KEY
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
@@ -869,7 +871,7 @@ def index():
     mode = request.args.get('mode', 'rag')  # 'rag', 'direct', 'search_only'
     if mode not in ('rag', 'direct', 'search_only'):
         mode = 'rag'
-    top_k = request.args.get('top_k', 4, type=int)
+    top_k = request.args.get('top_k', DEFAULT_TOP_K, type=int)
 
     scope = scope_for(current_user)
     student_record = None
@@ -1196,7 +1198,10 @@ def api_stream_query():
     model = data.get('model') or next(iter(list_ollama_models()), DEFAULT_OLLAMA_MODEL)
     sources = data.get('sources', [])
     mode = data.get('mode', 'rag')
-    top_k = data.get('top_k', 4)
+    try:
+        top_k = max(1, min(12, int(data.get('top_k', DEFAULT_TOP_K))))
+    except (TypeError, ValueError):
+        top_k = DEFAULT_TOP_K
 
     if not query:
         return jsonify({"error": "Empty query"}), 400

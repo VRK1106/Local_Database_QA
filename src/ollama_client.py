@@ -101,24 +101,35 @@ def build_rag_prompt(question: str, context_chunks: list[dict]) -> str:
             break
         context_str += block[:RAG_CONTEXT_CHAR_BUDGET]
 
+    # The grading scale only helps for transcripts; elsewhere the model tends to echo "Grade: ..." lines.
+    grading = ""
+    if any(w in context_str.lower() for w in ("grade", "transcript", "sgpa")):
+        grading = (
+            "GRADING SCALE REFERENCE (for academic transcripts):\n"
+            "- 'O' = Outstanding (10 Points, HIGHEST grade, NOT zero or lowest)\n"
+            "- 'A+' = Excellent (9 Points)\n"
+            "- 'A' = Very Good (8 Points)\n"
+            "- 'B+' = Good (7 Points)\n"
+            "- 'B' = Average (6 Points)\n"
+            "- 'C' / 'P' = Pass (5 Points)\n"
+            "- 'F' / 'U' / 'RA' = Reappear / Fail (0 Points, LOWEST grade)\n\n"
+        )
+
     prompt = (
-        f"You are a strict, authoritative University Placement & Academic QA assistant.\n"
-        f"CRITICAL GROUNDING RULES:\n"
-        f"1. Answer strictly using ONLY the explicit facts and numbers provided in the database text below.\n"
-        f"2. If an exact figure, salary/CTC, deadline, eligibility threshold, or policy is NOT explicitly stated, state clearly: 'This information is not specified in the official placement records provided.'\n"
-        f"3. DO NOT extrapolate, guess, or apply external industry assumptions.\n\n"
-        f"GRADING SCALE REFERENCE (for academic transcripts):\n"
-        f"- 'O' = Outstanding (10 Points, HIGHEST grade, NOT zero or lowest)\n"
-        f"- 'A+' = Excellent (9 Points)\n"
-        f"- 'A' = Very Good (8 Points)\n"
-        f"- 'B+' = Good (7 Points)\n"
-        f"- 'B' = Average (6 Points)\n"
-        f"- 'C' / 'P' = Pass (5 Points)\n"
-        f"- 'F' / 'U' / 'RA' = Reappear / Fail (0 Points, LOWEST grade)\n\n"
+        "You are a strict, authoritative University Placement & Academic QA assistant.\n"
+        "CRITICAL GROUNDING RULES:\n"
+        "1. Answer strictly using ONLY the explicit facts and numbers provided in the database text below.\n"
+        "2. If an exact figure, salary/CTC, deadline, eligibility threshold, or policy is NOT explicitly stated, "
+        "state clearly: 'This information is not specified in the official placement records provided.'\n"
+        "3. DO NOT extrapolate, guess, or apply external industry assumptions.\n"
+        "4. If sources differ, a source about the specific company or drive asked about overrides general "
+        "policy text. Name the source you used.\n\n"
+        f"{grading}"
         f"DATABASE TEXT:\n{context_str.strip()}\n\n"
         f"QUESTION: {question}\n\n"
-        f"INSTRUCTION: Extract the exact answer, grade, criterion, or policy directly from the database text above. Be concise, objective, and precise.\n\n"
-        f"ANSWER:"
+        "INSTRUCTION: Answer in plain sentences using the exact figures, dates and rules from the database text. "
+        "Be concise, objective, and precise.\n\n"
+        "ANSWER:"
     )
     return prompt
 

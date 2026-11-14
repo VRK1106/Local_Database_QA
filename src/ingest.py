@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import tempfile
 from io import BytesIO
@@ -349,7 +350,25 @@ def extract_pages(stream: BytesIO, filename: str) -> list[dict]:
 
 
 # Bumped whenever chunking changes; startup sync re-indexes documents whose chunks carry an older version.
-CHUNKER_VERSION = 2
+CHUNKER_VERSION = 3  # v3: prose chunks carry a "[document title]" header line
+
+_TITLE_KEYS = re.compile(r"^\s*(subject|title|memorandum|re)\s*:\s*(.+)$", re.IGNORECASE)
+
+
+def document_title(pages: list[dict]) -> str:
+    """Best short title for a prose document: a SUBJECT/TITLE line, a markdown H1, or the first real line."""
+    lines = [ln.strip() for pg in pages for ln in pg.get("text", "").splitlines() if ln.strip()]
+    for ln in lines[:40]:
+        m = _TITLE_KEYS.match(ln)
+        if m:
+            return m.group(2).strip()[:120]
+    for ln in lines[:40]:
+        if ln.startswith("# "):
+            return ln[2:].strip()[:120]
+    for ln in lines[:40]:
+        if len(ln.split()) >= 3 and not set(ln) <= set("=-_*# "):
+            return ln[:120]
+    return ""
 
 
 def chunk_pages(pages: list[dict], source_name: str, chunk_size: int = 200, chunk_overlap: int = 30, visibility: str = "internal") -> list[dict]:
@@ -379,6 +398,12 @@ def chunk_pages(pages: list[dict], source_name: str, chunk_size: int = 200, chun
         })
         chunk_counter += 1
 
+    # Prose chunks repeat the document title so a chunk read on its own still says what it is
+    # about (e.g. a deadline chunk still names the company). Helps retrieval and the trust layer.
+    is_prose = Path(source_name).suffix.lower() in (".txt", ".md", ".pdf", ".docx")
+    title = document_title(pages) if is_prose else ""
+    title_line = f"[{title}]\n" if title else ""
+
     for page_info in pages:
         page_num = page_info["page"]
         text = page_info["text"]
@@ -403,6 +428,9 @@ def chunk_pages(pages: list[dict], source_name: str, chunk_size: int = 200, chun
             lines = text.split("\nDocument #")[0]
             header_prefix = lines.strip() + "\n"
             body_text = text[len(lines):].strip()
+
+        if not header_prefix:
+            header_prefix = title_line
 
         # Split by lines to preserve row integrity; break up any single line longer than a chunk
         prefix_words = len(header_prefix.split()) if header_prefix else 0

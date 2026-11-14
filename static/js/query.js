@@ -190,7 +190,7 @@
         const modelEl = $('model-select');
         const model = modelEl ? modelEl.value : CONFIG.defaultModel;
         const topKEl = $('top-k-select');
-        const topK = topKEl ? (parseInt(topKEl.value, 10) || 4) : 4;
+        const topK = topKEl ? (parseInt(topKEl.value, 10) || 6) : 6;
 
         const answerCard = $('answer-card');
         const answerText = $('answer-text');

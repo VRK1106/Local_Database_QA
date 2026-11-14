@@ -272,8 +272,8 @@
                 </label>
                 <select name="top_k" id="top-k-select" class="form-select" style="font-size: 12.5px; font-family: monospace;">
                     <option value="2" {% if top_k == 2 %}selected{% endif %}>k=2 (Sparse Vector Window)</option>
-                    <option value="4" {% if top_k == 4 or not top_k %}selected{% endif %}>k=4 (Dense Vector Balanced - Default)</option>
-                    <option value="6" {% if top_k == 6 %}selected{% endif %}>k=6 (High-Recall Multi-Chunk)</option>
+                    <option value="4" {% if top_k == 4 %}selected{% endif %}>k=4 (Dense Vector Balanced)</option>
+                    <option value="6" {% if top_k == 6 or not top_k %}selected{% endif %}>k=6 (High-Recall Multi-Chunk - Default)</option>
                     <option value="8" {% if top_k == 8 %}selected{% endif %}>k=8 (Deep Context Aggregation)</option>
                     <option value="12" {% if top_k == 12 %}selected{% endif %}>k=12 (Exhaustive Semantic Search)</option>
                 </select>
@@ -354,8 +354,8 @@
                 </label>
                 <select name="top_k" id="top-k-select" class="form-select" style="font-size: 13px;">
                     <option value="2" {% if top_k == 2 %}selected{% endif %}>Fast Summary (2 Sources)</option>
-                    <option value="4" {% if top_k == 4 or not top_k %}selected{% endif %}>Standard (4 Sources - Recommended)</option>
-                    <option value="6" {% if top_k == 6 %}selected{% endif %}>Comprehensive (6 Sources)</option>
+                    <option value="4" {% if top_k == 4 %}selected{% endif %}>Quick (4 Sources)</option>
+                    <option value="6" {% if top_k == 6 or not top_k %}selected{% endif %}>Standard (6 Sources - Recommended)</option>
                     <option value="8" {% if top_k == 8 %}selected{% endif %}>In-Depth Research (8 Sources)</option>
                 </select>
                 <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Number of relevant document excerpts cross-referenced.</div>
