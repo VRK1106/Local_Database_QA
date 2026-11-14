@@ -66,6 +66,14 @@
                 </div>
                 <input type="checkbox" id="pref-auto-scroll" style="accent-color: var(--accent-cyan); width: 18px; height: 18px; cursor: pointer;" checked>
             </div>
+
+            <div style="display: flex; justify-content: space-between; align-items: center; padding: 14px; background: rgba(0,0,0,0.25); border-radius: 8px; border: 1px solid var(--bg-card-border);">
+                <div>
+                    <div style="font-size: 13.5px; font-weight: 600; color: #fff;">Ask Automatically After Voice Input</div>
+                    <div style="font-size: 12px; color: var(--text-muted);">Sends the question as soon as your speech is transcribed. Turn off to review the text first.</div>
+                </div>
+                <input type="checkbox" id="pref-voice-autosubmit" style="accent-color: var(--accent-cyan); width: 18px; height: 18px; cursor: pointer;" checked>
+            </div>
         </div>
 
         <div style="margin-top: 20px;">
@@ -103,7 +111,7 @@
         if (!('speechSynthesis' in window)) return;
         const voiceSelect = document.getElementById('tts-voice-select');
         const voices = window.speechSynthesis.getVoices();
-        const savedVoiceName = localStorage.getItem('tts_pref_voice') || '';
+        const savedVoiceName = localStorage.getItem('app_tts_voice') || '';
 
         voiceSelect.innerHTML = '<option value="">Default System Voice</option>';
         voices.forEach(voice => {
@@ -126,7 +134,7 @@
         loadVoices();
         
         // Load saved preferences
-        const savedRate = localStorage.getItem('tts_pref_rate');
+        const savedRate = localStorage.getItem('app_tts_rate');
         if (savedRate) {
             document.getElementById('tts-rate-slider').value = savedRate;
             document.getElementById('rate-val').textContent = savedRate + 'x';
@@ -135,6 +143,10 @@
         const prefCollapse = localStorage.getItem('qa_panel_collapsed');
         if (prefCollapse === '1') {
             document.getElementById('pref-collapse-panel').checked = true;
+        }
+
+        if (localStorage.getItem('app_voice_autosubmit') === 'false') {
+            document.getElementById('pref-voice-autosubmit').checked = false;
         }
 
         const prefScroll = localStorage.getItem('pref_auto_scroll');
@@ -168,8 +180,8 @@
         const voiceSelect = document.getElementById('tts-voice-select');
         const rateSlider = document.getElementById('tts-rate-slider');
         try {
-            localStorage.setItem('tts_pref_voice', voiceSelect.value);
-            localStorage.setItem('tts_pref_rate', rateSlider.value);
+            localStorage.setItem('app_tts_voice', voiceSelect.value);
+            localStorage.setItem('app_tts_rate', rateSlider.value);
             alert('Voice preferences saved successfully!');
         } catch(e) {}
     }
@@ -180,6 +192,7 @@
         try {
             localStorage.setItem('qa_panel_collapsed', prefCollapse ? '1' : '0');
             localStorage.setItem('pref_auto_scroll', prefScroll ? '1' : '0');
+            localStorage.setItem('app_voice_autosubmit', document.getElementById('pref-voice-autosubmit').checked ? 'true' : 'false');
             alert('Layout preferences updated!');
         } catch(e) {}
     }
@@ -187,9 +200,9 @@
     function clearLocalStorageCache() {
         if (confirm('Clear local browser preferences and student checklist?')) {
             try {
-                localStorage.removeItem('student_readiness_checklist');
-                localStorage.removeItem('tts_pref_voice');
-                localStorage.removeItem('tts_pref_rate');
+                Object.keys(localStorage)
+                    .filter(k => k.startsWith('student_readiness_') || k.startsWith('app_') || k.startsWith('pref_') || k === 'qa_panel_collapsed')
+                    .forEach(k => localStorage.removeItem(k));
                 alert('Local cache reset successfully.');
                 location.reload();
             } catch(e) {}

@@ -113,6 +113,42 @@ def _premise_windows(evidence: list[str]) -> list[tuple[int, str, set[str]]]:
     return windows
 
 
+# Evidence for single-value SQL results is written by structured_query.rows_to_evidence as
+# "The answer to the question '<question>' is <value>." Numbers are checked exactly, because
+# small NLI models are unreliable at numeric reasoning ("no students" vs "0").
+_SCALAR_EVIDENCE = re.compile(r"^The answer to the question '(?P<q>.*)' is (?P<v>-?[\d.,]+)\.$", re.DOTALL)
+_NUMBER = re.compile(r"-?\d+(?:[.,]\d+)*")
+_ZERO_WORDS = re.compile(r"\b(no|none|zero|not any|nobody)\b", re.IGNORECASE)
+
+
+def _to_float(text: str):
+    try:
+        return float(text.replace(',', ''))
+    except ValueError:
+        return None
+
+
+def _numeric_check(claim: str, evidence: list[str]):
+    """Return 'entailment'/'contradiction' for a claim about a single SQL number, or None."""
+    if len(evidence) != 1:
+        return None
+    m = _SCALAR_EVIDENCE.match(evidence[0])
+    if not m:
+        return None
+    value = _to_float(m.group('v'))
+    if value is None:
+        return None
+    question_numbers = {_to_float(n) for n in _NUMBER.findall(m.group('q'))}
+    claim_numbers = {_to_float(n) for n in _NUMBER.findall(claim)} - question_numbers - {None}
+    if any(abs(n - value) < 1e-6 or abs(round(n, 2) - round(value, 2)) < 1e-6 for n in claim_numbers):
+        return "entailment"
+    if value == 0 and not claim_numbers and _ZERO_WORDS.search(claim):
+        return "entailment"
+    if claim_numbers or (value != 0 and _ZERO_WORDS.search(claim)):
+        return "contradiction"
+    return None
+
+
 def _is_checkable(claim: str) -> bool:
     plain = _clean(claim)
     if len(plain.split()) < MIN_CLAIM_WORDS:
@@ -193,7 +229,10 @@ def verify_claims(draft_answer, context_texts):
         verbatim = next((j for j, ev in enumerate(evidence_plain) if len(plain) > 5 and plain in ev), None)
 
         status, ev_idx, conf = "neutral", None, 0.0
-        if verbatim is not None:
+        numeric = _numeric_check(_clean(claim), evidence)
+        if numeric is not None:
+            status, ev_idx, conf = numeric, 0, 1.0
+        elif verbatim is not None:
             status, ev_idx, conf = "entailment", verbatim, 1.0
         elif len(chosen):
             labels = p.argmax(axis=-1)

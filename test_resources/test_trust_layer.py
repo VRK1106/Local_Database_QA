@@ -44,11 +44,22 @@ class TrustLayerTests(unittest.TestCase):
         self.assertIsNone(verify_claims("Anything at all here.", [])["score"])
 
     def test_sql_rows_as_evidence(self):
-        evidence = ["Database result for the question 'how many students are placed' (1 row(s)):\nplaced_count is 42."]
+        from src.structured_query import rows_to_evidence
+        evidence = [rows_to_evidence("How many students are placed?", ["COUNT(*)"], [(42,)])]
         res, statuses = self.status_of("There are 42 students placed.", evidence)
         self.assertEqual(statuses, ["entailment"])
         res, statuses = self.status_of("There are 17 students placed.", evidence)
         self.assertEqual(statuses, ["contradiction"])
+
+    def test_sql_zero_and_question_numbers(self):
+        from src.structured_query import rows_to_evidence
+        zero = [rows_to_evidence("How many students are placed in Infosys?", ["COUNT(*)"], [(0,)])]
+        self.assertEqual(self.status_of("Based on the data provided, no students are placed with Infosys.", zero)[1], ["entailment"])
+        self.assertEqual(self.status_of("Three students are placed in Infosys, which is 3 in total.", zero)[1], ["contradiction"])
+        above8 = [rows_to_evidence("How many students have CGPA above 8?", ["COUNT(*)"], [(20,)])]
+        self.assertEqual(self.status_of("20 students have a CGPA above 8.", above8)[1], ["entailment"])
+        self.assertEqual(self.status_of("35 students have a CGPA above 8.", above8)[1], ["contradiction"])
+        self.assertEqual(self.status_of("No student has a CGPA above 8.", above8)[1], ["contradiction"])
 
     def test_split_claims_handles_bullets(self):
         self.assertEqual(split_claims("- One fact here.\n- Two facts here. Three facts here."),

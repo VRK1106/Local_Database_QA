@@ -401,8 +401,11 @@ MAX_SQL_ROWS = 200
 def rows_to_evidence(question: str, col_names: list, rows: list) -> str:
     """Render SQL rows as plain sentences so the NLI trust layer can check the prose answer."""
     if not rows:
-        return f"Database result for the question '{question}': no matching rows were found."
-    lines = [f"Database result for the question '{question}' ({len(rows)} row(s)):"]
+        return f"The database has no records matching the question '{question}'."
+    if len(rows) == 1 and len(rows[0]) == 1:
+        # Aggregates (COUNT, AVG, MAX...): phrase as a direct answer, which the NLI model checks reliably.
+        return f"The answer to the question '{question}' is {rows[0][0]}."
+    lines = [f"The database returned {len(rows)} record(s) for the question '{question}':"]
     for row in rows:
         cells = [f"{c} is {v}" for c, v in zip(col_names, row)]
         lines.append("; ".join(cells) + ".")

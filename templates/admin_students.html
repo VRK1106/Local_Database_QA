@@ -250,7 +250,7 @@ function openStudentModal() {
 }
 
 function editStudent(s) {
-    document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-user-pen" style="color: var(--accent-cyan);"></i> Alter Record for ' + s.student_id;
+    document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-user-pen" style="color: var(--accent-cyan);"></i> Alter Record for ' + SafeHtml.escapeHtml(s.student_id);
     document.getElementById('form_student_id').value = s.student_id || '';
     document.getElementById('form_student_id').readOnly = true;
     document.getElementById('form_name').value = s.name || '';
