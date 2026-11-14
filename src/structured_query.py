@@ -375,6 +375,29 @@ def build_universal_sqlite_db(documents_dir: Path, selected_sources: list[str] =
 
     return tmp_path, conn, table_schemas
 
+_SQL_FORBIDDEN = re.compile(
+    r"\b(insert|update|delete|drop|alter|create|replace|attach|detach|pragma|vacuum|reindex|truncate)\b",
+    re.IGNORECASE,
+)
+
+
+def is_safe_select(sql: str) -> bool:
+    """Allow one read-only SELECT/WITH statement from the LLM. Reject anything else."""
+    stmt = (sql or "").strip().rstrip(";").strip()
+    if not stmt:
+        return False
+    if not re.match(r"^(select|with)\b", stmt, re.IGNORECASE):
+        return False
+    # Ignore keywords inside string literals, e.g. WHERE note LIKE '%update%'.
+    without_literals = re.sub(r"'(?:[^']|'')*'", "''", stmt)
+    if ";" in without_literals:
+        return False
+    return not _SQL_FORBIDDEN.search(without_literals)
+
+
+MAX_SQL_ROWS = 200
+
+
 def execute_universal_structured_query(query: str, documents_dir: Path, selected_sources: list[str], model_name: str):
     """
     Executes a structured SQL calculation across all target structured files.
@@ -418,12 +441,15 @@ def execute_universal_structured_query(query: str, documents_dir: Path, selected
     )
 
     sql_query = generate_ollama_answer(sql_prompt, model_name).strip()
-    sql_query = sql_query.replace("```sql", "").replace("```", "").strip()
+    sql_query = sql_query.replace("```sql", "").replace("```", "").strip().rstrip(";").strip()
 
     try:
+        if not is_safe_select(sql_query):
+            raise ValueError(f"Rejected non-SELECT SQL from model: {sql_query!r}")
+        conn.execute("PRAGMA query_only = ON")
         cur = conn.cursor()
         cur.execute(sql_query)
-        sql_result = cur.fetchall()
+        sql_result = cur.fetchmany(MAX_SQL_ROWS)
         col_names = [description[0] for description in cur.description] if cur.description else []
         conn.close()
         try:

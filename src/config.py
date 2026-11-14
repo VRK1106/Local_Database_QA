@@ -2,6 +2,12 @@ import os
 from pathlib import Path 
 
 BASE_DIR = Path(__file__).resolve().parent.parent 
+
+try:
+    from dotenv import load_dotenv
+    load_dotenv(BASE_DIR / '.env')  # real env vars win over .env
+except ImportError:
+    pass
 DOCUMENTS_DIR = BASE_DIR / 'documents' 
 VECTOR_DB_DIR = BASE_DIR / 'vector_db' 
 

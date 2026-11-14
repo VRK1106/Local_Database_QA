@@ -389,12 +389,33 @@ def enforce_security_policies():
             return redirect(url_for('change_password'))
 
 
+_STATUS_CACHE = {"at": 0.0, "value": None}
+_STATUS_TTL_SECONDS = 10
+
+
+def _cached_system_status():
+    """Chroma stats + Ollama health/models, cached briefly so page renders stay fast."""
+    now = time.monotonic()
+    if _STATUS_CACHE["value"] is None or now - _STATUS_CACHE["at"] > _STATUS_TTL_SECONDS:
+        _STATUS_CACHE["value"] = (stats(), check_ollama_health(), list_ollama_models())
+        _STATUS_CACHE["at"] = now
+    return _STATUS_CACHE["value"]
+
+
+_INDEX_MUTATING_ENDPOINTS = {"api_upload", "api_delete_doc", "dev_reset_db", "api_reset_db", "api_update_doc_visibility"}
+
+
+@app.after_request
+def _invalidate_status_cache(response):
+    if request.method == "POST" and request.endpoint in _INDEX_MUTATING_ENDPOINTS:
+        _STATUS_CACHE["value"] = None
+    return response
+
+
 @app.context_processor
 def inject_global_vars():
     """Inject background system state into all templates."""
-    db_stats = stats()
-    ollama_ok = check_ollama_health()
-    available_models = list_ollama_models()
+    db_stats, ollama_ok, available_models = _cached_system_status()
     open_tickets_count = 0
     if current_user.is_authenticated:
         try:
@@ -864,11 +885,12 @@ def dev_reset_db():
 
     reset_collection()
     import shutil
-    if os.path.exists(DOCUMENTS_DIR):
+    # Empty the folder but keep it: it may be a Docker volume mount, and uploads need it.
+    for entry in Path(DOCUMENTS_DIR).iterdir() if os.path.exists(DOCUMENTS_DIR) else []:
         try:
-            shutil.rmtree(DOCUMENTS_DIR)
+            shutil.rmtree(entry) if entry.is_dir() else entry.unlink()
         except Exception as e:
-            print(f"Error removing documents directory: {e}")
+            print(f"Error removing {entry}: {e}")
 
     log_audit_event(
         actor_user_id=current_user.id,
@@ -1407,7 +1429,7 @@ def api_stream_query():
     """Stream response tokens from Ollama using SSE with strict QueryScope data isolation and non-blocking async execution."""
     data = request.get_json() or {}
     query = data.get('query', '').strip()
-    model = data.get('model') or list_ollama_models()[0]
+    model = data.get('model') or next(iter(list_ollama_models()), DEFAULT_OLLAMA_MODEL)
     sources = data.get('sources', [])
     mode = data.get('mode', 'rag')
     top_k = data.get('top_k', 4)
@@ -1923,4 +1945,6 @@ if __name__ == '__main__':
     print("  LOCAL DATABASE QA SYSTEM (3-TIER RBAC & DEVELOPER CONTROL)")
     print(f"  ACCESS AT: http://127.0.0.1:{port}")
     print("=" * 65 + "\n")
-    app.run(host="0.0.0.0", port=port, debug=True)
+    host = os.environ.get("HOST", "127.0.0.1")
+    debug = os.environ.get("FLASK_DEBUG", "0").lower() in ("1", "true", "yes")
+    app.run(host=host, port=port, debug=debug)
