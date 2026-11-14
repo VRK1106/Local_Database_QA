@@ -815,6 +815,8 @@ opacity: 0.7;
 .trust-claim.ok { border-color: var(--accent-emerald); }
 .trust-claim.bad { border-color: var(--accent-rose); background: rgba(239, 68, 68, 0.08); }
 .trust-claim.warn { border-color: var(--accent-amber); }
+.trust-claim.info { border-color: var(--text-muted); opacity: 0.85; }
+.trust-claim.info .trust-claim-head > i { color: var(--text-muted); }
 .trust-claim-head { display: flex; gap: 8px; align-items: flex-start; }
 .trust-claim.ok .trust-claim-head > i { color: var(--accent-emerald); }
 .trust-claim.bad .trust-claim-head > i { color: var(--accent-rose); }

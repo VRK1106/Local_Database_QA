@@ -61,6 +61,24 @@ class TrustLayerTests(unittest.TestCase):
         self.assertEqual(self.status_of("35 students have a CGPA above 8.", above8)[1], ["contradiction"])
         self.assertEqual(self.status_of("No student has a CGPA above 8.", above8)[1], ["contradiction"])
 
+    def test_abstain_and_conclusion_are_not_scored(self):
+        res = verify_claims(
+            "Students need a minimum CGPA of 7.5 to register for the Infosys placement drive.\n"
+            "The bond period is not specified in the documents.\n"
+            "Therefore, you are eligible for the Infosys drive.", CHUNKS)
+        self.assertEqual([c["status"] for c in res["claims"]], ["entailment", "abstain", "conclusion"])
+        self.assertEqual(res["score"], 100)
+
+    def test_answer_that_only_abstains_has_no_score(self):
+        res = verify_claims("The documents do not provide explicit details about the bond period. "
+                            "Therefore, I cannot provide specific details.", CHUNKS)
+        self.assertIsNone(res["score"])
+        self.assertEqual(res.get("reason"), "abstain")
+
+    def test_abbreviation_split_is_merged(self):
+        self.assertEqual(split_claims("Target Degree: B.Tech / B.E. / M.Tech (Eligible)"),
+                         ["Target Degree: B.Tech / B.E. / M.Tech (Eligible)"])
+
     def test_split_claims_handles_bullets(self):
         self.assertEqual(split_claims("- One fact here.\n- Two facts here. Three facts here."),
                          ["- One fact here.", "- Two facts here.", "Three facts here."])

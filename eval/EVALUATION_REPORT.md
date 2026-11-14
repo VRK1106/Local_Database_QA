@@ -1,6 +1,6 @@
 # Comprehensive Benchmark & Evaluation Report
 **Local Database QA System: Hybrid SQL Routing & NLI Trust Layer Validation**
-*Generated: 2026-11-14 19:05:17 | Evaluation Dataset: 40 Questions (20 Tabular + 20 Policy) + 20 Hallucination Tests*
+*Generated: 2026-11-14 19:41:23 | Evaluation Dataset: 40 Questions (20 Tabular + 20 Policy) + 20 Hallucination Tests*
 
 ---
 

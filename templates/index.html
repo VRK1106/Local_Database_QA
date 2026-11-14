@@ -85,6 +85,9 @@
                 <button type="button" class="mode-btn {% if mode == 'direct' %}active{% endif %}" onclick="setMode('direct', event)">
                     <i class="fa-solid fa-terminal"></i> Direct LLM Inference
                 </button>
+                <button type="button" class="mode-btn {% if mode == 'fact_check' %}active{% endif %}" onclick="setMode('fact_check', event)" title="Paste any statement or rumour; it is checked against your documents">
+                    <i class="fa-solid fa-scale-balanced"></i> Fact-Check a Claim
+                </button>
                 <button type="button" class="mode-btn {% if mode == 'search_only' %}active{% endif %}" onclick="setMode('search_only', event)">
                     <i class="fa-solid fa-vector-square"></i> Vector k-NN Retrieval Only
                 </button>
@@ -95,6 +98,9 @@
                 <button type="button" class="mode-btn {% if mode == 'direct' %}active{% endif %}" onclick="setMode('direct', event)">
                     <i class="fa-solid fa-comments"></i> General AI Assistant
                 </button>
+                <button type="button" class="mode-btn {% if mode == 'fact_check' %}active{% endif %}" onclick="setMode('fact_check', event)" title="Paste any statement or rumour; it is checked against your documents">
+                    <i class="fa-solid fa-scale-balanced"></i> Fact-Check a Claim
+                </button>
                 <button type="button" class="mode-btn {% if mode == 'search_only' %}active{% endif %}" onclick="setMode('search_only', event)">
                     <i class="fa-solid fa-file-magnifying-glass"></i> Search Excerpts Only
                 </button>
@@ -104,6 +110,9 @@
                 </button>
                 <button type="button" class="mode-btn {% if mode == 'direct' %}active{% endif %}" onclick="setMode('direct', event)">
                     <i class="fa-solid fa-comment-dots"></i> General Discussion
+                </button>
+                <button type="button" class="mode-btn {% if mode == 'fact_check' %}active{% endif %}" onclick="setMode('fact_check', event)" title="Paste any statement or rumour; it is checked against your documents">
+                    <i class="fa-solid fa-scale-balanced"></i> Fact-Check a Claim
                 </button>
                 {% endif %}
             </div>

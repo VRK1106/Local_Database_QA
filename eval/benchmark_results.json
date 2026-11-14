@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-14 19:05:17",
+  "timestamp": "2026-11-14 19:41:23",
   "ollama_status": "online",
   "eval_model": "qwen2.5:1.5b",
   "tabular_benchmark": {
@@ -688,7 +688,7 @@
     "avg_trust_score_clean": 78.57142857142857,
     "avg_trust_score_hallucinated": 0.0,
     "clean_verification_rate": 78.57142857142857,
-    "verification_seconds": 6.556,
+    "verification_seconds": 6.76,
     "details": [
       {
         "id": "HAL-01",

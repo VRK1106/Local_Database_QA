@@ -869,7 +869,7 @@ def index():
     selected_model = request.args.get('model', DEFAULT_OLLAMA_MODEL if DEFAULT_OLLAMA_MODEL in models else (models[0] if models else DEFAULT_OLLAMA_MODEL))
     selected_sources = request.args.getlist('sources')
     mode = request.args.get('mode', 'rag')  # 'rag', 'direct', 'search_only'
-    if mode not in ('rag', 'direct', 'search_only'):
+    if mode not in ('rag', 'direct', 'search_only', 'fact_check'):
         mode = 'rag'
     top_k = request.args.get('top_k', DEFAULT_TOP_K, type=int)
 
@@ -1229,6 +1229,26 @@ def api_stream_query():
         # Flush immediate SSE comment so Cloudflare / reverse proxies immediately open the stream
         yield ": ping\n\n"
         try:
+            # -------------------------------------------------------------
+            # Fact-check mode: no AI answer. Retrieve the documents most related to the user's
+            # statement and echo the statement back; the browser then runs the NLI trust layer
+            # on it. Students only ever see public documents.
+            # -------------------------------------------------------------
+            if mode == 'fact_check':
+                hits = search(
+                    query_embedding=embed_query(query),
+                    top_k=top_k,
+                    source_filters=sources if sources else None,
+                    threshold=0.0,
+                    visibility="public" if scope_sql_mode == "own_record" else None,
+                )
+                citations = [] if scope_sql_mode == "own_record" else [
+                    {"source": h["source"], "page": h["page"], "score": h["score"], "text": h["text"]} for h in hits
+                ]
+                yield f"data: {json.dumps({'type': 'context', 'citations': citations, 'context_texts': [h['text'] for h in hits], 'route': 'fact_check'}, default=str)}\n\n"
+                yield f"data: {json.dumps({'token': query}, default=str)}\n\n"
+                return
+
             # -------------------------------------------------------------
             # Path A: Authenticated Student Scope (Zero-Trust Row-Level Isolation)
             # -------------------------------------------------------------

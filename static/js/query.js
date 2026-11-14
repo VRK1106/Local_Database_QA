@@ -30,13 +30,24 @@
         try { localStorage.setItem('qa_panel_collapsed', container.classList.contains('panel-collapsed') ? '1' : '0'); } catch (e) { /* ignore */ }
     }
 
+    const MODE_TITLES = {
+        rag: 'Answer from your documents',
+        direct: 'Direct model answer (no documents)',
+        search_only: 'Matching document passages',
+        fact_check: 'Fact-check against your documents',
+    };
+
     function setMode(mode, evt) {
         const input = $('selected-mode');
         if (input) input.value = mode;
         document.querySelectorAll('.mode-btn').forEach((btn) => btn.classList.remove('active'));
         if (evt && evt.currentTarget) evt.currentTarget.classList.add('active');
         const title = $('card-mode-title');
-        if (title) title.textContent = { rag: 'Answer from your documents', direct: 'Direct model answer (no documents)', search_only: 'Matching document passages' }[mode] || '';
+        if (title) title.textContent = MODE_TITLES[mode] || '';
+        const box = $('query-input');
+        if (box) box.placeholder = mode === 'fact_check'
+            ? 'Paste a statement to check, e.g. "Students with 3 backlogs can sit for the Apex drive"'
+            : 'Ask any question about your local database documents, circulars, or placement criteria...';
     }
 
     /* ---------------- Document scope ----------------
@@ -263,7 +274,7 @@
 
             const trustBox = $('trust-checkbox');
             const trustEnabled = trustBox ? trustBox.checked : true;
-            if (mode === 'rag' && !serverVerified && contextTexts.length && trustEnabled) {
+            if ((mode === 'rag' || mode === 'fact_check') && !serverVerified && contextTexts.length && (trustEnabled || mode === 'fact_check')) {
                 window.TrustUI.verify(answer, contextTexts, citationData);
             }
         } catch (err) {

@@ -11,6 +11,8 @@
         entailment: { icon: 'fa-circle-check', label: 'Verified', cls: 'ok' },
         contradiction: { icon: 'fa-circle-xmark', label: 'Contradicts source', cls: 'bad' },
         neutral: { icon: 'fa-circle-question', label: 'Not found in sources', cls: 'warn' },
+        abstain: { icon: 'fa-circle-minus', label: 'Assistant says not stated', cls: 'info' },
+        conclusion: { icon: 'fa-arrow-right', label: 'Conclusion from facts above', cls: 'info' },
     };
 
     function badgeEl() { return document.getElementById('trust-badge-container'); }
@@ -51,6 +53,11 @@
                 '<i class="fa-solid fa-database"></i> Official record</span>';
             return;
         }
+        if (res.reason === 'abstain') {
+            badge.innerHTML = '<span class="status-badge online" id="trust-badge" title="The assistant said the documents do not cover this instead of guessing">' +
+                '<i class="fa-solid fa-hand"></i> Not in documents · no guess</span>';
+            return;
+        }
         if (res.score === null || res.score === undefined) {
             unavailable();
             return;
@@ -76,20 +83,22 @@
             let evidence = '';
             if (c.evidence_index !== null && c.evidence_index !== undefined && contextTexts[c.evidence_index]) {
                 const src = sources[c.evidence_index] && sources[c.evidence_index].source;
+                const quote = c.evidence_text || contextTexts[c.evidence_index];
                 evidence = '<div class="trust-evidence"><i class="fa-solid fa-quote-left"></i> ' +
-                    esc(snippet(contextTexts[c.evidence_index], 260)) +
+                    esc(snippet(quote, 260)) +
                     (src ? ' <span class="trust-source">— ' + esc(src) + '</span>' : '') + '</div>';
             }
             return '<li class="trust-claim ' + meta.cls + '">' +
                 '<div class="trust-claim-head"><i class="fa-solid ' + meta.icon + '"></i>' +
-                '<span class="trust-claim-text">' + esc(snippet(c.text.replace(/[*_`#>|]/g, ''), 400)) + '</span>' +
+                '<span class="trust-claim-text">' + esc(snippet(c.text.replace(/[*_`#>|]/g, '').replace(/^\s*[-+]\s+/, ''), 400)) + '</span>' +
                 '<span class="trust-claim-label">' + meta.label + '</span></div>' + evidence + '</li>';
         }).join('');
 
-        const summary = (counts.entailment || 0) + ' verified · ' + (counts.neutral || 0) + ' not found · ' + contradicted + ' contradicted';
+        const summary = (counts.entailment || 0) + ' verified · ' + (counts.neutral || 0) + ' not found · ' + contradicted + ' contradicted' +
+            (counts.conclusion ? ' · ' + counts.conclusion + ' conclusion' : '');
         panel.innerHTML =
             (contradicted ? '<div class="trust-alert"><i class="fa-solid fa-triangle-exclamation"></i> ' +
-                '<span><strong>Possible hallucination:</strong> part of this answer disagrees with your documents. Check the red items below.</span></div>' : '') +
+                '<span><strong>Contradiction found:</strong> part of this text disagrees with your documents. See the red items and the source text below them.</span></div>' : '') +
             '<details class="trust-details"' + (contradicted ? ' open' : '') + '>' +
             '<summary><i class="fa-solid fa-list-check"></i> Evidence check <span class="trust-summary">' + summary + '</span></summary>' +
             '<ul class="trust-claims">' + items + '</ul></details>';
