@@ -825,6 +825,16 @@
         color: var(--text-muted);
         opacity: 0.7;
     }
+
+    .voice-banner { display: flex; flex-direction: column; gap: 6px; padding: 10px 14px; border-radius: var(--radius-md);
+        font-size: 13px; font-weight: 600; background: rgba(6, 182, 212, 0.10); border: 1px solid rgba(6, 182, 212, 0.35); color: var(--text-main, #e2e8f0); }
+    .voice-banner[hidden] { display: none; }
+    .voice-banner[data-tone="error"] { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
+    .voice-banner[data-tone="success"] { background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.4); color: #6ee7b7; }
+    .voice-meter { width: 100%; height: 6px; background: rgba(255,255,255,0.15); border-radius: 4px; overflow: hidden; }
+    .voice-meter[hidden] { display: none; }
+    #mic-volume-bar { width: 0%; height: 100%; background: var(--accent-cyan); transition: width 0.08s linear; }
+    .mic-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 </style>
 {% endblock %}
 
@@ -929,15 +939,10 @@
                 {% endif %}
             </div>
 
-            <!-- Voice Activity Banner & Volume Level Bar -->
-            <div id="voice-status-banner" style="display: none; padding: 10px 14px; border-radius: var(--radius-md); font-size: 13px; font-weight: 600; margin-bottom: 2px; transition: all 0.3s ease;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                    <span id="voice-status-text">Listening...</span>
-                    <span style="font-size: 11px; opacity: 0.8;" id="volume-val">Mic Input: 0%</span>
-                </div>
-                <div style="width: 100%; height: 6px; background: rgba(255,255,255,0.15); border-radius: 4px; overflow: hidden;">
-                    <div id="mic-volume-bar" style="width: 0%; height: 100%; background: var(--accent-cyan); transition: width 0.05s linear;"></div>
-                </div>
+            <!-- Voice status (offline Whisper) -->
+            <div id="voice-status-banner" class="voice-banner" role="status" aria-live="polite" hidden>
+                <span id="voice-status-text"></span>
+                <div id="voice-meter" class="voice-meter" hidden><div id="mic-volume-bar"></div></div>
             </div>
 
             <!-- Quick Suggestion Question Chips -->
@@ -1010,7 +1015,7 @@
                 
                 <div class="query-bottom-bar">
                     <div class="query-bottom-left">
-                        <button type="button" id="mic-btn" class="mic-btn" onclick="toggleVoiceSearch()" title="Voice Query (Speech-to-Text)">
+                        <button type="button" id="mic-btn" class="mic-btn" title="Ask by voice (offline)" aria-label="Ask by voice" aria-pressed="false">
                             <i class="fa-solid fa-microphone" id="mic-icon"></i>
                         </button>
                         <span class="status-badge" style="font-size: 11px; padding: 4px 10px; background: rgba(255,255,255,0.04); color: var(--text-muted); border: 1px solid var(--bg-card-border); gap: 6px;">
@@ -1389,6 +1394,7 @@
 {% endblock %}
 
 {% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/voice.js') }}" defer></script>
 <script>
     function toggleParametersPanel() {
         const container = document.getElementById('qa-container');
@@ -1837,295 +1843,6 @@
         } else {
             label.textContent = `${checked.length} Files Selected (Multi-File Cross-Doc QA)`;
             label.style.color = "var(--accent-purple)";
-        }
-    }
-
-    // Voice Query Automation Pipeline (HTML5 Web Speech API + Audio Activity Waveform + Telemetry)
-    let recognition = null;
-    let isListening = false;
-    let silenceTimer = null;
-    let animFrameId = null;
-    let hasSpoken = false;
-    let lastVoiceError = null;
-    let errorDisplayTimeout = null;
-
-    function sendVoiceTelemetry(event, error = '', info = '') {
-        try {
-            fetch('/api/voice_debug', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ event: event, error: error, info: info })
-            }).catch(() => {});
-        } catch(e) {}
-    }
-
-    function initSpeechRecognition() {
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!SpeechRecognition) {
-            sendVoiceTelemetry('unsupported_browser', 'No SpeechRecognition in window');
-            return null;
-        }
-        
-        const rec = new SpeechRecognition();
-        rec.continuous = true;
-        rec.interimResults = true;
-        rec.lang = 'en-US';
-
-        let finalTranscript = '';
-
-        rec.onstart = function() {
-            isListening = true;
-            hasSpoken = false;
-            lastVoiceError = null;
-            clearTimeout(errorDisplayTimeout);
-            finalTranscript = '';
-            sendVoiceTelemetry('rec_onstart');
-            updateVoiceUI(true, 'Listening... Speak now, or press <kbd style="background:rgba(255,255,255,0.1);padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.2);">Win + H</kbd> on Windows.');
-            startVisualWaveform();
-        };
-
-        rec.onresult = function(event) {
-            let interimTranscript = '';
-            for (let i = event.resultIndex; i < event.results.length; ++i) {
-                if (event.results[i].isFinal) {
-                    finalTranscript += event.results[i][0].transcript + ' ';
-                } else {
-                    interimTranscript += event.results[i][0].transcript;
-                }
-            }
-            
-            const currentText = (finalTranscript + interimTranscript).trim();
-            const queryInput = document.getElementById('query-input');
-            if (queryInput && currentText) {
-                queryInput.value = currentText;
-                hasSpoken = true;
-            }
-
-            const bannerText = document.getElementById('voice-status-text');
-            if (bannerText && currentText) {
-                bannerText.innerHTML = '<i class="fa-solid fa-microphone-lines fa-bounce"></i> <strong>Hearing:</strong> ' + currentText;
-            }
-
-            pulseWaveformActive();
-            sendVoiceTelemetry('rec_onresult', '', currentText.substring(0, 100));
-
-            // Auto-submit after 2.5 seconds of silence once speech has been recognized
-            clearTimeout(silenceTimer);
-            if (hasSpoken) {
-                silenceTimer = setTimeout(() => {
-                    if (isListening) {
-                        const inputVal = queryInput ? queryInput.value.trim() : '';
-                        stopVoiceSearch(inputVal.length > 0);
-                    }
-                }, 2500);
-            }
-        };
-
-        rec.onerror = function(event) {
-            console.warn("Speech recognition error event:", event.error);
-            sendVoiceTelemetry('rec_onerror', event.error);
-            
-            if (event.error === 'no-speech') {
-                // Temporary pause - do not abort
-                return;
-            }
-
-            lastVoiceError = event.error;
-            stopVisualWaveform();
-            isListening = false;
-
-            const banner = document.getElementById('voice-status-banner');
-            const bannerText = document.getElementById('voice-status-text');
-            const micIcon = document.getElementById('mic-icon');
-            if (micIcon) {
-                micIcon.className = "fa-solid fa-microphone";
-                micIcon.style.color = "var(--accent-rose)";
-            }
-
-            let msg = '';
-            if (event.error === 'network') {
-                msg = '<i class="fa-solid fa-triangle-exclamation" style="color:var(--accent-rose);"></i> <strong>Google Speech Offline (Network Error):</strong> Browser could not connect to cloud speech recognition. <br><span style="font-size:12px;opacity:0.95;">💡 <strong>Local Dictation:</strong> Press <kbd style="background:rgba(255,255,255,0.15);padding:2px 6px;border-radius:4px;border:1px solid rgba(255,255,255,0.3);font-weight:700;">Win + H</kbd> on your keyboard to dictate offline via Windows!</span>';
-            } else if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-                msg = '<i class="fa-solid fa-microphone-slash" style="color:var(--accent-rose);"></i> <strong>Microphone Blocked:</strong> Click the lock/tune icon in the browser address bar and enable <strong>Microphone</strong> permissions.';
-            } else if (event.error === 'audio-capture') {
-                msg = '<i class="fa-solid fa-triangle-exclamation" style="color:var(--accent-amber);"></i> <strong>No Mic Found:</strong> Check that your microphone is plugged in and enabled in Windows Sound Settings.';
-            } else {
-                msg = '<i class="fa-solid fa-circle-exclamation" style="color:var(--accent-rose);"></i> <strong>Speech Error:</strong> ' + event.error + ' — You can also press <kbd style="background:rgba(255,255,255,0.15);padding:2px 6px;border-radius:4px;">Win + H</kbd> to type by voice.';
-            }
-
-            if (banner && bannerText) {
-                banner.style.display = 'block';
-                banner.style.background = 'rgba(244, 63, 94, 0.15)';
-                banner.style.border = '1px solid rgba(244, 63, 94, 0.4)';
-                banner.style.color = '#fecdd3';
-                bannerText.innerHTML = msg;
-            }
-
-            clearTimeout(errorDisplayTimeout);
-            errorDisplayTimeout = setTimeout(() => {
-                if (banner && !isListening) {
-                    banner.style.display = 'none';
-                    if (micIcon) micIcon.style.color = '';
-                }
-            }, 7000);
-        };
-
-        rec.onend = function() {
-            sendVoiceTelemetry('rec_onend', lastVoiceError || 'clean_end', 'hasSpoken=' + hasSpoken);
-            
-            // If an error occurred, do NOT let onend hide the banner!
-            if (lastVoiceError) {
-                return;
-            }
-
-            if (isListening) {
-                isListening = false;
-                stopVisualWaveform();
-                const queryInput = document.getElementById('query-input');
-                const hasText = queryInput && queryInput.value.trim().length > 0;
-                
-                if (hasText) {
-                    updateVoiceUI(false, "");
-                    const form = document.getElementById('qa-form');
-                    if (form) {
-                        form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }));
-                    }
-                } else {
-                    updateVoiceUI(true, 'No speech detected. Press <kbd style="background:rgba(255,255,255,0.1);padding:2px 6px;border-radius:4px;">Win + H</kbd> to dictate directly.');
-                    clearTimeout(errorDisplayTimeout);
-                    errorDisplayTimeout = setTimeout(() => {
-                        updateVoiceUI(false, "");
-                    }, 3500);
-                }
-            }
-        };
-
-        return rec;
-    }
-
-    let waveLevel = 15;
-    let targetLevel = 15;
-
-    function startVisualWaveform() {
-        cancelAnimationFrame(animFrameId);
-        const bar = document.getElementById('mic-volume-bar');
-        const val = document.getElementById('volume-val');
-
-        function animateWave() {
-            if (!isListening) return;
-            waveLevel += (targetLevel - waveLevel) * 0.15;
-            
-            if (targetLevel <= 25) {
-                targetLevel = 14 + Math.sin(Date.now() / 200) * 8;
-            } else {
-                targetLevel += (18 - targetLevel) * 0.05;
-            }
-
-            const pct = Math.round(Math.max(5, Math.min(100, waveLevel)));
-            if (bar) bar.style.width = pct + '%';
-            if (val) val.textContent = `Mic Input: ${pct}%`;
-
-            animFrameId = requestAnimationFrame(animateWave);
-        }
-        animateWave();
-    }
-
-    function pulseWaveformActive() {
-        targetLevel = 60 + Math.random() * 35;
-    }
-
-    function stopVisualWaveform() {
-        cancelAnimationFrame(animFrameId);
-        const bar = document.getElementById('mic-volume-bar');
-        const val = document.getElementById('volume-val');
-        if (bar) bar.style.width = '0%';
-        if (val) val.textContent = 'Mic Input: 0%';
-        waveLevel = 0;
-        targetLevel = 0;
-    }
-
-    function updateVoiceUI(active, text) {
-        const banner = document.getElementById('voice-status-banner');
-        const bannerText = document.getElementById('voice-status-text');
-        const micIcon = document.getElementById('mic-icon');
-        if (active) {
-            if (micIcon) {
-                micIcon.className = "fa-solid fa-microphone-lines fa-bounce";
-                micIcon.style.color = "var(--accent-cyan)";
-            }
-            if (banner && bannerText) {
-                banner.style.display = 'block';
-                banner.style.background = 'rgba(6, 182, 212, 0.15)';
-                banner.style.border = '1px solid var(--accent-cyan)';
-                banner.style.color = 'var(--accent-cyan)';
-                bannerText.innerHTML = `<i class="fa-solid fa-microphone-lines fa-bounce"></i> <strong>ACTIVE:</strong> ${text}`;
-            }
-        } else {
-            if (banner) banner.style.display = 'none';
-            if (micIcon) {
-                micIcon.className = "fa-solid fa-microphone";
-                micIcon.style.color = "";
-            }
-        }
-    }
-
-    function toggleVoiceSearch() {
-        const queryInput = document.getElementById('query-input');
-        if (queryInput) queryInput.focus();
-
-        sendVoiceTelemetry('toggle_clicked', '', 'isListening=' + isListening);
-
-        if (isListening) {
-            const hasText = queryInput && queryInput.value.trim().length > 0;
-            stopVoiceSearch(hasText);
-            return;
-        }
-
-        clearTimeout(silenceTimer);
-        clearTimeout(errorDisplayTimeout);
-        lastVoiceError = null;
-
-        recognition = initSpeechRecognition();
-
-        if (recognition) {
-            try {
-                recognition.start();
-            } catch(e) {
-                console.error("Speech recognition start failed:", e);
-                sendVoiceTelemetry('rec_start_exception', e.message);
-                stopVoiceSearch(false);
-            }
-        } else {
-            updateVoiceUI(true, 'Browser speech recognition unavailable. Press <kbd style="background:rgba(255,255,255,0.1);padding:2px 6px;border-radius:4px;">Win + H</kbd> to dictate by voice.');
-            setTimeout(() => {
-                updateVoiceUI(false, "");
-            }, 5000);
-        }
-    }
-
-    function stopVoiceSearch(submitIfText = false) {
-        isListening = false;
-        clearTimeout(silenceTimer);
-        stopVisualWaveform();
-        updateVoiceUI(false, "");
-
-        if (recognition) {
-            try {
-                recognition.stop();
-            } catch(e) {}
-            recognition = null;
-        }
-
-        fetch('/api/stop_voice_typing').catch(() => {});
-
-        if (submitIfText) {
-            const queryInput = document.getElementById('query-input');
-            if (queryInput && queryInput.value.trim().length > 0) {
-                const form = document.getElementById('qa-form');
-                if (form) {
-                    form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true }));
-                }
-            }
         }
     }
 

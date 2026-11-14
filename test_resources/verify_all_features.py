@@ -440,11 +440,11 @@ def run_checks():
     # =========================================================================
     v.banner("Module 6: Voice Typing, UI & Custom Error Handling")
 
-    # 6.1 Voice typing API
-    r = student_sess.get(f"{BASE_URL}/api/trigger_voice_typing")
+    # 6.1 Offline voice transcription endpoint rejects empty uploads cleanly
+    r = student_sess.post(f"{BASE_URL}/api/transcribe")
     v.test(
-        "6.1 Voice Typing API endpoint is operational",
-        r.status_code in (200, 500), # 200 on win32 user32, or graceful 500 when headless
+        "6.1 Voice transcription endpoint validates input",
+        r.status_code == 400,
         f"API status code: {r.status_code}"
     )
 

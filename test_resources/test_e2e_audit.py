@@ -152,16 +152,18 @@ def run_tests():
     except Exception as e:
         results.append(log_test("Trust Verification Pipeline (NLI)", False, str(e)))
 
-    # 8. Voice Typing API Endpoints
+    # 8. Offline Voice Transcription (local Whisper)
     try:
-        r_voice_start = plc_s.post(f"{BASE_URL}/api/trigger_voice_typing")
-        v_start_data = r_voice_start.json()
-        r_voice_stop = plc_s.post(f"{BASE_URL}/api/stop_voice_typing")
-        v_stop_data = r_voice_stop.json()
-        v_ok = (r_voice_start.status_code == 200 and r_voice_stop.status_code == 200 and v_start_data.get("status") == "success")
-        results.append(log_test("Voice Typing API Endpoints", v_ok, f"Start: {v_start_data.get('status')} | Stop: {v_stop_data.get('status')}"))
+        import os
+        wav_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "query.wav")
+        with open(wav_path, "rb") as fh:
+            r_voice = plc_s.post(f"{BASE_URL}/api/transcribe", files={"audio": ("query.wav", fh, "audio/wav")}, timeout=180)
+        v_data = r_voice.json()
+        v_text = (v_data.get("text") or "").lower()
+        v_ok = r_voice.status_code == 200 and "placed" in v_text
+        results.append(log_test("Offline Voice Transcription (Whisper)", v_ok, f"Heard: {v_data.get('text')!r} in {v_data.get('seconds')}s"))
     except Exception as e:
-        results.append(log_test("Voice Typing API Endpoints", False, str(e)))
+        results.append(log_test("Offline Voice Transcription (Whisper)", False, str(e)))
 
     # 9. Support Ticket System Pipeline
     try:

@@ -1,8 +1,4 @@
 import os
-try:
-    import pyautogui
-except Exception:
-    pyautogui = None
 
 os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
 os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"
@@ -1633,51 +1629,29 @@ async def api_verify_trust():
     return jsonify(verification)
 
 
-@app.route('/api/trigger_voice_typing', methods=['GET', 'POST'])
+MAX_VOICE_UPLOAD_BYTES = 10 * 1024 * 1024  # ~10 MB is minutes of opus audio; clips are capped at 30 s client-side
+
+
+@app.route('/api/transcribe', methods=['POST'])
 @login_required
-def trigger_voice_typing():
-    """Trigger Windows Voice Typing if on native Windows host, or return success for Web Speech API in container."""
-    import platform
-    if platform.system() == "Windows":
-        try:
-            import ctypes
-            ctypes.windll.user32.keybd_event(0x5B, 0, 0, 0)
-            time.sleep(0.05)
-            ctypes.windll.user32.keybd_event(0x48, 0, 0, 0)
-            time.sleep(0.05)
-            ctypes.windll.user32.keybd_event(0x48, 0, 2, 0)
-            time.sleep(0.05)
-            ctypes.windll.user32.keybd_event(0x5B, 0, 2, 0)
-            return jsonify({"status": "success", "message": "Triggered Win+H"})
-        except Exception:
-            pass
-    return jsonify({"status": "success", "message": "Voice typing ready via browser Web Speech API"})
-
-
-@app.route('/api/stop_voice_typing', methods=['GET', 'POST'])
-@login_required
-def stop_voice_typing():
-    """Dismiss Windows Dictation popup if on Windows, or return success for Web Speech API in container."""
-    import platform
-    if platform.system() == "Windows":
-        try:
-            import ctypes
-            ctypes.windll.user32.keybd_event(0x1B, 0, 0, 0)
-            time.sleep(0.05)
-            ctypes.windll.user32.keybd_event(0x1B, 0, 2, 0)
-            return jsonify({"status": "success", "message": "Triggered Esc"})
-        except Exception:
-            pass
-    return jsonify({"status": "success", "message": "Voice typing stopped"})
-
-
-@app.route('/api/voice_debug', methods=['POST'])
-@login_required
-def voice_debug():
-    """Capture browser voice diagnostic telemetry for real-time debugging."""
-    payload = request.get_json(silent=True) or {}
-    print(f"[VOICE TELEMETRY] User={current_user.username} Event={payload.get('event')} Error={payload.get('error')} Info={payload.get('info')}", flush=True)
-    return jsonify({"status": "ok"})
+def api_transcribe():
+    """Offline speech-to-text: browser records audio, local faster-whisper transcribes it."""
+    if request.content_length and request.content_length > MAX_VOICE_UPLOAD_BYTES:
+        return jsonify({"status": "error", "message": "Recording too long. Keep voice questions under 30 seconds."}), 413
+    audio = request.files.get('audio')
+    if audio is None:
+        return jsonify({"status": "error", "message": "No audio received."}), 400
+    data = audio.read(MAX_VOICE_UPLOAD_BYTES + 1)
+    if len(data) > MAX_VOICE_UPLOAD_BYTES:
+        return jsonify({"status": "error", "message": "Recording too long. Keep voice questions under 30 seconds."}), 413
+    try:
+        from src.stt import transcribe
+        started = time.time()
+        text = transcribe(data)
+    except Exception as e:
+        print(f"[VOICE] Transcription failed: {type(e).__name__}: {e}", flush=True)
+        return jsonify({"status": "error", "message": "Could not understand the recording. Please try again."}), 422
+    return jsonify({"status": "ok", "text": text, "seconds": round(time.time() - started, 2)})
 
 
 # =========================================================================
