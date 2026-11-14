@@ -3,7 +3,7 @@
 from __future__ import annotations
 import json
 import time
-from typing import Generator, AsyncGenerator
+from typing import Generator
 import httpx
 
 from src.config import OLLAMA_BASE_URL, DEFAULT_OLLAMA_MODEL
@@ -20,7 +20,6 @@ _health_cache_time = 0.0
 # Bounded connection pool to prevent socket FD and buffer leaks
 _CLIENT_LIMITS = httpx.Limits(max_keepalive_connections=4, max_connections=8, keepalive_expiry=30.0)
 _sync_client: httpx.Client | None = None
-_async_client: httpx.AsyncClient | None = None
 
 
 def get_sync_client() -> httpx.Client:
@@ -29,14 +28,6 @@ def get_sync_client() -> httpx.Client:
     if _sync_client is None or _sync_client.is_closed:
         _sync_client = httpx.Client(limits=_CLIENT_LIMITS, timeout=httpx.Timeout(300.0, connect=5.0))
     return _sync_client
-
-
-def get_async_client() -> httpx.AsyncClient:
-    """Return shared asynchronous HTTP client with bounded connection pool."""
-    global _async_client
-    if _async_client is None or _async_client.is_closed:
-        _async_client = httpx.AsyncClient(limits=_CLIENT_LIMITS, timeout=httpx.Timeout(300.0, connect=5.0))
-    return _async_client
 
 
 def list_ollama_models() -> list[str]:
@@ -80,25 +71,6 @@ def check_ollama_health() -> bool:
         url = f"{OLLAMA_BASE_URL}/api/tags"
         client = get_sync_client()
         resp = client.get(url, timeout=1.0)
-        _health_cache = (resp.status_code == 200)
-    except Exception:
-        _health_cache = False
-
-    _health_cache_time = now
-    return _health_cache
-
-
-async def check_ollama_health_async() -> bool:
-    """Asynchronously check if Ollama service is reachable on localhost using pooled AsyncClient."""
-    global _health_cache, _health_cache_time
-    now = time.time()
-    if _health_cache is not None and (now - _health_cache_time) < 15.0:
-        return _health_cache
-
-    try:
-        url = f"{OLLAMA_BASE_URL}/api/tags"
-        client = get_async_client()
-        resp = await client.get(url, timeout=1.0)
         _health_cache = (resp.status_code == 200)
     except Exception:
         _health_cache = False
@@ -185,40 +157,6 @@ def generate_ollama_answer(
         trim_memory()
 
 
-async def generate_ollama_answer_async(
-    prompt: str,
-    model_name: str,
-    system_instruction: str | None = None,
-    temperature: float = 0.0
-) -> str:
-    """Send asynchronous request to Ollama using pooled AsyncClient and return complete answer text."""
-    url = f"{OLLAMA_BASE_URL}/api/generate"
-    payload = {
-        "model": model_name,
-        "prompt": prompt,
-        "stream": False,
-        "options": {
-            "temperature": 0.0,
-            "top_p": 0.9
-        }
-    }
-    if system_instruction:
-        payload["system"] = system_instruction
-
-    try:
-        client = get_async_client()
-        resp = await client.post(url, json=payload)
-        if resp.status_code == 200:
-            data = resp.json()
-            return data.get("response", "").strip()
-        else:
-            return f"Ollama API Error (Status {resp.status_code}): {resp.text}"
-    except Exception as e:
-        return f"Could not connect to Ollama model '{model_name}': {e}. Note: First-time model loading can take up to 60s. Ensure Ollama is running locally."
-    finally:
-        trim_memory()
-
-
 def generate_ollama_stream(
     prompt: str,
     model_name: str,
@@ -263,45 +201,3 @@ def generate_ollama_stream(
         trim_memory()
 
 
-async def generate_ollama_stream_async(
-    prompt: str,
-    model_name: str,
-    system_instruction: str | None = None,
-    temperature: float = 0.0
-) -> AsyncGenerator[str, None]:
-    """Stream token chunks asynchronously from Ollama API as SSE using pooled AsyncClient."""
-    url = f"{OLLAMA_BASE_URL}/api/generate"
-    payload = {
-        "model": model_name,
-        "prompt": prompt,
-        "stream": True,
-        "options": {
-            "temperature": 0.0,
-            "top_p": 0.9
-        }
-    }
-    if system_instruction:
-        payload["system"] = system_instruction
-
-    try:
-        client = get_async_client()
-        async with client.stream("POST", url, json=payload) as resp:
-            if resp.status_code != 200:
-                yield f"data: {json.dumps({'error': f'Ollama API HTTP {resp.status_code}'})}\n\n"
-                return
-
-            async for line in resp.aiter_lines():
-                if line:
-                    try:
-                        chunk = json.loads(line)
-                        text = chunk.get("response", "")
-                        done = chunk.get("done", False)
-                        yield f"data: {json.dumps({'token': text, 'done': done})}\n\n"
-                        if done:
-                            break
-                    except Exception:
-                        continue
-    except Exception as e:
-        yield f"data: {json.dumps({'error': f'Model {model_name} timed out or failed: {e}'})}\n\n"
-    finally:
-        trim_memory()

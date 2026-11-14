@@ -8,3 +8,12 @@ reports/
 *.log
 venv/
 .venv/
+.claude/
+eval/
+test_resources/
+docs/
+*.md
+!README.md
+!documents/**
+auth.db
+.pytest_cache/

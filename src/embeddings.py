@@ -1,8 +1,6 @@
 """Local Embedding Engine using SentenceTransformers with strict memory constraints."""
 
 from __future__ import annotations
-import gc
-import numpy as np
 import torch
 from sentence_transformers import SentenceTransformer
 from src.config import EMBEDDING_MODEL_NAME

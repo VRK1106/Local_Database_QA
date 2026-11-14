@@ -4,10 +4,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import sqlite3
 import tempfile
-from io import BytesIO, StringIO
+from io import BytesIO
 from pathlib import Path
 
 
@@ -37,29 +36,15 @@ def file_hash(data_or_stream: bytes | BytesIO | Path | str) -> str:
 def extract_text_from_pdf(stream: BytesIO) -> list[dict]:
     """Extract pages from PDF stream preserving tabular layout (Grades, Marks, Tables)."""
     pages = []
-    # Try pypdf with layout mode first for exact tabular alignment
     try:
         import pypdf
         reader = pypdf.PdfReader(stream)
         for idx, page in enumerate(reader.pages, start=1):
             try:
+                # Layout mode keeps table columns aligned (grades, marks, CTC tables)
                 text = page.extract_text(extraction_mode="layout") or ""
             except Exception:
                 text = page.extract_text() or ""
-            text = text.strip()
-            if text:
-                pages.append({"page": idx, "text": text})
-        if pages:
-            return pages
-    except Exception:
-        pass
-
-    # Fallback to PyPDF2
-    try:
-        import PyPDF2
-        reader = PyPDF2.PdfReader(stream)
-        for idx, page in enumerate(reader.pages, start=1):
-            text = page.extract_text() or ""
             text = text.strip()
             if text:
                 pages.append({"page": idx, "text": text})

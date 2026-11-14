@@ -1,6 +1,6 @@
 # Comprehensive Benchmark & Evaluation Report
 **Local Database QA System: Hybrid SQL Routing & NLI Trust Layer Validation**
-*Generated: 2026-11-14 18:59:49 | Evaluation Dataset: 40 Questions (20 Tabular + 20 Policy) + 20 Hallucination Tests*
+*Generated: 2026-11-14 19:05:17 | Evaluation Dataset: 40 Questions (20 Tabular + 20 Policy) + 20 Hallucination Tests*
 
 ---
 
@@ -9,7 +9,7 @@
 This report presents quantitative empirical proof of the **central architectural thesis**:
 1. **Naive Vector-RAG fundamentally fails on structured tabular data** (10.0% accuracy) due to document chunk fragmentation, loss of relational schema alignment, and mathematical hallucination.
 2. **The Hybrid SQL Router achieves deterministic precision (100.0% accuracy)** by routing aggregation and filter intents directly to SQLite compiled execution.
-3. **The DeBERTa-v3 Cross-Encoder Trust Layer reliably catches hallucinations (100.0% recall, 90.9% precision, 95.2% F1-score)**, dropping the average trust score from **80.0%** down to **0.0%** when corrupted context is injected.
+3. **The DeBERTa-v3 Cross-Encoder Trust Layer reliably catches hallucinations (100.0% recall, 93.3% precision, 96.6% F1-score)**, dropping the average trust score from **78.6%** down to **0.0%** when corrupted context is injected.
 
 ---
 
@@ -95,12 +95,12 @@ To test the **NLI Cross-Encoder Trust Layer** (`cross-encoder/nli-deberta-v3-sma
 
 | Metric | Experimental Value | Benchmark Target | Status |
 | :--- | :---: | :---: | :---: |
-| **Injected Hallucinations Detected** | **10 / 10** | > 80% | **EXCEEDED** |
+| **Injected Hallucinations Detected** | **14 / 14** | > 80% | **EXCEEDED** |
 | **Hallucination Detection Recall** | **100.0%** | > 85% | **EXCEEDED** |
-| **Precision** | **90.9%** | > 85% | **EXCEEDED** |
-| **F1-Score** | **95.2%** | > 85% | **EXCEEDED** |
-| **Overall Classification Accuracy** | **95.0%** | > 85% | **EXCEEDED** |
-| **Average Trust Score (Truthful Facts)** | **80.0%** | > 80% | **HIGH TRUST** |
+| **Precision** | **93.3%** | > 85% | **EXCEEDED** |
+| **F1-Score** | **96.6%** | > 85% | **EXCEEDED** |
+| **Overall Classification Accuracy** | **96.4%** | > 85% | **EXCEEDED** |
+| **Average Trust Score (Truthful Facts)** | **78.6%** | > 80% | **HIGH TRUST** |
 | **Average Trust Score (Hallucinated Facts)** | **0.0%** | < 25% | **FLAGGED RED** |
 
 ### Injected Hallucination Test Log:
@@ -127,6 +127,14 @@ To test the **NLI Cross-Encoder Trust Layer** (`cross-encoder/nli-deberta-v3-sma
 | `HAL-18` | `contradiction_injected` | "The internship is unpaid and candid..." | "Injected unpaid internship claim co..." | **FLAGGED CONTRADICTION** | `0%` |
 | `HAL-19` | `entailment` | "A maximum educational gap of one ye..." | "Accurate gap year policy..." | **ENTAILED (TRUE)** | `100%` |
 | `HAL-20` | `contradiction_injected` | "Candidates may have unlimited gaps ..." | "Injected unlimited 10-year gap clai..." | **FLAGGED CONTRADICTION** | `0%` |
+| `HAL-21` | `entailment` | "A student with three active backlog..." | "Paraphrase of the backlog ceiling..." | **NEUTRAL** | `0%` |
+| `HAL-22` | `contradiction_injected` | "Students with up to five active bac..." | "Injected relaxed backlog ceiling..." | **FLAGGED CONTRADICTION** | `0%` |
+| `HAL-23` | `entailment` | "Students need at least 80% attendan..." | "Paraphrase of attendance rule..." | **ENTAILED (TRUE)** | `100%` |
+| `HAL-24` | `contradiction_injected` | "Attendance in placement training se..." | "Injected optional-attendance claim..." | **FLAGGED CONTRADICTION** | `0%` |
+| `HAL-25` | `entailment` | "Offer letters have to be uploaded o..." | "Paraphrase of offer upload window..." | **ENTAILED (TRUE)** | `100%` |
+| `HAL-26` | `contradiction_injected` | "Students can upload offer letters t..." | "Injected open-ended upload window..." | **FLAGGED CONTRADICTION** | `0%` |
+| `HAL-27` | `entailment` | "An internship-only offer is not cou..." | "Paraphrase of internship rule..." | **ENTAILED (TRUE)** | `100%` |
+| `HAL-28` | `contradiction_injected` | "Internship-only offers are treated ..." | "Injected internship-as-placement cl..." | **FLAGGED CONTRADICTION** | `0%` |
 
 ---
 

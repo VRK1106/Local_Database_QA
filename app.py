@@ -9,13 +9,9 @@ warnings.filterwarnings("ignore")
 import sys
 import json
 import time
-import asyncio
-import queue
-import threading
 from pathlib import Path
 from io import BytesIO
 from functools import wraps
-from fastapi.concurrency import run_in_threadpool
 
 from flask import (
     Flask,
@@ -68,12 +64,8 @@ from src.vectorstore import (
 from src.ollama_client import (
     list_ollama_models,
     check_ollama_health,
-    check_ollama_health_async,
     build_rag_prompt,
-    generate_ollama_answer,
-    generate_ollama_answer_async,
-    generate_ollama_stream,
-    generate_ollama_stream_async
+    generate_ollama_stream
 )
 from src.structured_query import (
     is_aggregate_query,
@@ -102,13 +94,7 @@ from src.auth import (
     upsert_student_record,
     delete_student_record
 )
-from src.scopes import (
-    QueryScope,
-    StudentScope,
-    PlacementScope,
-    DeveloperScope,
-    scope_for
-)
+from src.scopes import scope_for
 from src.cli import create_developer_cmd
 from src.tickets import (
     create_ticket,
@@ -220,6 +206,14 @@ def auto_sync_startup():
                     print(f"[STARTUP] Indexed {len(chunks)} chunks from '{doc_file.name}' ({visibility}).")
                 except Exception as e:
                     print(f"[STARTUP] Warning: Could not index '{doc_file.name}': {e}")
+
+            # 4. Drop index entries whose file was removed from DOCUMENTS_DIR outside the app,
+            # so answers never cite a document that no longer exists.
+            on_disk = {p.name for p in Path(DOCUMENTS_DIR).iterdir() if p.is_file()}
+            for src in {d.get("name") for d in (stats().get("source_details") or [])}:
+                if src and src not in on_disk:
+                    delete_source(src)
+                    print(f"[STARTUP] Removed stale index entries for missing file '{src}'.")
     except Exception as ex:
         print(f"[STARTUP] Notice: auto_sync_startup skipped: {ex}")
 
@@ -240,138 +234,37 @@ def load_user(user_id):
 
 
 def permission_required(perm: str):
-    """Decorator to enforce granular permission checks with audit logging and impersonation support."""
+    """Require a permission (honours developer view-as); denials are written to the audit log."""
     def decorator(f):
-        if asyncio.iscoroutinefunction(f):
-            @wraps(f)
-            async def decorated_view(*args, **kwargs):
-                if not current_user.is_authenticated:
-                    if request.is_json or request.path.startswith('/api/'):
-                        return jsonify({"status": "error", "message": "Authentication required."}), 401
-                    flash("Please sign in to access this page.", "warning")
-                    return redirect(url_for('login', next=request.url))
+        @wraps(f)
+        def decorated_view(*args, **kwargs):
+            wants_json = request.is_json or request.path.startswith('/api/')
+            if not current_user.is_authenticated:
+                if wants_json:
+                    return jsonify({"status": "error", "message": "Authentication required."}), 401
+                flash("Please sign in to access this page.", "warning")
+                return redirect(url_for('login', next=request.url))
 
-                if not has_permission(current_user, perm):
-                    eff_role = session.get("view_as", {}).get("role") if session.get("view_as") else current_user.role
-                    eff_stu_id = session.get("view_as", {}).get("student_id") if session.get("view_as") else getattr(current_user, "student_id", None)
-                    log_audit_event(
-                        actor_user_id=current_user.id,
-                        actor_username=current_user.username,
-                        effective_role=eff_role,
-                        effective_student_id=eff_stu_id,
-                        action="permission_denied",
-                        endpoint=request.path,
-                        detail=f"Required permission: '{perm}'",
-                        status="forbidden",
-                        ip_address=request.remote_addr
-                    )
-                    if request.is_json or request.path.startswith('/api/'):
-                        return jsonify({"status": "error", "message": f"Access forbidden: requires permission '{perm}'."}), 403
-                    flash(f"Access denied: you do not hold permission '{perm}'.", "danger")
-                    return redirect(url_for('index'))
+            if not has_permission(current_user, perm):
+                view_as = session.get("view_as") or {}
+                log_audit_event(
+                    actor_user_id=current_user.id,
+                    actor_username=current_user.username,
+                    effective_role=view_as.get("role", current_user.role),
+                    effective_student_id=view_as.get("student_id", getattr(current_user, "student_id", None)),
+                    action="permission_denied",
+                    endpoint=request.path,
+                    detail=f"Required permission: '{perm}'",
+                    status="forbidden",
+                    ip_address=request.remote_addr
+                )
+                if wants_json:
+                    return jsonify({"status": "error", "message": f"Access forbidden: requires permission '{perm}'."}), 403
+                flash(f"Access denied: you do not hold permission '{perm}'.", "danger")
+                return redirect(url_for('index'))
 
-                return await f(*args, **kwargs)
-            return decorated_view
-        else:
-            @wraps(f)
-            def decorated_view(*args, **kwargs):
-                if not current_user.is_authenticated:
-                    if request.is_json or request.path.startswith('/api/'):
-                        return jsonify({"status": "error", "message": "Authentication required."}), 401
-                    flash("Please sign in to access this page.", "warning")
-                    return redirect(url_for('login', next=request.url))
-
-                if not has_permission(current_user, perm):
-                    eff_role = session.get("view_as", {}).get("role") if session.get("view_as") else current_user.role
-                    eff_stu_id = session.get("view_as", {}).get("student_id") if session.get("view_as") else getattr(current_user, "student_id", None)
-                    log_audit_event(
-                        actor_user_id=current_user.id,
-                        actor_username=current_user.username,
-                        effective_role=eff_role,
-                        effective_student_id=eff_stu_id,
-                        action="permission_denied",
-                        endpoint=request.path,
-                        detail=f"Required permission: '{perm}'",
-                        status="forbidden",
-                        ip_address=request.remote_addr
-                    )
-                    if request.is_json or request.path.startswith('/api/'):
-                        return jsonify({"status": "error", "message": f"Access forbidden: requires permission '{perm}'."}), 403
-                    flash(f"Access denied: you do not hold permission '{perm}'.", "danger")
-                    return redirect(url_for('index'))
-
-                return f(*args, **kwargs)
-            return decorated_view
-    return decorator
-
-
-def role_required(*roles):
-    """Backwards-compatibility role decorator mapping into role/permission checks."""
-    def decorator(f):
-        if asyncio.iscoroutinefunction(f):
-            @wraps(f)
-            async def decorated_view(*args, **kwargs):
-                if not current_user.is_authenticated:
-                    if request.is_json or request.path.startswith('/api/'):
-                        return jsonify({"status": "error", "message": "Authentication required."}), 401
-                    flash("Please sign in to access this page.", "warning")
-                    return redirect(url_for('login', next=request.url))
-
-                eff_role = session.get("view_as", {}).get("role") if session.get("view_as") else current_user.role
-                allowed = set(roles)
-                if "placement" in allowed:
-                    allowed.add("developer")
-
-                if eff_role not in allowed:
-                    log_audit_event(
-                        actor_user_id=current_user.id,
-                        actor_username=current_user.username,
-                        effective_role=eff_role,
-                        action="role_denied",
-                        endpoint=request.path,
-                        detail=f"Required roles: {roles}",
-                        status="forbidden",
-                        ip_address=request.remote_addr
-                    )
-                    if request.is_json or request.path.startswith('/api/'):
-                        return jsonify({"status": "error", "message": "Access forbidden: insufficient role permissions."}), 403
-                    flash("Access denied: You do not have permissions for this section.", "danger")
-                    return redirect(url_for('index'))
-
-                return await f(*args, **kwargs)
-            return decorated_view
-        else:
-            @wraps(f)
-            def decorated_view(*args, **kwargs):
-                if not current_user.is_authenticated:
-                    if request.is_json or request.path.startswith('/api/'):
-                        return jsonify({"status": "error", "message": "Authentication required."}), 401
-                    flash("Please sign in to access this page.", "warning")
-                    return redirect(url_for('login', next=request.url))
-
-                eff_role = session.get("view_as", {}).get("role") if session.get("view_as") else current_user.role
-                allowed = set(roles)
-                if "placement" in allowed:
-                    allowed.add("developer")
-
-                if eff_role not in allowed:
-                    log_audit_event(
-                        actor_user_id=current_user.id,
-                        actor_username=current_user.username,
-                        effective_role=eff_role,
-                        action="role_denied",
-                        endpoint=request.path,
-                        detail=f"Required roles: {roles}",
-                        status="forbidden",
-                        ip_address=request.remote_addr
-                    )
-                    if request.is_json or request.path.startswith('/api/'):
-                        return jsonify({"status": "error", "message": "Access forbidden: insufficient role permissions."}), 403
-                    flash("Access denied: You do not have permissions for this section.", "danger")
-                    return redirect(url_for('index'))
-
-                return f(*args, **kwargs)
-            return decorated_view
+            return f(*args, **kwargs)
+        return decorated_view
     return decorator
 
 
@@ -966,102 +859,19 @@ def stop_view_as():
 @app.route('/', methods=['GET'])
 @login_required
 def index():
-    """Main Local QA Studio View driven by QueryScope abstraction."""
+    """Q&A Studio page. Answers are streamed by the browser from /api/stream_query;
+    a ?q= link pre-fills the question and the page asks it automatically."""
     db_stats = stats()
     models = list_ollama_models()
     query = request.args.get('q', '').strip()
     selected_model = request.args.get('model', DEFAULT_OLLAMA_MODEL if DEFAULT_OLLAMA_MODEL in models else (models[0] if models else DEFAULT_OLLAMA_MODEL))
     selected_sources = request.args.getlist('sources')
     mode = request.args.get('mode', 'rag')  # 'rag', 'direct', 'search_only'
+    if mode not in ('rag', 'direct', 'search_only'):
+        mode = 'rag'
     top_k = request.args.get('top_k', 4, type=int)
 
-    results = None
-    answer = None
-    retrieval_time = 0.0
-    generation_time = 0.0
-
     scope = scope_for(current_user)
-
-    if query:
-        t0 = time.time()
-        
-        # Scope Path A: Student Scope (Restricted to own row and public notices)
-        if scope.sql_mode() == "own_record":
-            if is_student_restricted_query(query, scope.bound_student_id()):
-                answer = STUDENT_RESTRICTED_NOTICE
-                results = []
-            else:
-                final_prompt, sql_q, sql_res, citations, instant_answer = execute_student_scoped_query(
-                    query=query,
-                    student_id=scope.bound_student_id(),
-                    documents_dir=DOCUMENTS_DIR,
-                    model_name=selected_model
-                )
-
-                if instant_answer:
-                    answer = instant_answer
-                    results = citations
-                    generation_time = 0.001
-                elif final_prompt:
-                    t2 = time.time()
-                    answer = generate_ollama_answer(prompt=final_prompt, model_name=selected_model)
-                    results = citations
-                    generation_time = round(time.time() - t2, 3)
-                else:
-                    query_vec = embed_query(query)
-                    hits = search(
-                        query_embedding=query_vec,
-                        top_k=top_k,
-                        source_filters=selected_sources if selected_sources else None,
-                        visibility="public"
-                    )
-                    retrieval_time = round(time.time() - t0, 3)
-                    results = hits
-                    if mode == 'rag':
-                        prompt = build_rag_prompt(query, hits)
-                        t2 = time.time()
-                        answer = generate_ollama_answer(prompt=prompt, model_name=selected_model)
-                        generation_time = round(time.time() - t2, 3)
-                    elif mode == 'direct':
-                        t2 = time.time()
-                        answer = generate_ollama_answer(prompt=query, model_name=selected_model)
-                        generation_time = round(time.time() - t2, 3)
-
-        # Scope Path B: Placement / Developer Scope (Full Unrestricted Scope)
-        else:
-            if mode == 'rag' and is_aggregate_query(query):
-                final_prompt, sql_q, sql_res, citations = execute_universal_structured_query(
-                    query=query,
-                    documents_dir=DOCUMENTS_DIR,
-                    selected_sources=selected_sources if selected_sources else None,
-                    model_name=selected_model
-                )
-                if final_prompt:
-                    t2 = time.time()
-                    answer = generate_ollama_answer(prompt=final_prompt, model_name=selected_model)
-                    results = citations
-                    generation_time = round(time.time() - t2, 3)
-
-            if answer is None:
-                query_vec = embed_query(query)
-                hits = search(
-                    query_embedding=query_vec,
-                    top_k=top_k,
-                    source_filters=selected_sources if selected_sources else None
-                )
-                retrieval_time = round(time.time() - t0, 3)
-                results = hits
-
-                if mode == 'rag':
-                    prompt = build_rag_prompt(query, hits)
-                    t2 = time.time()
-                    answer = generate_ollama_answer(prompt=prompt, model_name=selected_model)
-                    generation_time = round(time.time() - t2, 3)
-                elif mode == 'direct':
-                    t2 = time.time()
-                    answer = generate_ollama_answer(prompt=query, model_name=selected_model)
-                    generation_time = round(time.time() - t2, 3)
-
     student_record = None
     if scope.name == "student" and scope.bound_student_id():
         try:
@@ -1083,10 +893,6 @@ def index():
         selected_sources=selected_sources,
         mode=mode,
         top_k=top_k,
-        results=results,
-        answer=answer,
-        retrieval_time=retrieval_time,
-        generation_time=generation_time,
         student_record=student_record,
         accessible_documents=accessible_documents,
         public_docs=public_docs,
@@ -1213,10 +1019,10 @@ def api_upload():
         if f.filename:
             files_data.append((f.filename, f.read()))
 
+    counts = {"indexed": 0, "skipped": 0}  # read after generate() runs on the non-AJAX path
+
     def generate():
         known = ingested_hashes()
-        indexed_count = 0
-        skipped_count = 0
 
         for filename, content in files_data:
             try:
@@ -1227,7 +1033,7 @@ def api_upload():
                     continue
                 digest = file_hash(content)
                 if digest in known:
-                    skipped_count += 1
+                    counts["skipped"] += 1
                     if is_ajax:
                         yield json.dumps({"status": "progress", "message": f"Skipping {filename} (already indexed)."}) + "\n"
                     continue
@@ -1259,7 +1065,7 @@ def api_upload():
                 save_path.write_bytes(content)
 
                 known.add(digest)
-                indexed_count += 1
+                counts["indexed"] += 1
                 
                 log_audit_event(
                     actor_user_id=current_user.id,
@@ -1282,7 +1088,7 @@ def api_upload():
                     flash(f"Error processing {filename}: {e}", "danger")
 
         if is_ajax:
-            yield json.dumps({"status": "done", "indexed": indexed_count, "skipped": skipped_count}) + "\n"
+            yield json.dumps({"status": "done", "indexed": counts["indexed"], "skipped": counts["skipped"]}) + "\n"
 
     if is_ajax:
         return Response(stream_with_context(generate()), mimetype='application/x-ndjson')
@@ -1290,10 +1096,10 @@ def api_upload():
     for _ in generate():
         pass
         
-    if indexed_count > 0:
-        flash(f"Successfully indexed {indexed_count} new document(s) ({clean_visibility}) into ChromaDB!", "success")
-    elif skipped_count > 0:
-        flash(f"Skipped {skipped_count} duplicate file(s) already present in database.", "info")
+    if counts["indexed"] > 0:
+        flash(f"Successfully indexed {counts['indexed']} new document(s) ({clean_visibility}).", "success")
+    elif counts["skipped"] > 0:
+        flash(f"Skipped {counts['skipped']} duplicate file(s) already present in database.", "info")
 
     return redirect(url_for('documents_page'))
 
@@ -1345,44 +1151,6 @@ def api_delete_doc():
     return redirect(url_for('documents_page'))
 
 
-def stream_async_generator(async_gen_func, *args, **kwargs):
-    """
-    Bridge an asynchronous generator to a synchronous generator for WSGI chunked SSE delivery.
-    Runs the async generator in a dedicated background event loop, preventing event-loop or thread starvation.
-    """
-    q = queue.Queue(maxsize=100)
-    SENTINEL = object()
-
-    def run_loop():
-        async def runner():
-            try:
-                async for chunk in async_gen_func(*args, **kwargs):
-                    q.put(chunk)
-            except Exception as e:
-                q.put(f"data: {json.dumps({'error': f'Streaming backend error: {str(e)}'})}\n\n")
-            finally:
-                q.put(SENTINEL)
-
-        loop = asyncio.new_event_loop()
-        asyncio.set_event_loop(loop)
-        try:
-            loop.run_until_complete(runner())
-            loop.run_until_complete(loop.shutdown_asyncgens())
-        except Exception:
-            pass
-        finally:
-            loop.close()
-
-    t = threading.Thread(target=run_loop, daemon=True)
-    t.start()
-
-    while True:
-        item = q.get()
-        if item is SENTINEL:
-            break
-        yield item
-
-
 @app.route('/health', methods=['GET'])
 @app.route('/api/health', methods=['GET'])
 def health_check():
@@ -1422,7 +1190,7 @@ def auto_memory_maintenance(response):
 @app.route('/api/stream_query', methods=['POST'])
 @login_required
 def api_stream_query():
-    """Stream response tokens from Ollama using SSE with strict QueryScope data isolation and non-blocking async execution."""
+    """Stream an answer as Server-Sent Events, scoped to what the current role may see."""
     data = request.get_json() or {}
     query = data.get('query', '').strip()
     model = data.get('model') or next(iter(list_ollama_models()), DEFAULT_OLLAMA_MODEL)
@@ -1609,8 +1377,8 @@ def api_stream_query():
 
 @app.route('/api/verify_trust', methods=['POST'])
 @login_required
-async def api_verify_trust():
-    """Asynchronous background endpoint to verify hallucination claims without thread blocking."""
+def api_verify_trust():
+    """Fact-check an answer against its evidence with the local NLI model."""
     data = request.get_json() or {}
     draft_answer = data.get('answer', '').strip()
     context_texts = data.get('context_texts', [])
@@ -1622,7 +1390,7 @@ async def api_verify_trust():
         
     try:
         from src.trust_layer import verify_claims
-        verification = await run_in_threadpool(verify_claims, draft_answer, context_texts)
+        verification = verify_claims(draft_answer, context_texts)
     except Exception as e:
         print(f"[TRUST LAYER] Verification unavailable: {e}")
         return jsonify({"status": "error", "message": "Trust verification is temporarily unavailable."}), 503

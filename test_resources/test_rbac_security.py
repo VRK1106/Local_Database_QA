@@ -5,7 +5,7 @@ from pathlib import Path
 import json
 
 # Ensure project root is in sys.path
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from app import app
 from src.auth import (

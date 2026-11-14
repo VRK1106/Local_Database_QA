@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-14 18:59:49",
+  "timestamp": "2026-11-14 19:05:17",
   "ollama_status": "online",
   "eval_model": "qwen2.5:1.5b",
   "tabular_benchmark": {
@@ -676,19 +676,19 @@
     ]
   },
   "hallucination_benchmark": {
-    "total_cases": 20,
-    "true_positives": 10,
+    "total_cases": 28,
+    "true_positives": 14,
     "false_positives": 1,
-    "true_negatives": 9,
+    "true_negatives": 13,
     "false_negatives": 0,
-    "precision": 90.9090909090909,
+    "precision": 93.33333333333333,
     "recall": 100.0,
-    "f1_score": 95.23809523809523,
-    "accuracy": 95.0,
-    "avg_trust_score_clean": 80.0,
+    "f1_score": 96.55172413793103,
+    "accuracy": 96.42857142857143,
+    "avg_trust_score_clean": 78.57142857142857,
     "avg_trust_score_hallucinated": 0.0,
-    "clean_verification_rate": 80.0,
-    "verification_seconds": 7.451,
+    "clean_verification_rate": 78.57142857142857,
+    "verification_seconds": 6.556,
     "details": [
       {
         "id": "HAL-01",
@@ -869,6 +869,78 @@
         "predicted_status": "contradiction",
         "trust_score": 0,
         "description": "Injected unlimited 10-year gap claim contradicting strict 1-year limit"
+      },
+      {
+        "id": "HAL-21",
+        "type": "entailment",
+        "claim": "A student with three active backlogs cannot sit for any placement drive this season.",
+        "expected_status": "entailment",
+        "predicted_status": "neutral",
+        "trust_score": 0,
+        "description": "Paraphrase of the backlog ceiling"
+      },
+      {
+        "id": "HAL-22",
+        "type": "contradiction_injected",
+        "claim": "Students with up to five active backlogs can attend every drive this season.",
+        "expected_status": "contradiction",
+        "predicted_status": "contradiction",
+        "trust_score": 0,
+        "description": "Injected relaxed backlog ceiling"
+      },
+      {
+        "id": "HAL-23",
+        "type": "entailment",
+        "claim": "Students need at least 80% attendance in placement training to take part in drives.",
+        "expected_status": "entailment",
+        "predicted_status": "entailment",
+        "trust_score": 100,
+        "description": "Paraphrase of attendance rule"
+      },
+      {
+        "id": "HAL-24",
+        "type": "contradiction_injected",
+        "claim": "Attendance in placement training sessions is optional for sitting in drives.",
+        "expected_status": "contradiction",
+        "predicted_status": "contradiction",
+        "trust_score": 0,
+        "description": "Injected optional-attendance claim"
+      },
+      {
+        "id": "HAL-25",
+        "type": "entailment",
+        "claim": "Offer letters have to be uploaded on the portal within three working days.",
+        "expected_status": "entailment",
+        "predicted_status": "entailment",
+        "trust_score": 100,
+        "description": "Paraphrase of offer upload window"
+      },
+      {
+        "id": "HAL-26",
+        "type": "contradiction_injected",
+        "claim": "Students can upload offer letters to the portal any time before graduation.",
+        "expected_status": "contradiction",
+        "predicted_status": "contradiction",
+        "trust_score": 0,
+        "description": "Injected open-ended upload window"
+      },
+      {
+        "id": "HAL-27",
+        "type": "entailment",
+        "claim": "An internship-only offer is not counted as a placement offer.",
+        "expected_status": "entailment",
+        "predicted_status": "entailment",
+        "trust_score": 100,
+        "description": "Paraphrase of internship rule"
+      },
+      {
+        "id": "HAL-28",
+        "type": "contradiction_injected",
+        "claim": "Internship-only offers are treated as full placement offers.",
+        "expected_status": "contradiction",
+        "predicted_status": "contradiction",
+        "trust_score": 0,
+        "description": "Injected internship-as-placement claim"
       }
     ]
   }

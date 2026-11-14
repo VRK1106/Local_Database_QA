@@ -376,7 +376,7 @@ def build_universal_sqlite_db(documents_dir: Path, selected_sources: list[str] =
     return tmp_path, conn, table_schemas
 
 _SQL_FORBIDDEN = re.compile(
-    r"\b(insert|update|delete|drop|alter|create|replace|attach|detach|pragma|vacuum|reindex|truncate)\b",
+    r"\b(insert|update|delete|drop|alter|create|attach|detach|pragma|vacuum|reindex)\b",
     re.IGNORECASE,
 )
 

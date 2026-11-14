@@ -16,6 +16,7 @@ class SqlGuardTests(unittest.TestCase):
             "select * from t where x=1;",
             "select name from t where note like '%update%'",
             "select * from t where a='x;y'",
+            "SELECT COUNT(*) FROM t WHERE CAST(REPLACE(ctc, ',', '') AS REAL) > 10",
         ]:
             self.assertTrue(is_safe_select(sql), sql)
 
@@ -28,6 +29,7 @@ class SqlGuardTests(unittest.TestCase):
             "pragma table_info(t)",
             "selectx from t",
             "select * from t where id in (delete from t)",
+            "with x as (select 1) delete from t",
         ]:
             self.assertFalse(is_safe_select(sql), sql)
 

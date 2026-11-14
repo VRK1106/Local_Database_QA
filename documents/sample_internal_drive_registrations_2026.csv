@@ -1,0 +1,12 @@
+Student_ID,Student_Name,Company,Registration_Date,Status,Round_Reached
+STU001,Aarav Patel,Apex Global Technologies,2025-10-18,Shortlisted,Technical Interview
+STU001,Aarav Patel,Zenith Cloud Labs,2025-12-01,Registered,Not Started
+STU002,Priya Sharma,Apex Global Technologies,2025-10-17,Shortlisted,HR Interview
+STU002,Priya Sharma,Vertex Fintech,2025-11-10,Shortlisted,Coding Round
+STU003,Rohan Gupta,Orion Systems,2025-11-03,Registered,Online Assessment
+STU003,Rohan Gupta,Quasar Semiconductors,2025-12-20,Not Eligible,Not Started
+STU004,Ananya Singh,Apex Global Technologies,2025-10-19,Rejected,Online Assessment
+STU004,Ananya Singh,Nimbus Analytics,2025-10-30,Shortlisted,Technical Interview
+STU005,Vikram Reddy,Helix Robotics,2025-11-15,Registered,Not Started
+STU006,Neha Desai,Terra Infra Projects,2025-12-05,Registered,Not Started
+STU006,Neha Desai,Cobalt Consulting,2025-11-25,Shortlisted,Group Discussion

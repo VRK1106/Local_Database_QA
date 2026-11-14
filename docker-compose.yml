@@ -1,6 +1,6 @@
 services:
   # ---------------------------------------------------------------------------
-  # 1. FastAPI / AMYPO Backend Application (Tuned Memory & glibc Arenas)
+  # 1. Flask backend (Waitress): RAG + SQL + NLI trust layer + offline Whisper STT
   # ---------------------------------------------------------------------------
   backend:
     build:
@@ -29,9 +29,10 @@ services:
       - PORT=5000
       # Lean worker thread allocation: 4 threads prevent glibc thread arena sprawl
       - WAITRESS_THREADS=4
-      - APP_SECRET_KEY=amypo-production-secret-key-change-in-env
+      - APP_SECRET_KEY=${APP_SECRET_KEY:-change-me-in-dot-env}
+      - WHISPER_MODEL=${WHISPER_MODEL:-base.en}
     # -------------------------------------------------------------------------
-    # SECURITY LOCKDOWN: Only the FastAPI application gateway binds to the host.
+    # SECURITY LOCKDOWN: Only the backend application gateway binds to the host.
     # All database and vector services (Postgres, ChromaDB) are strictly unmapped,
     # preventing external actors from bypassing the RBAC and data isolation layers.
     # -------------------------------------------------------------------------
@@ -40,21 +41,21 @@ services:
     networks:
       internal_network:
         aliases:
-          - fastapi
           - backend
     volumes:
       - documents_data:/app/documents
       - ./templates:/app/templates
       - ./src:/app/src
       - ./app.py:/app/app.py
+      - ./static:/app/static
     # Explicit container resource boundaries (prevents memory starvation)
     deploy:
       resources:
         limits:
-          memory: 1024M
+          memory: 3072M   # embeddings + NLI + Whisper models stay loaded
           cpus: '2.0'
         reservations:
-          memory: 256M
+          memory: 512M
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:5000/health || exit 1"]
       interval: 15s
@@ -108,7 +109,7 @@ services:
   # 3. Dedicated ChromaDB Vector Server (Bounded Segment Caches)
   # ---------------------------------------------------------------------------
   chromadb:
-    image: chromadb/chroma:latest
+    image: chromadb/chroma:1.4.4
     container_name: amypo_chromadb
     restart: unless-stopped
     environment:
@@ -142,7 +143,7 @@ services:
   # 4. Local Ollama LLM Inference Server (GPU Accelerated & Memory Capped)
   # ---------------------------------------------------------------------------
   ollama:
-    image: ollama/ollama:latest
+    image: ollama/ollama:0.40.6
     container_name: amypo_ollama
     restart: unless-stopped
     environment:

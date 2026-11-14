@@ -15,8 +15,8 @@ WHISPER_COMPUTE_TYPE = os.environ.get("WHISPER_COMPUTE_TYPE", "int8")
 # Domain words help Whisper spell names it would otherwise guess (CGPA, LPA, company names).
 INITIAL_PROMPT = os.environ.get(
     "WHISPER_PROMPT",
-    "Placement questions about students, CGPA, backlogs, LPA, CTC, eligibility, Infosys, TCS, "
-    "Wipro, Zoho, placement drive, offer letter.",
+    "Placement questions about students, CGPA, backlogs, LPA, CTC, eligibility, placement drive, "
+    "offer letter, Apex Global Technologies, Nimbus Analytics, Vertex Fintech, Zenith Cloud Labs.",
 )
 
 _model = None

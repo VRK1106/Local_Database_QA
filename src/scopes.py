@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 from abc import ABC, abstractmethod
-from flask import session
 
 
 class QueryScope(ABC):
