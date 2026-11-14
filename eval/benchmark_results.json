@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-14 19:41:23",
+  "timestamp": "2026-11-14 19:46:40",
   "ollama_status": "online",
   "eval_model": "qwen2.5:1.5b",
   "tabular_benchmark": {
@@ -18,7 +18,7 @@
             "ground_truth": "30",
             "predicted": "30",
             "correct": true,
-            "time": 0.0
+            "time": 0.001
           },
           {
             "id": "TAB-02",
@@ -26,7 +26,7 @@
             "ground_truth": "24",
             "predicted": "24",
             "correct": true,
-            "time": 0.0
+            "time": 0.001
           },
           {
             "id": "TAB-03",
@@ -34,7 +34,7 @@
             "ground_truth": "15",
             "predicted": "15",
             "correct": true,
-            "time": 0.001
+            "time": 0.0
           },
           {
             "id": "TAB-04",
@@ -42,7 +42,7 @@
             "ground_truth": "15",
             "predicted": "15",
             "correct": true,
-            "time": 0.001
+            "time": 0.0
           },
           {
             "id": "TAB-05",
@@ -50,7 +50,7 @@
             "ground_truth": "8.30",
             "predicted": "8.3",
             "correct": true,
-            "time": 0.0
+            "time": 0.001
           },
           {
             "id": "TAB-06",
@@ -66,7 +66,7 @@
             "ground_truth": "6.9",
             "predicted": "6.9",
             "correct": true,
-            "time": 0.001
+            "time": 0.0
           },
           {
             "id": "TAB-08",
@@ -74,7 +74,7 @@
             "ground_truth": "9",
             "predicted": "9",
             "correct": true,
-            "time": 0.001
+            "time": 0.0
           },
           {
             "id": "TAB-09",
@@ -82,7 +82,7 @@
             "ground_truth": "5",
             "predicted": "5",
             "correct": true,
-            "time": 0.001
+            "time": 0.0
           },
           {
             "id": "TAB-10",
@@ -90,7 +90,7 @@
             "ground_truth": "21",
             "predicted": "21",
             "correct": true,
-            "time": 0.001
+            "time": 0.0
           },
           {
             "id": "TAB-11",
@@ -114,7 +114,7 @@
             "ground_truth": "82.10%",
             "predicted": "82.1",
             "correct": true,
-            "time": 0.001
+            "time": 0.0
           },
           {
             "id": "TAB-14",
@@ -122,7 +122,7 @@
             "ground_truth": "4",
             "predicted": "4",
             "correct": true,
-            "time": 0.0
+            "time": 0.001
           },
           {
             "id": "TAB-15",
@@ -138,7 +138,7 @@
             "ground_truth": "8.2",
             "predicted": "8.2",
             "correct": true,
-            "time": 0.001
+            "time": 0.0
           },
           {
             "id": "TAB-17",
@@ -170,7 +170,7 @@
             "ground_truth": "4",
             "predicted": "4",
             "correct": true,
-            "time": 0.001
+            "time": 0.0
           }
         ]
       },
@@ -184,7 +184,7 @@
             "ground_truth": "30",
             "predicted": "Estimate based on 3 sampled chunks (Incomplete context)",
             "correct": false,
-            "time": 6.453
+            "time": 10.294
           },
           {
             "id": "TAB-02",
@@ -192,7 +192,7 @@
             "ground_truth": "24",
             "predicted": "Estimate based on 3 sampled chunks (Incomplete context)",
             "correct": false,
-            "time": 0.022
+            "time": 0.026
           },
           {
             "id": "TAB-03",
@@ -200,7 +200,7 @@
             "ground_truth": "15",
             "predicted": "Estimate based on 3 sampled chunks (Incomplete context)",
             "correct": false,
-            "time": 0.021
+            "time": 0.033
           },
           {
             "id": "TAB-04",
@@ -208,7 +208,7 @@
             "ground_truth": "15",
             "predicted": "Estimate based on 3 sampled chunks (Incomplete context)",
             "correct": false,
-            "time": 0.021
+            "time": 0.032
           },
           {
             "id": "TAB-05",
@@ -216,7 +216,7 @@
             "ground_truth": "8.30",
             "predicted": "Estimate based on 3 sampled chunks (Incomplete context)",
             "correct": false,
-            "time": 0.029
+            "time": 0.032
           },
           {
             "id": "TAB-06",
@@ -232,7 +232,7 @@
             "ground_truth": "6.9",
             "predicted": "Estimate based on 3 sampled chunks (Incomplete context)",
             "correct": false,
-            "time": 0.032
+            "time": 0.034
           },
           {
             "id": "TAB-08",
@@ -240,7 +240,7 @@
             "ground_truth": "9",
             "predicted": "Estimate based on 3 sampled chunks (Incomplete context)",
             "correct": false,
-            "time": 0.031
+            "time": 0.034
           },
           {
             "id": "TAB-09",
@@ -248,7 +248,7 @@
             "ground_truth": "5",
             "predicted": "Estimate based on 3 sampled chunks (Incomplete context)",
             "correct": false,
-            "time": 0.031
+            "time": 0.029
           },
           {
             "id": "TAB-10",
@@ -256,7 +256,7 @@
             "ground_truth": "21",
             "predicted": "Estimate based on 3 sampled chunks (Incomplete context)",
             "correct": false,
-            "time": 0.029
+            "time": 0.034
           },
           {
             "id": "TAB-11",
@@ -264,7 +264,7 @@
             "ground_truth": "6",
             "predicted": "Estimate based on 3 sampled chunks (Incomplete context)",
             "correct": false,
-            "time": 0.033
+            "time": 0.034
           },
           {
             "id": "TAB-12",
@@ -272,7 +272,7 @@
             "ground_truth": "0",
             "predicted": "Estimate based on 3 sampled chunks (Incomplete context)",
             "correct": false,
-            "time": 0.039
+            "time": 0.035
           },
           {
             "id": "TAB-13",
@@ -280,7 +280,7 @@
             "ground_truth": "82.10%",
             "predicted": "Estimate based on 3 sampled chunks (Incomplete context)",
             "correct": false,
-            "time": 0.026
+            "time": 0.037
           },
           {
             "id": "TAB-14",
@@ -288,7 +288,7 @@
             "ground_truth": "4",
             "predicted": "Estimate based on 3 sampled chunks (Incomplete context)",
             "correct": false,
-            "time": 0.022
+            "time": 0.031
           },
           {
             "id": "TAB-15",
@@ -296,7 +296,7 @@
             "ground_truth": "8",
             "predicted": "Estimate based on 3 sampled chunks (Incomplete context)",
             "correct": false,
-            "time": 0.022
+            "time": 0.035
           },
           {
             "id": "TAB-16",
@@ -304,7 +304,7 @@
             "ground_truth": "8.2",
             "predicted": "8.2",
             "correct": true,
-            "time": 0.032
+            "time": 0.043
           },
           {
             "id": "TAB-17",
@@ -312,7 +312,7 @@
             "ground_truth": "7",
             "predicted": "Estimate based on 3 sampled chunks (Incomplete context)",
             "correct": false,
-            "time": 0.032
+            "time": 0.037
           },
           {
             "id": "TAB-18",
@@ -320,7 +320,7 @@
             "ground_truth": "7",
             "predicted": "Estimate based on 3 sampled chunks (Incomplete context)",
             "correct": false,
-            "time": 0.032
+            "time": 0.034
           },
           {
             "id": "TAB-19",
@@ -328,7 +328,7 @@
             "ground_truth": "8.42",
             "predicted": "Estimate based on 3 sampled chunks (Incomplete context)",
             "correct": false,
-            "time": 0.034
+            "time": 0.037
           },
           {
             "id": "TAB-20",
@@ -336,7 +336,7 @@
             "ground_truth": "4",
             "predicted": "4",
             "correct": true,
-            "time": 0.023
+            "time": 0.037
           }
         ]
       },
@@ -517,23 +517,23 @@
         "id": "POL-01",
         "query": "What is the minimum CGPA threshold required for Apex Global Technologies campus recruitment drive?",
         "ground_truth": "Minimum CGPA of 7.50 with no active backlogs.",
-        "retrieved_context_excerpt": "================================================================================\nOFFICE OF CAREER SERVICES & CORPORATE R",
+        "retrieved_context_excerpt": "[UPCOMING RECRUITMENT DRIVE - APEX GLOBAL TECHNOLOGIES]\n================================================================",
         "correct": true,
-        "time": 0.024
+        "time": 0.035
       },
       {
         "id": "POL-02",
         "query": "What is the minimum 10th and 12th aggregate percentage required for the Apex Global Technologies drive?",
         "ground_truth": "Minimum 10th and 12th / Diploma aggregate of 70.0% or above.",
-        "retrieved_context_excerpt": "================================================================================\nOFFICE OF CAREER SERVICES & CORPORATE R",
+        "retrieved_context_excerpt": "[UPCOMING RECRUITMENT DRIVE - APEX GLOBAL TECHNOLOGIES]\n================================================================",
         "correct": true,
-        "time": 0.02
+        "time": 0.033
       },
       {
         "id": "POL-03",
         "query": "What is the annual Cost to Company (CTC) offered by Apex Global Technologies?",
         "ground_truth": "INR 12,00,000/- Per Annum (Fixed: 10 LPA + Performance Bonus: 2 LPA).",
-        "retrieved_context_excerpt": "================================================================================\nOFFICE OF CAREER SERVICES & CORPORATE R",
+        "retrieved_context_excerpt": "[UPCOMING RECRUITMENT DRIVE - APEX GLOBAL TECHNOLOGIES]\n================================================================",
         "correct": true,
         "time": 0.036
       },
@@ -541,137 +541,137 @@
         "id": "POL-04",
         "query": "What is the monthly internship stipend offered by Apex Global Technologies during the 6-month probation?",
         "ground_truth": "INR 35,000/- per month stipend during 6 months probation.",
-        "retrieved_context_excerpt": "================================================================================\nOFFICE OF CAREER SERVICES & CORPORATE R",
+        "retrieved_context_excerpt": "[UPCOMING RECRUITMENT DRIVE - APEX GLOBAL TECHNOLOGIES]\n- Work Location: Bengaluru / Hyderabad / Pune (Hybrid model)\n- P",
         "correct": true,
-        "time": 0.029
+        "time": 0.051
       },
       {
         "id": "POL-05",
         "query": "What is the duration of Stage 1 Online Technical Assessment for Apex Global Technologies?",
         "ground_truth": "90 Minutes.",
-        "retrieved_context_excerpt": "================================================================================\nOFFICE OF CAREER SERVICES & CORPORATE R",
+        "retrieved_context_excerpt": "[UPCOMING RECRUITMENT DRIVE - APEX GLOBAL TECHNOLOGIES]\n- Work Location: Bengaluru / Hyderabad / Pune (Hybrid model)\n- P",
         "correct": true,
-        "time": 0.033
+        "time": 0.038
       },
       {
         "id": "POL-06",
         "query": "What is the student registration deadline for the Apex Global Technologies drive?",
         "ground_truth": "October 20, 2025 at 17:00 IST.",
-        "retrieved_context_excerpt": "================================================================================\nOFFICE OF CAREER SERVICES & CORPORATE R",
+        "retrieved_context_excerpt": "[UPCOMING RECRUITMENT DRIVE - APEX GLOBAL TECHNOLOGIES]\n- Work Location: Bengaluru / Hyderabad / Pune (Hybrid model)\n- P",
         "correct": true,
-        "time": 0.043
+        "time": 0.037
       },
       {
         "id": "POL-07",
         "query": "What dress code is mandatory for all interview rounds in campus placement circulars?",
         "ground_truth": "Formal western attire is mandatory for all interview rounds.",
-        "retrieved_context_excerpt": "================================================================================\nOFFICE OF CAREER SERVICES & CORPORATE R",
+        "retrieved_context_excerpt": "[UPCOMING RECRUITMENT DRIVE - APEX GLOBAL TECHNOLOGIES]\n- Work Location: Bengaluru / Hyderabad / Pune (Hybrid model)\n- P",
         "correct": true,
-        "time": 0.031
+        "time": 0.033
       },
       {
         "id": "POL-08",
         "query": "How many updated hard copies of resume must students carry to interview rounds?",
         "ground_truth": "3 updated hard copies of resume along with college identity card.",
-        "retrieved_context_excerpt": "================================================================================\nOFFICE OF CAREER SERVICES & CORPORATE R",
+        "retrieved_context_excerpt": "[UPCOMING RECRUITMENT DRIVE - APEX GLOBAL TECHNOLOGIES]\n- Work Location: Bengaluru / Hyderabad / Pune (Hybrid model)\n- P",
         "correct": true,
-        "time": 0.029
+        "time": 0.035
       },
       {
         "id": "POL-09",
         "query": "What CTC defines the Dream Super Tier according to the internal strategy memo?",
         "ground_truth": "Dream Super Tier is defined as CTC greater than or equal to 20 LPA.",
-        "retrieved_context_excerpt": "================================================================================\nCONFIDENTIAL & STRICTLY RESTRICTED TO P",
+        "retrieved_context_excerpt": "[CORPORATE RELATIONS STRATEGY & SLOT ALLOCATION 2025-2026]\n=============================================================",
         "correct": true,
-        "time": 0.044
+        "time": 0.034
       },
       {
         "id": "POL-10",
         "query": "What is the CTC bracket for Dream Tier in the placement strategy memorandum?",
         "ground_truth": "CTC between 10 LPA and 19.9 LPA.",
-        "retrieved_context_excerpt": "================================================================================\nCONFIDENTIAL & STRICTLY RESTRICTED TO P",
+        "retrieved_context_excerpt": "[CORPORATE RELATIONS STRATEGY & SLOT ALLOCATION 2025-2026]\n=============================================================",
         "correct": true,
-        "time": 0.024
+        "time": 0.033
       },
       {
         "id": "POL-11",
         "query": "What is the CTC range for Core Tier companies?",
         "ground_truth": "CTC between 6.5 LPA and 9.9 LPA.",
-        "retrieved_context_excerpt": "================================================================================\nCONFIDENTIAL & STRICTLY RESTRICTED TO P",
+        "retrieved_context_excerpt": "[CORPORATE RELATIONS STRATEGY & SLOT ALLOCATION 2025-2026]\n=============================================================",
         "correct": true,
-        "time": 0.028
+        "time": 0.034
       },
       {
         "id": "POL-12",
         "query": "What is the CTC range for Mass or Volume Tier companies?",
         "ground_truth": "CTC between 4.5 LPA and 6.4 LPA.",
-        "retrieved_context_excerpt": "================================================================================\nCONFIDENTIAL & STRICTLY RESTRICTED TO P",
+        "retrieved_context_excerpt": "[CORPORATE RELATIONS STRATEGY & SLOT ALLOCATION 2025-2026]\n=============================================================",
         "correct": true,
-        "time": 0.023
+        "time": 0.034
       },
       {
         "id": "POL-13",
         "query": "What happens once a candidate secures an offer in the Dream Super Tier (>= 20 LPA)?",
         "ground_truth": "They are strictly de-registered from all subsequent placement processes to maximize batch offer distribution.",
-        "retrieved_context_excerpt": "================================================================================\nCONFIDENTIAL & STRICTLY RESTRICTED TO P",
+        "retrieved_context_excerpt": "[CORPORATE RELATIONS STRATEGY & SLOT ALLOCATION 2025-2026]\n=============================================================",
         "correct": true,
-        "time": 0.031
+        "time": 0.034
       },
       {
         "id": "POL-14",
         "query": "How many upgrade attempts are permitted for candidates holding a Core Tier offer?",
         "ground_truth": "Candidates possessing an offer in Core Tier are permitted exactly one upgrade attempt into Dream Tier or Dream Super Tier.",
-        "retrieved_context_excerpt": "================================================================================\nCONFIDENTIAL & STRICTLY RESTRICTED TO P",
+        "retrieved_context_excerpt": "[CORPORATE RELATIONS STRATEGY & SLOT ALLOCATION 2025-2026]\n=============================================================",
         "correct": true,
-        "time": 0.028
+        "time": 0.035
       },
       {
         "id": "POL-15",
         "query": "What is the penalty for any student found sharing internal coordinator drive spreadsheets?",
         "ground_truth": "Immediate blacklisting for two recruitment quarters.",
-        "retrieved_context_excerpt": "================================================================================\nCONFIDENTIAL & STRICTLY RESTRICTED TO P",
+        "retrieved_context_excerpt": "[CORPORATE RELATIONS STRATEGY & SLOT ALLOCATION 2025-2026]\n- Any student found sharing internal coordinator drive spread",
         "correct": true,
-        "time": 0.025
+        "time": 0.034
       },
       {
         "id": "POL-16",
         "query": "Which room is designated for technical assessment proctoring and audit trail logging?",
         "ground_truth": "Coordinator Room 204.",
-        "retrieved_context_excerpt": "================================================================================\nCONFIDENTIAL & STRICTLY RESTRICTED TO P",
+        "retrieved_context_excerpt": "[CORPORATE RELATIONS STRATEGY & SLOT ALLOCATION 2025-2026]\n- Any student found sharing internal coordinator drive spread",
         "correct": true,
-        "time": 0.039
+        "time": 0.035
       },
       {
         "id": "POL-17",
         "query": "Who is the Lead Coordinator contact mentioned in the placement strategy memorandum?",
         "ground_truth": "Prof. K. R. Sharma (Desk Phone: 080-299104).",
-        "retrieved_context_excerpt": "================================================================================\nCONFIDENTIAL & STRICTLY RESTRICTED TO P",
+        "retrieved_context_excerpt": "[CORPORATE RELATIONS STRATEGY & SLOT ALLOCATION 2025-2026]\n=============================================================",
         "correct": true,
-        "time": 0.03
+        "time": 0.035
       },
       {
         "id": "POL-18",
         "query": "What must students with a cleared backlog prior to Semester 6 present before being validated?",
         "ground_truth": "Official clearance certificate stamped by the Controller of Examinations.",
-        "retrieved_context_excerpt": "================================================================================\nCONFIDENTIAL & STRICTLY RESTRICTED TO P",
+        "retrieved_context_excerpt": "[CORPORATE RELATIONS STRATEGY & SLOT ALLOCATION 2025-2026]\n- Any student found sharing internal coordinator drive spread",
         "correct": true,
-        "time": 0.023
+        "time": 0.035
       },
       {
         "id": "POL-19",
         "query": "What branches are eligible for the Apex Global Technologies recruitment drive?",
         "ground_truth": "Computer Science & Engineering (CSE), Information Technology (IT), Electronics & Communication Engineering (ECE), and Data Science.",
-        "retrieved_context_excerpt": "================================================================================\nOFFICE OF CAREER SERVICES & CORPORATE R",
+        "retrieved_context_excerpt": "[UPCOMING RECRUITMENT DRIVE - APEX GLOBAL TECHNOLOGIES]\n================================================================",
         "correct": true,
-        "time": 0.033
+        "time": 0.034
       },
       {
         "id": "POL-20",
         "query": "What is the maximum allowed gap in academic study for Apex Global Technologies?",
         "ground_truth": "Maximum gap in academic study: 1 Year (duly justified).",
-        "retrieved_context_excerpt": "================================================================================\nOFFICE OF CAREER SERVICES & CORPORATE R",
+        "retrieved_context_excerpt": "[UPCOMING RECRUITMENT DRIVE - APEX GLOBAL TECHNOLOGIES]\n- Work Location: Bengaluru / Hyderabad / Pune (Hybrid model)\n- P",
         "correct": true,
-        "time": 0.033
+        "time": 0.041
       }
     ]
   },
@@ -688,7 +688,7 @@
     "avg_trust_score_clean": 78.57142857142857,
     "avg_trust_score_hallucinated": 0.0,
     "clean_verification_rate": 78.57142857142857,
-    "verification_seconds": 6.76,
+    "verification_seconds": 6.592,
     "details": [
       {
         "id": "HAL-01",

@@ -1,395 +1,219 @@
-# Local Database Question-Answering & Issue Resolution System 🤖🎙️
+# Local Database QA — Offline Placement Assistant with a Trust Layer
 
-> **100% Offline, Privacy-Preserving Enterprise RAG & Multi-Role Placement QA System.**  
-> Powered by **Local Ollama LLMs**, **ChromaDB Vector Store**, **Sentence-Transformers**, **Dual-Path Structured SQL Engine**, and **Zero-Trust Role-Based Access Control (RBAC)**.
+> Ask questions about your institution's records and documents — by typing or by voice — and get
+> answers that **never leave the machine** and are **fact-checked sentence by sentence** before you rely on them.
 
-[![Python Version](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Flask](https://img.shields.io/badge/framework-Flask-black.svg)](https://flask.palletsprojects.com/)
-[![ChromaDB](https://img.shields.io/badge/vector_db-ChromaDB-orange.svg)](https://www.trychroma.com/)
-[![Ollama](https://img.shields.io/badge/LLM-Local_Ollama-darkgreen.svg)](https://ollama.ai/)
-[![Tests](https://img.shields.io/badge/tests-32%2F32%20passing-brightgreen.svg)](test_resources/verify_all_features.py)
+[![Offline](https://img.shields.io/badge/runs-100%25%20offline-brightgreen.svg)](#what-runs-where-offline-guarantee)
 [![License](https://img.shields.io/badge/license-MIT-purple.svg)](LICENSE)
 
----
+**Problem statements addressed**
 
-## 📑 Table of Contents
-
-- [Overview & Architecture](#-overview--architecture)
-- [Key Features](#-key-features)
-- [Pre-Configured Demo Accounts](#-pre-configured-demo-accounts)
-- [Prerequisites for Beginners](#-prerequisites-for-beginners)
-- [Quick Start Guide (Zero to Running in 3 Minutes)](#-quick-start-guide-zero-to-running-in-3-minutes)
-  - [Option A: One-Click Automated Setup (Recommended)](#option-a-one-click-automated-setup-recommended)
-  - [Option B: Step-by-Step Manual Setup](#option-b-step-by-step-manual-setup)
-- [Running the Application](#-running-the-application)
-  - [Development Mode (Flask)](#1-development-mode-flask)
-  - [Production Mode (Multithreaded Waitress WSGI)](#2-production-mode-multithreaded-waitress-wsgi)
-- [Testing & Quality Assurance](#-testing--quality-assurance)
-- [Repository Structure](#-repository-structure)
-- [Troubleshooting & Frequently Asked Questions (FAQ)](#-troubleshooting--frequently-asked-questions-faq)
+1. **Offline database retrieval** — a hybrid engine: questions about numbers and lists run as SQL over
+   spreadsheets/CSVs; questions about policies run as retrieval-augmented generation (RAG) over documents.
+   The LLM, embeddings, vector store, speech-to-text and the UI assets all run locally.
+2. **Reducing false information from hallucinations** — an NLI *trust layer* checks every sentence of
+   every answer against the exact text it was given and shows the matching source sentence. A
+   **Fact-Check mode** lets anyone paste a claim or rumour and check it against the documents.
 
 ---
 
-## 🏛️ Overview & Architecture
+## Contents
 
-The **Local Database QA System** is an air-gapped, privacy-first Retrieval-Augmented Generation (RAG) platform. It allows educational institutions and enterprises to query institutional databases, multi-sheet spreadsheets, PDFs, circulars, and student records **100% locally**—guaranteeing zero data leakage to external cloud APIs.
+- [How it works](#how-it-works)
+- [Features](#features)
+- [What runs where (offline guarantee)](#what-runs-where-offline-guarantee)
+- [Demo accounts](#demo-accounts)
+- [Quick start — Docker (recommended)](#quick-start--docker-recommended)
+- [Quick start — local Python](#quick-start--local-python)
+- [Configuration](#configuration)
+- [Testing](#testing)
+- [Evaluation results](#evaluation-results)
+- [Repository structure](#repository-structure)
+- [Troubleshooting](#troubleshooting)
+- [Team](#team)
+
+---
+
+## How it works
 
 ```
-                           +------------------------------------------+
-                           |           WEB BROWSER CLIENT             |
-                           |   (Inter & Outfit Fonts, Dark Glass UI)  |
-                           +--------------------+---------------------+
-                                                |
-                                      HTTP / SSE Stream
-                                                |
-                                                v
-                           +------------------------------------------+
-                           |          FLASK APPLICATION SERVER        |
-                           |       (RBAC, Scopes & Audit Guards)      |
-                           +---+--------------------+-------------+---+
-                               |                    |             |
-           +-------------------+                    |             +--------------------+
-           |                                        |                                  |
-           v                                        v                                  v
-+----------------------+         +-----------------------+         +-----------------------+
-|  STUDENT ROW-LEVEL   |         |    CHROMA VECTOR DB   |         |   LOCAL OLLAMA ENGINE |
-|  ISOLATION (SQLITE)  |         | (all-MiniLM-L6-v2)    |         | (qwen2.5-coder / etc) |
-| - Verified USN Scope |         | - Public Circulars    |         | - Temperature 0.0     |
-| - Aggregate Blocker  |         | - Internal Policy     |         | - SSE Token Streaming |
-+----------------------+         +-----------------------+         +-----------------------+
+ Browser (vanilla JS, all assets local)
+   │  type or speak ──► /api/transcribe ──► faster-whisper (local)
+   ▼
+ Flask app  ── role scope (student / placement officer / developer), audit log
+   │
+   ├─ Router ── "how many / average / highest / list…" ──► Text-to-SQL
+   │                                                     LLM writes ONE read-only SELECT
+   │                                                     → guard → temp SQLite (query_only)
+   │                                                     → rows rendered as evidence
+   │
+   └─ otherwise ──► RAG: bge-small embeddings → ChromaDB (visibility-filtered)
+                    → top-6 titled chunks → Ollama (qwen2.5-coder, temperature 0)
+   │
+   ▼  answer streams to the browser (Server-Sent Events)
+ Trust layer  /api/verify_trust
+   split answer into sentences → pick on-topic evidence sentences → NLI cross-encoder
+   (nli-deberta-v3-small) + exact number check for SQL results
+   → Verified / Not found / Contradicts source, with the matching source sentence
 ```
 
----
+Students are additionally isolated at row level: questions about their own record are answered from
+their verified registry row with parameterised SQL (no LLM-written SQL), and questions about other
+students are refused.
 
-## ✨ Key Features
+## Features
 
-### 1. Three-Tier Zero-Trust Role-Based Access Control (RBAC)
-- 🎓 **Student Persona (`stu001`)**:
-  - **Zero-Trust Row-Level Isolation**: Automatically parameterizes all queries to the student's bound Student ID (`STU001`).
-  - **Cross-Student Attack Guard**: Aggregate queries across peers (*"Show me everyone with CGPA > 8.0"*) are blocked with an institutional privacy notice.
-  - **Document Masking**: Strictly restricted to documents tagged as `Public`. Internal staff memos are inaccessible.
-  - **Personal Profile Drawer**: Displays student's live CGPA, branch, and placement status from official spreadsheets.
-- 📋 **Placement Coordinator Persona (`admin`)**:
-  - **User-Friendly Preset Controls**: Simplified Q&A parameters (*Response Style: Concise / Balanced / Detailed*, *Search Depth: Standard / Deep*).
-  - **Document Manager**: Upload, inspect vector chunks, and toggle document visibility (`Public` vs. `Internal`).
-  - **Audit Log Segregation**: Developer operations are strictly hidden from placement officer audit trails.
-  - **Student Account Controls**: Reset student passwords and manage access. Developer accounts are shielded from view.
-- 💻 **Engineering Developer Persona (`dev_admin`)**:
-  - **Full Control Center**: Real-time telemetry, vector chunk counts, Ollama connectivity, and raw engineering sliders (*Temperature, Top-P, Top-K, System Prompt Override*).
-  - **Developer View-As (Impersonation)**: Test the exact student or coordinator experience with automatic **Safe Permission Drop** and an exit banner.
-  - **Danger Zone with Triple Confirmation**: Purge and re-index vector collections protected by password re-auth, exact uppercase `RESET` confirmation token, and mandatory 10+ character audit reason.
-  - **Immutability Safeguard**: Backend rules prevent accidental demotion or disabling of the last developer account.
+| Area | What you get |
+|---|---|
+| **Hybrid retrieval** | SQL over every `.xlsx/.csv/.json/.sqlite` in `documents/`; RAG over `.pdf/.docx/.txt/.md`. The SQL that ran is shown under the answer. |
+| **Trust layer** | Per-sentence verdicts with the quoted source sentence; score = share of facts confirmed, any contradiction caps it at 30 % and raises a red alert. Answers that say "not in the documents" get a *no guess* badge. |
+| **Fact-Check mode** | Paste a statement ("students with 3 backlogs can sit for Apex") → contradiction shown with the official line it contradicts. |
+| **Offline voice** | Mic → local Whisper → question box → auto-ask (toggle in Settings). Real level meter, auto-stop on silence, clear errors (blocked/missing mic). |
+| **Roles (RBAC)** | Student · Placement officer · Developer. Public/internal document visibility, row-level student isolation, developer *View-As*, audit log. |
+| **Tickets** | Students raise issues (e.g. CGPA mismatch) to the placement cell; staff can add internal notes students never see. |
+| **Admin** | Upload/index documents, set visibility, manage students and users, guarded database reset. |
+| **Read aloud** | Answers can be spoken with the computer's built-in voices (Settings → voice, speed). |
 
-### 2. Multi-Role Ticket-Based Issue Resolution System
-- Connects **Students $\leftrightarrow$ Placement Coordinators $\leftrightarrow$ Developers**.
-- **Issue Categories**: Academic Record / CGPA Discrepancies, Placement Drive Eligibility, Vector DB Sync, Hallucination Reports, Portal Login Issues.
-- **Privacy Guard**: Coordinators and Developers can post **Staff Internal Notes** (`is_internal_note=1`) which are strictly invisible to students.
-- **Verified Student Roster Drawer**: Automatically attaches verified academic records to tickets matching a student ID.
-- **Lifecycle Management**: `Open` $\rightarrow$ `In Progress` $\rightarrow$ `Resolved` (with official resolution notes) $\rightarrow$ `Closed`. Reopens automatically if student replies to a resolved ticket.
+## What runs where (offline guarantee)
 
-### 3. Voice Typing & Modern UI Aesthetics
-- **Windows Dictation Integration**: Native `Win+H` trigger via microphone button for speech typing.
-- **Modern Glassmorphic Interface**: Custom dark-mode UI with smooth micro-animations and typography (`Outfit` and `Inter`).
-- **Auto-Hiding Sidebar**: Collapses off-screen to preserve screen space; slides out on hovering over the hamburger button (☰).
-- **Navigation Controls**: In-app **🏠 Home**, **◀ Back**, and **▶ Forward** history buttons.
-- **Browser Tab Favicon**: High-resolution vector icon (`favicon.svg`, `favicon.png`, `favicon.ico`).
+| Component | Where it runs | Internet needed? |
+|---|---|---|
+| LLM (Ollama, `qwen2.5-coder`) | local container / local Ollama | No (model pulled once) |
+| Embeddings (`BAAI/bge-small-en-v1.5`) | backend | No (baked into image) |
+| Trust layer (`cross-encoder/nli-deberta-v3-small`) | backend | No (baked into image) |
+| Speech-to-text (`faster-whisper base.en`) | backend | No (baked into image) |
+| Vector store (ChromaDB) | local container | No |
+| Users, records, tickets, audit (PostgreSQL / SQLite fallback) | local | No |
+| Fonts, icons, Markdown, sanitiser (UI) | served from `static/vendor` | No |
 
----
+The Docker image sets `HF_HUB_OFFLINE=1`. Verified in the browser network panel: a full session makes
+requests to `localhost` only.
 
-## 👥 Pre-Configured Demo Accounts
+## Demo accounts
 
-The application automatically seeds three demo accounts upon first startup:
+Seeded on first start (change them before any real use):
 
-| Role | Username | Password | Student ID | Intended Access Level |
-| :--- | :--- | :--- | :--- | :--- |
-| **Student** | `stu001` | `Password@123` | `STU001` | Personal placement profile, public circulars, personal support tickets. |
-| **Placement Coordinator** | `admin` | `admin123` | *None* | Institutional analytics, document uploads, student account management, issue triage. |
-| **Developer** | `dev_admin` | `DeveloperPass@1234` | *None* | Full telemetry, raw parameters, Danger Zone, View-As impersonation, technical ticket resolution. |
+| Role | Username | Password |
+|---|---|---|
+| Student (STU001) | `stu001` | `Password@123` |
+| Placement officer | `admin` | `admin123` |
+| Developer | `dev_admin` | `DeveloperPass@1234` |
 
----
+## Quick start — Docker (recommended)
 
-## 🛠️ Prerequisites for Beginners
+Needs Docker Desktop (and an NVIDIA GPU for fast answers; CPU works, slower).
 
-Before installing, make sure your computer has the following tools installed:
-
-1. **Python 3.10 or higher**:
-   - Download from [python.org](https://www.python.org/downloads/).
-   - ⚠️ **Important (Windows)**: During Python installation, make sure to check the box:  
-     ☑️ **"Add Python to PATH"**.
-2. **Git**:
-   - Download from [git-scm.com](https://git-scm.com/).
-3. **Ollama (Local LLM Server)**:
-   - Download and install from [ollama.ai](https://ollama.ai/).
-   - Start Ollama and pull the recommended model checkpoint:
-     ```bash
-     ollama pull qwen2.5-coder:latest
-     ```
-
----
-
-## 🚀 Quick Start Guide (Zero to Running in 3 Minutes)
-
-### Option A: One-Click Automated Setup (Recommended)
-
-#### On Windows:
-1. Open PowerShell or Command Prompt.
-2. Clone the repository and navigate into the folder:
-   ```cmd
-   git clone https://github.com/VRK1106/Local_Database_QA.git
-   cd Local_Database_QA
-   ```
-3. Run the automated setup wizard:
-   ```cmd
-   setup.bat
-   ```
-   *(This automatically creates `.venv`, installs all dependencies, initializes the database, and verifies default accounts.)*
-4. Start the application:
-   ```cmd
-   run.bat
-   ```
-5. Open your web browser and navigate to:  
-   👉 **`http://127.0.0.1:5000`**
-
-#### On Linux / macOS:
 ```bash
-git clone https://github.com/VRK1106/Local_Database_QA.git
-cd Local_Database_QA
-chmod +x setup.sh run.sh
-./setup.sh
-./run.sh
+cp .env.example .env            # optional: set APP_SECRET_KEY, WHISPER_MODEL
+docker compose up -d --build
+docker exec amypo_ollama ollama pull qwen2.5-coder:latest   # first time only
 ```
 
----
+Open <http://localhost:5000>. Sample documents in `documents/` are copied in and indexed on first start.
 
-### Option B: Step-by-Step Manual Setup
+> Tip for demos: stop any other Ollama instance on the same GPU first, or the model is split
+> between CPU and GPU and answers slow down several times.
 
-If you prefer to configure everything manually step-by-step:
+## Quick start — local Python
 
-#### 1. Clone the Repository
 ```bash
-git clone https://github.com/VRK1106/Local_Database_QA.git
-cd Local_Database_QA
-```
-
-#### 2. Create and Activate a Python Virtual Environment
-- **Windows (PowerShell):**
-  ```powershell
-  python -m venv .venv
-  .\.venv\Scripts\activate
-  ```
-- **Linux / macOS:**
-  ```bash
-  python3 -m venv .venv
-  source .venv/bin/activate
-  ```
-
-#### 3. Install Production Dependencies
-```bash
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-```
-
-#### 4. Configure Environment Variables (Optional)
-Copy the template `.env.example` to `.env`:
-```bash
-# On Windows
-copy .env.example .env
-
-# On Linux/macOS
-cp .env.example .env
-```
-
-#### 5. Verify Database Initialization
-Run the initialization check:
-```bash
-python -c "from src.auth import init_auth_db; init_auth_db()"
-```
-
-#### 6. Ensure Ollama Model is Downloaded
-```bash
+python -m venv .venv
+.venv\Scripts\activate           # Linux/macOS: source .venv/bin/activate
+pip install -r requirements.txt
 ollama pull qwen2.5-coder:latest
+python app.py                    # dev server on http://127.0.0.1:5000
+python run_production.py         # or: Waitress production server
 ```
 
----
+Without `DATABASE_URL` / `CHROMA_SERVER_URL` the app uses a local SQLite file (`auth.db`) and an
+embedded ChromaDB in `vector_db/`. Windows users can run `setup.bat` then `run.bat`.
 
-## 🖥️ Running the Application
+The microphone works on `http://localhost` or over HTTPS (a browser rule for secure pages). Opening
+the app from another device by plain-HTTP IP address will block the mic.
 
-### 1. Development Mode (Flask)
-Ideal for debugging, local testing, and template hot-reloading:
+## Configuration
+
+All settings are environment variables; `.env` is loaded automatically (see `.env.example`).
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `HOST` / `PORT` | `127.0.0.1` / `5000` | Bind address (`0.0.0.0` to serve the LAN) |
+| `FLASK_DEBUG` | `0` | Never enable on a shared network (interactive debugger) |
+| `APP_SECRET_KEY` | fallback | Session signing key — set your own |
+| `DATABASE_URL` | empty → SQLite | PostgreSQL connection string |
+| `CHROMA_SERVER_URL` | empty → embedded | ChromaDB server |
+| `OLLAMA_BASE_URL` / `DEFAULT_OLLAMA_MODEL` | `http://localhost:11434` / `qwen2.5-coder:latest` | LLM |
+| `EMBEDDING_MODEL_NAME` | `BAAI/bge-small-en-v1.5` | Embeddings |
+| `WHISPER_MODEL` | `base.en` | Speech model (`tiny.en` for slower laptops) |
+
+## Testing
+
 ```bash
-python app.py
-```
-*(Or simply double-click `run.bat` on Windows).*
+# Unit tests (no server needed; models download once if not cached)
+python -m unittest test_resources/test_sql_guard.py test_resources/test_student_query_routing.py \
+                   test_resources/test_trust_layer.py test_resources/test_transcribe_api.py
+python test_resources/test_rbac_security.py          # 30 RBAC / isolation / ticket tests
 
-### 2. Production Mode (Multithreaded Waitress WSGI)
-For a robust, production-grade deployment with multithreading and no development server warnings:
-```bash
-python run_production.py
-```
-- Listens on `http://127.0.0.1:5000` (and `http://0.0.0.0:5000` across your local network).
-- Configurable worker thread count (Default: `WAITRESS_THREADS=8`).
+# Live tests (app running on :5000)
+python test_resources/test_e2e_audit.py              # 19 end-to-end checks incl. voice
+python test_resources/e2e_live_workflow.py           # 52 workflow checks
+python test_resources/verify_all_features.py         # 32 feature checks
 
----
-
-## 🧪 Testing & Quality Assurance
-
-The repository includes a comprehensive testing and verification suite in [`test_resources/`](test_resources):
-
-### 1. Live Integration Test Suite (All 32 Features)
-Verify every feature end-to-end against the running server in ~5 seconds:
-```bash
-python test_resources/verify_all_features.py
-```
-**Verification Scope:**
-- Module 1: Authentication & unauthenticated redirect gates
-- Module 2: Student portal, profile drawer, personal Q&A & Zero-Trust aggregate blocking
-- Module 3: Placement Coordinator document upload, audit log segregation & user management
-- Module 4: Developer control center, View-As impersonation & Danger Zone triple confirmation
-- Module 5: Ticket-based issue resolution, staff internal notes & resolution lifecycle
-- Module 6: Voice typing API & custom 404 error handling
-
-### 2. Penetration & Security Suite (All 30 Tests)
-To run the automated penetration and role immutability suite:
-```bash
-python test_rbac_security.py
+# Benchmarks
+python eval/run_benchmark.py --only-trust            # trust layer only, offline, ~10 s
+python eval/run_benchmark.py                         # full benchmark (needs Ollama)
 ```
 
-### 3. Manual Testing Resources
-Inspect the dedicated testing folder [`test_resources/`](test_resources):
-- [`test_resources/FEATURE_VERIFICATION_GUIDE.md`](test_resources/FEATURE_VERIFICATION_GUIDE.md): Step-by-step manual testing instructions with expected screenshots and behaviors.
-- [`test_resources/test_documents/`](test_resources/test_documents):
-  - `sample_public_placement_circular_2026.txt` (Public circular testing)
-  - `sample_internal_placement_strategy_memo.txt` (Confidential staff memo testing)
-  - `sample_batch_2026_roster_update.csv` (Student roster batch import testing)
-- [`test_resources/test_queries.json`](test_resources/test_queries.json): Standard testing queries categorized by persona.
+## Evaluation results
 
----
+From `eval/run_benchmark.py` (details in [eval/EVALUATION_REPORT.md](eval/EVALUATION_REPORT.md)):
 
-## 📁 Repository Structure
+| Benchmark | Result |
+|---|---|
+| Hallucination detection (28 claim/source pairs, 14 injected falsehoods) | **100 % recall**, 93.3 % precision, F1 96.6 % |
+| 20 tabular questions — hybrid SQL router / plain vector RAG / LLM with no retrieval | **100 %** / 10 % / 0 % |
+| 20 policy questions via RAG | **100 %** |
+
+Run on 2026-11-14 with `qwen2.5:1.5b` for the LLM-dependent parts (the demo uses the larger `qwen2.5-coder`).
+
+## Repository structure
 
 ```
-Local_Database_QA/
-├── app.py                          # Main Flask Application & Route Controllers
-├── run_production.py               # Production Multithreaded WSGI Server (Waitress)
-├── run.bat                         # Windows 1-Click Application Launcher
-├── run.sh                          # Linux/macOS Application Launcher
-├── setup.bat                       # Windows Automated Beginner Setup Script
-├── setup.sh                        # Linux/macOS Automated Beginner Setup Script
-├── requirements.txt                # Pinned Production Python Dependencies
-├── .env.example                    # Configuration Environment Template
-├── .gitignore                      # Git Exclusion Rules
-├── test_rbac_security.py           # 30-Test Penetration & Security Suite
-│
-├── src/                            # Core Backend Modules
-│   ├── auth.py                     # Authentication, Permissions Registry, Passwords & Audit
-│   ├── tickets.py                  # Issue Resolution Engine & Lifecycle Management
-│   ├── scopes.py                   # Zero-Trust QueryScope Abstractions
-│   ├── structured_query.py         # Dual-Path SQL Extractor & Multi-Sheet Excel Engine
-│   ├── vectorstore.py              # ChromaDB Vector Store & Visibility Tagging
-│   ├── embeddings.py               # Sentence-Transformers Embedding Pipeline
-│   ├── ingest.py                   # Multi-Format File Parser (PDF, DOCX, XLSX, CSV, TXT)
-│   ├── ollama_client.py            # Local Ollama Streaming Client & Anti-Hallucination
-│   ├── trust_layer.py              # Hallucination Claim Verification Layer
-│   ├── config.py                   # Path and Environment Configuration
-│   └── cli.py                      # Administrative CLI Commands (create-developer)
-│
-├── templates/                      # Modern Dark Glassmorphic Jinja2 Templates
-│   ├── base.html                   # Global Shell, Navigation Panel & Sticky Impersonation Banner
-│   ├── index.html                  # Main Q&A Studio (Dual persona parameters, Voice, Streaming)
-│   ├── login.html                  # Secure Sign-In Interface
-│   ├── profile.html                # User Profile & Verified Student Roster Snapshot
-│   ├── settings.html               # Accessibility & UI Preferences
-│   ├── documents.html              # Document Ingestion, Visibility Tagging & Vector Inspector
-│   ├── admin_users.html            # Placement Coordinator Student Management & CSV Batch Import
-│   ├── audit_logs.html             # Role-Segregated Immutable Security Audit Trail
-│   ├── system_info.html            # Model Diagnostics & Hardware Status
-│   ├── dev/                        # Developer Portal Views
-│   │   ├── dashboard.html          # Engineering Telemetry & Vector Chunk Counts
-│   │   ├── danger.html             # Protected Danger Zone (Triple Confirmation DB Wipe)
-│   │   ├── users.html              # Global User & Developer Role Management
-│   │   └── config.html             # Runtime Model Parameters & System Constants
-│   ├── tickets/                    # Issue Resolution Views
-│   │   ├── list.html               # Filterable Issue Dashboard with 4 KPI Summary Cards
-│   │   └── view.html               # Threaded Discussion, Internal Notes & Student Snapshot
-│   └── errors/                     # Custom Error Pages
-│       ├── 403.html                # Access Denied / Safe Permission Drop Screen
-│       ├── 404.html                # Not Found Screen
-│       └── 500.html                # Internal Server Error Screen
-│
-├── static/                         # Static Assets
-│   ├── favicon.svg                 # High-Res Modern Vector Favicon
-│   ├── favicon.ico                 # Fallback Browser Favicon
-│   ├── favicon.png                 # Retina PNG Favicon
-│   └── js/marked.min.js            # 100% Offline Markdown Renderer
-│
-├── documents/                      # Uploaded & Ingested Document Storage
-│   └── Mock_Placement.xlsx         # Official Student Benchmark Dataset
-│
-├── test_resources/                 # Systematic QA & Verification Suite
-│   ├── verify_all_features.py      # Automated 32-Feature Verification Script
-│   ├── CREDENTIALS_AND_ACCOUNTS.md # Demo Credentials Reference Sheet
-│   ├── FEATURE_VERIFICATION_GUIDE.md # Manual QA Testing Guide
-│   ├── test_queries.json           # Categorized Persona Test Prompts
-│   └── test_documents/             # Sample Verification Documents (Public, Internal, CSV)
-│
-└── docs/                           # Architecture Specifications & Implementation Reports
-    ├── Developer_Role_and_Portal_Abstraction.md
-    ├── Flawless_RBAC_Execution_Plan.md
-    ├── Placement_QA_System_Evaluation_Report.md
-    ├── RBAC_Implementation_Plan.md
-    └── Walkthrough_Student_Portal_and_Features.md
+app.py                     Flask routes: auth, RBAC, streaming Q&A, trust, voice, documents, tickets
+run_production.py          Waitress server (used by Docker)
+src/
+  structured_query.py      router, text-to-SQL + SELECT-only guard, student-scoped lookups
+  vectorstore.py           ChromaDB access with visibility filters
+  ingest.py                PDF/DOCX/TXT/MD/CSV/XLSX/JSON/SQLite parsing + titled chunking
+  embeddings.py            bge-small embeddings
+  ollama_client.py         RAG prompt + streaming client
+  trust_layer.py           NLI fact-checking (sentence windows, numeric check, scoring)
+  stt.py                   offline speech-to-text (faster-whisper)
+  auth.py  scopes.py       users, permissions, audit log, per-role data scope
+  tickets.py               issue tickets
+templates/  static/        UI (Jinja + vanilla JS); static/vendor holds offline fonts/icons/DOMPurify
+documents/                 sample data (public circulars/handbook, internal memo, CSV/XLSX records)
+eval/                      benchmark script, datasets, results, report
+test_resources/            unit, security and live test suites; fixtures
+docs/                      demo script, pitch script, research notes, reports
 ```
 
----
+## Troubleshooting
 
-## ❓ Troubleshooting & Frequently Asked Questions (FAQ)
+| Symptom | Fix |
+|---|---|
+| "No answer was produced" / Ollama offline | `docker compose ps` (or `ollama serve`), then pull the model. |
+| Answers take 30 s+ | The model is split CPU/GPU: close other GPU apps / other Ollama instances. Check `docker exec amypo_ollama ollama ps`. |
+| Mic button shows "Microphone blocked" | Allow the microphone for the site in the browser address bar; use `http://localhost`. |
+| "No speech detected" | Speak closer to the mic; the level bar should move while you talk. |
+| Port 5000 busy | Set `PORT` (local) or `HOST_PORT` (Docker) in `.env`. |
+| Create a developer from the terminal | `flask --app app create-developer` |
 
-### Q1: The server starts, but queries say "Ollama Offline" or fail to answer.
-- **Cause**: The Ollama background process is not running, or the model hasn't been pulled.
-- **Solution**:
-  1. Open a new terminal and start Ollama:
-     ```bash
-     ollama serve
-     ```
-  2. Verify that your model is downloaded:
-     ```bash
-     ollama list
-     ```
-  3. If missing, download it:
-     ```bash
-     ollama pull qwen2.5-coder:latest
-     ```
+## Team
 
-### Q2: Port 5000 is already in use (`Address already in use` error).
-- **Cause**: Another service (or an earlier instance of Python) is running on port 5000.
-- **Solution**: Change the port by setting the `PORT` environment variable:
-  - **Windows (PowerShell):**
-    ```powershell
-    $env:PORT="5050"; python run_production.py
-    ```
-  - **Linux / macOS:**
-    ```bash
-    PORT=5050 python3 run_production.py
-    ```
+See [CONTRIBUTIONS.md](CONTRIBUTIONS.md) — **Sanjai M S** (Team Lead) and **Reshekumar V**.
+Demo walkthrough: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) · Pitch: [docs/PITCH_SCRIPT.md](docs/PITCH_SCRIPT.md).
 
-### Q3: When I click the microphone button, voice typing does not start.
-- **Cause**: Windows Dictation requires Windows 10/11 with speech typing enabled.
-- **Solution**: Press **`Win + H`** on your keyboard once to allow Windows to download the speech typing language pack if prompted. The web microphone button triggers this same shortcut automatically.
-
-### Q4: How do I create a new Developer account from the terminal?
-- **Solution**: Use the built-in Flask CLI command:
-  ```bash
-  flask create-developer
-  ```
-  Follow the interactive prompts to enter the new username and secure password.
-
-### Q5: Can I reset the database back to clean demo state?
-- **Solution**: Log in as `dev_admin`, navigate to **Control Center** $\rightarrow$ **Danger Zone** (`/dev/danger`), enter your developer password, type `RESET` in capital letters, provide a reason (*e.g. "Clean demo reset"*), and confirm.
-
----
-
-## 📄 License & Attribution
-
-- **Project Pitch**: Infosys Springboard Local Database Question-Answering Project.
-- **Built With**: Python, Flask, ChromaDB, Sentence-Transformers, Pandas, PyPDF, Waitress, Ollama.
-- **License**: MIT Open Source License.
+MIT licensed — see [LICENSE](LICENSE).
