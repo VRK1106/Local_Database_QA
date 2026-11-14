@@ -1479,7 +1479,8 @@ def api_stream_query():
                 if instant_answer:
                     yield f"data: {json.dumps({'type': 'context', 'citations': citations, 'context_texts': ['Direct Verified Registry Lookup']}, default=str)}\n\n"
                     yield f"data: {json.dumps({'token': instant_answer}, default=str)}\n\n"
-                    yield f"data: {json.dumps({'type': 'verification', 'result': {'score': 100, 'mode': 'sql'}}, default=str)}\n\n"
+                    # Fixed template filled from the student's own record: no AI text, nothing to fact-check.
+                    yield f"data: {json.dumps({'type': 'verification', 'result': {'score': 100, 'mode': 'registry'}}, default=str)}\n\n"
                     return
 
                 if final_prompt:
@@ -1543,10 +1544,12 @@ def api_stream_query():
                     model_name=model
                 )
                 if final_prompt:
-                    yield f"data: {json.dumps({'type': 'context', 'citations': citations, 'context_texts': ['Universal Structured Execution (SQLite)']}, default=str)}\n\n"
+                    # The SQL rows are the evidence: the client sends them to /api/verify_trust so the
+                    # LLM's prose summary of the numbers is fact-checked like any RAG answer.
+                    context_texts = [c["text"] for c in citations]
+                    yield f"data: {json.dumps({'type': 'context', 'citations': citations, 'context_texts': context_texts, 'route': 'sql'}, default=str)}\n\n"
                     for stream_chunk in generate_ollama_stream(prompt=final_prompt, model_name=model):
                         yield stream_chunk
-                    yield f"data: {json.dumps({'type': 'verification', 'result': {'score': 100, 'mode': 'sql'}}, default=str)}\n\n"
                     return
 
             if mode == 'search_only':
@@ -1616,8 +1619,10 @@ async def api_verify_trust():
     draft_answer = data.get('answer', '').strip()
     context_texts = data.get('context_texts', [])
     
+    if not isinstance(context_texts, list):
+        return jsonify({"status": "error", "message": "context_texts must be a list"}), 400
     if not draft_answer or not context_texts:
-        return jsonify({"score": 100, "claims": []})
+        return jsonify({"score": None, "claims": [], "counts": {}})
         
     try:
         from src.trust_layer import verify_claims

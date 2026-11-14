@@ -15,7 +15,8 @@ Generates:
 - eval/EVALUATION_REPORT.md
 
 Usage:
-    python eval/run_benchmark.py
+    python eval/run_benchmark.py                # full benchmark (needs Ollama)
+    python eval/run_benchmark.py --only-trust   # trust-layer benchmark only (offline, ~10 s)
 """
 
 import os
@@ -309,41 +310,27 @@ def run_hallucination_benchmark(dataset_path: Path) -> dict:
     trust_scores_hallucinated = []
     eval_details = []
 
-    # Batch evaluation using CrossEncoder for maximum speed
-    model = get_verifier()
-    pairs = [[c["context"], c["draft_claim"]] for c in cases]
-    
+    # Run every case through the real trust layer (same code path as /api/verify_trust).
     t0 = time.time()
-    scores = model.predict(pairs)
-    t_predict = round(time.time() - t0, 3)
+    verified_clean = 0
 
     for idx, c in enumerate(cases):
         context = c["context"]
         claim = c["draft_claim"]
         expected = c["expected_status"]
         case_type = c["type"]
-        claim_scores = scores[idx]
 
-        import numpy as np
-        pred_label_idx = np.argmax(claim_scores)
-
-        # Fast-path check as in trust_layer.py
-        if len(claim.strip()) > 5 and claim.lower().strip() in context.lower():
-            pred_status = "entailment"
-        elif pred_label_idx == 1:
-            pred_status = "entailment"
-        elif pred_label_idx == 0:
+        result = verify_claims(claim, [context])
+        statuses = [x["status"] for x in result["claims"] if x["status"] != "skipped"]
+        if "contradiction" in statuses:
             pred_status = "contradiction"
+        elif statuses and all(st == "entailment" for st in statuses):
+            pred_status = "entailment"
         else:
             pred_status = "neutral"
-
-        # Calculate trust score for this claim
-        if pred_status == "entailment":
-            trust_score = 100
-        elif pred_status == "contradiction":
-            trust_score = 0
-        else:
-            trust_score = 50
+        trust_score = result["score"] if result["score"] is not None else 0
+        if expected != "contradiction" and pred_status == "entailment":
+            verified_clean += 1
 
         # Classification metrics
         if expected == "contradiction":
@@ -379,6 +366,7 @@ def run_hallucination_benchmark(dataset_path: Path) -> dict:
             "description": c["description"]
         })
 
+    t_predict = round(time.time() - t0, 3)
     total_hallucinations = tp + fn
     total_clean = tn + fp
     total = len(cases)
@@ -390,6 +378,7 @@ def run_hallucination_benchmark(dataset_path: Path) -> dict:
 
     avg_score_clean = sum(trust_scores_supported) / len(trust_scores_supported) if trust_scores_supported else 0.0
     avg_score_hallu = sum(trust_scores_hallucinated) / len(trust_scores_hallucinated) if trust_scores_hallucinated else 0.0
+    verification_rate = (verified_clean / total_clean) * 100 if total_clean else 0.0
 
     print("\n-------------------------------------------------------", flush=True)
     print(f"  HALLUCINATION DETECTION PERFORMANCE METRICS:", flush=True)
@@ -400,6 +389,8 @@ def run_hallucination_benchmark(dataset_path: Path) -> dict:
     print(f"  - Recall / Detection Rate:          {recall:.1f}%", flush=True)
     print(f"  - F1-Score:                         {f1:.1f}%", flush=True)
     print(f"  - Overall Classification Accuracy:  {accuracy:.1f}%", flush=True)
+    print(f"  - Clean Facts Positively Verified:  {verification_rate:.1f}%", flush=True)
+    print(f"  - Total Verification Time:          {t_predict}s", flush=True)
     print(f"  - Mean Trust Score (Clean Facts):   {avg_score_clean:.1f}%", flush=True)
     print(f"  - Mean Trust Score (Hallucinated):  {avg_score_hallu:.1f}% (Delta: -{avg_score_clean - avg_score_hallu:.1f}%)", flush=True)
     print("-------------------------------------------------------", flush=True)
@@ -416,6 +407,8 @@ def run_hallucination_benchmark(dataset_path: Path) -> dict:
         "accuracy": accuracy,
         "avg_trust_score_clean": avg_score_clean,
         "avg_trust_score_hallucinated": avg_score_hallu,
+        "clean_verification_rate": verification_rate,
+        "verification_seconds": t_predict,
         "details": eval_details
     }
 
@@ -554,6 +547,15 @@ def main():
     hallu_dataset_path = ROOT_DIR / "eval" / "hallucination_dataset.json"
     results_path = ROOT_DIR / "eval" / "benchmark_results.json"
     report_path = ROOT_DIR / "eval" / "EVALUATION_REPORT.md"
+
+    if "--only-trust" in sys.argv:
+        previous = json.loads(results_path.read_text(encoding="utf-8")) if results_path.exists() else {}
+        previous["hallucination_benchmark"] = run_hallucination_benchmark(hallu_dataset_path)
+        previous["timestamp"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        results_path.write_text(json.dumps(previous, indent=2), encoding="utf-8")
+        generate_markdown_report(previous, report_path)
+        print(f"\n[OK] Trust benchmark updated: {results_path}", flush=True)
+        return
 
     with open(eval_dataset_path, "r", encoding="utf-8") as f:
         eval_data = json.load(f)

@@ -1,0 +1,59 @@
+"""Unit tests for the NLI trust layer (needs the local cross-encoder model, ~180 MB, cached once)."""
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from src.trust_layer import split_claims, verify_claims  # noqa: E402
+
+CHUNKS = [
+    "The campus library is open from 8 AM to 10 PM on weekdays.",
+    "Hostel fees must be paid before the start of each semester.",
+    "Students need a minimum CGPA of 7.5 to register for the Infosys placement drive. "
+    "Candidates with active backlogs are not eligible.",
+]
+
+
+class TrustLayerTests(unittest.TestCase):
+    def status_of(self, answer, chunks=CHUNKS):
+        res = verify_claims(answer, chunks)
+        return res, [c["status"] for c in res["claims"] if c["status"] != "skipped"]
+
+    def test_supported_claim_found_in_third_chunk(self):
+        res, statuses = self.status_of("Students need a CGPA of at least 7.5 to register for the Infosys drive.")
+        self.assertEqual(statuses, ["entailment"])
+        self.assertEqual(res["claims"][0]["evidence_index"], 2)
+        self.assertGreaterEqual(res["score"], 85)
+
+    def test_contradiction_is_flagged(self):
+        res, statuses = self.status_of("Students with active backlogs are eligible for the Infosys placement drive.")
+        self.assertEqual(statuses, ["contradiction"])
+        self.assertEqual(res["score"], 0)
+
+    def test_unrelated_claim_is_unverified(self):
+        _, statuses = self.status_of("The Infosys interview has four coding rounds conducted online.")
+        self.assertEqual(statuses, ["neutral"])
+
+    def test_headings_are_skipped(self):
+        res = verify_claims("### Eligibility:\n- Students need a minimum CGPA of 7.5 to register for the Infosys placement drive.", CHUNKS)
+        self.assertEqual([c["status"] for c in res["claims"]], ["skipped", "entailment"])
+        self.assertEqual(res["score"], 100)
+
+    def test_no_evidence_gives_no_score(self):
+        self.assertIsNone(verify_claims("Anything at all here.", [])["score"])
+
+    def test_sql_rows_as_evidence(self):
+        evidence = ["Database result for the question 'how many students are placed' (1 row(s)):\nplaced_count is 42."]
+        res, statuses = self.status_of("There are 42 students placed.", evidence)
+        self.assertEqual(statuses, ["entailment"])
+        res, statuses = self.status_of("There are 17 students placed.", evidence)
+        self.assertEqual(statuses, ["contradiction"])
+
+    def test_split_claims_handles_bullets(self):
+        self.assertEqual(split_claims("- One fact here.\n- Two facts here. Three facts here."),
+                         ["- One fact here.", "- Two facts here.", "Three facts here."])
+
+
+if __name__ == "__main__":
+    unittest.main()

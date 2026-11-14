@@ -1674,13 +1674,7 @@
             // Kick off background Trust Layer Verification
             const trustEnabled = document.getElementById('trust-checkbox') ? document.getElementById('trust-checkbox').checked : true;
             if (mode === 'rag' && !serverVerified && currentContextTexts.length > 0 && trustEnabled) {
-                const isSqlExecution = currentContextTexts[0] && (currentContextTexts[0].includes("Structured Execution") || currentContextTexts[0].includes("Universal Structured Execution"));
-                
-                if (isSqlExecution) {
-                    renderTrustScoreBadge({ score: 100, mode: 'sql' });
-                } else {
-                    fetchTrustScore(accumulatedMarkdown, currentContextTexts, model);
-                }
+                fetchTrustScore(accumulatedMarkdown, currentContextTexts, model);
             }
 
         } catch (err) {
@@ -1697,15 +1691,19 @@
         const container = document.getElementById('trust-badge-container');
         if (!container) return;
 
-        if (res.mode === 'sql') {
+        if (res.mode === 'registry') {
             container.innerHTML = `
-                <span class="status-badge online" id="trust-badge" title="Mathematically calculated via SQLite">
-                    <i class="fa-solid fa-database"></i> DB Verified: 100% (Mathematical SQL)
+                <span class="status-badge online" id="trust-badge" title="Answer filled directly from your official record, no AI-generated text">
+                    <i class="fa-solid fa-database"></i> Direct record lookup
                 </span>`;
             return;
         }
+        if (res.score === null || res.score === undefined) {
+            container.innerHTML = '';
+            return;
+        }
 
-        const score = res.score !== undefined ? res.score : 100;
+        const score = res.score;
         let badgeClass = "offline";
         let badgeIcon = "fa-triangle-exclamation";
         let label = "Contradiction Flagged";

@@ -1,6 +1,6 @@
 # Comprehensive Benchmark & Evaluation Report
 **Local Database QA System: Hybrid SQL Routing & NLI Trust Layer Validation**
-*Generated: 2026-09-29 10:57:24 | Evaluation Dataset: 40 Questions (20 Tabular + 20 Policy) + 20 Hallucination Tests*
+*Generated: 2026-11-14 18:43:19 | Evaluation Dataset: 40 Questions (20 Tabular + 20 Policy) + 20 Hallucination Tests*
 
 ---
 
@@ -9,7 +9,7 @@
 This report presents quantitative empirical proof of the **central architectural thesis**:
 1. **Naive Vector-RAG fundamentally fails on structured tabular data** (10.0% accuracy) due to document chunk fragmentation, loss of relational schema alignment, and mathematical hallucination.
 2. **The Hybrid SQL Router achieves deterministic precision (100.0% accuracy)** by routing aggregation and filter intents directly to SQLite compiled execution.
-3. **The DeBERTa-v3 Cross-Encoder Trust Layer reliably catches hallucinations (100.0% recall, 90.9% precision, 95.2% F1-score)**, dropping the average trust score from **85.0%** down to **0.0%** when corrupted context is injected.
+3. **The DeBERTa-v3 Cross-Encoder Trust Layer reliably catches hallucinations (100.0% recall, 90.9% precision, 95.2% F1-score)**, dropping the average trust score from **80.0%** down to **0.0%** when corrupted context is injected.
 
 ---
 
@@ -100,7 +100,7 @@ To test the **NLI Cross-Encoder Trust Layer** (`cross-encoder/nli-deberta-v3-sma
 | **Precision** | **90.9%** | > 85% | **EXCEEDED** |
 | **F1-Score** | **95.2%** | > 85% | **EXCEEDED** |
 | **Overall Classification Accuracy** | **95.0%** | > 85% | **EXCEEDED** |
-| **Average Trust Score (Truthful Facts)** | **85.0%** | > 80% | **HIGH TRUST** |
+| **Average Trust Score (Truthful Facts)** | **80.0%** | > 80% | **HIGH TRUST** |
 | **Average Trust Score (Hallucinated Facts)** | **0.0%** | < 25% | **FLAGGED RED** |
 
 ### Injected Hallucination Test Log:
@@ -119,7 +119,7 @@ To test the **NLI Cross-Encoder Trust Layer** (`cross-encoder/nli-deberta-v3-sma
 | `HAL-10` | `contradiction_injected` | "Students securing a 20 LPA offer ar..." | "Injected unlimited applications cla..." | **FLAGGED CONTRADICTION** | `0%` |
 | `HAL-11` | `entailment` | "Core Tier offer holders are allowed..." | "Accurate statement of one upgrade r..." | **ENTAILED (TRUE)** | `100%` |
 | `HAL-12` | `contradiction_injected` | "Candidates holding a Core Tier offe..." | "Injected unlimited upgrade claim co..." | **FLAGGED CONTRADICTION** | `0%` |
-| `HAL-13` | `entailment` | "Sharing confidential coordinator sp..." | "Accurate penalty statement..." | **NEUTRAL** | `50%` |
+| `HAL-13` | `entailment` | "Sharing confidential coordinator sp..." | "Accurate penalty statement..." | **NEUTRAL** | `0%` |
 | `HAL-14` | `contradiction_injected` | "Students are encouraged to share co..." | "Injected claim encourages sharing c..." | **FLAGGED CONTRADICTION** | `0%` |
 | `HAL-15` | `entailment` | "Registrations close on October 20, ..." | "Accurate registration deadline..." | **FLAGGED CONTRADICTION** | `0%` |
 | `HAL-16` | `contradiction_injected` | "Students can register anytime until..." | "Injected December registration dead..." | **FLAGGED CONTRADICTION** | `0%` |

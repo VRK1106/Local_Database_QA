@@ -398,6 +398,17 @@ def is_safe_select(sql: str) -> bool:
 MAX_SQL_ROWS = 200
 
 
+def rows_to_evidence(question: str, col_names: list, rows: list) -> str:
+    """Render SQL rows as plain sentences so the NLI trust layer can check the prose answer."""
+    if not rows:
+        return f"Database result for the question '{question}': no matching rows were found."
+    lines = [f"Database result for the question '{question}' ({len(rows)} row(s)):"]
+    for row in rows:
+        cells = [f"{c} is {v}" for c, v in zip(col_names, row)]
+        lines.append("; ".join(cells) + ".")
+    return "\n".join(lines)
+
+
 def execute_universal_structured_query(query: str, documents_dir: Path, selected_sources: list[str], model_name: str):
     """
     Executes a structured SQL calculation across all target structured files.
@@ -462,7 +473,9 @@ def execute_universal_structured_query(query: str, documents_dir: Path, selected
             "source": unique_sources,
             "page": 1,
             "score": 1.0,
-            "text": f"Universal Structured Execution:\nQuery: {sql_query}\nColumns: {col_names}\nResult: {sql_result}"
+            "kind": "sql",
+            "sql": sql_query,
+            "text": rows_to_evidence(query, col_names, sql_result),
         }]
         
         final_prompt = (

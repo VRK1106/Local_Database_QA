@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-09-29 10:57:24",
+  "timestamp": "2026-11-14 18:43:19",
   "ollama_status": "online",
   "eval_model": "qwen2.5:1.5b",
   "tabular_benchmark": {
@@ -685,8 +685,10 @@
     "recall": 100.0,
     "f1_score": 95.23809523809523,
     "accuracy": 95.0,
-    "avg_trust_score_clean": 85.0,
+    "avg_trust_score_clean": 80.0,
     "avg_trust_score_hallucinated": 0.0,
+    "clean_verification_rate": 80.0,
+    "verification_seconds": 6.79,
     "details": [
       {
         "id": "HAL-01",
@@ -802,7 +804,7 @@
         "claim": "Sharing confidential coordinator spreadsheets results in a two-quarter blacklisting penalty.",
         "expected_status": "entailment",
         "predicted_status": "neutral",
-        "trust_score": 50,
+        "trust_score": 0,
         "description": "Accurate penalty statement"
       },
       {

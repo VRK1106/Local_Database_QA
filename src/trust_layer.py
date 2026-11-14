@@ -1,6 +1,23 @@
-import os
+"""
+NLI trust layer: fact-check every sentence of an AI answer against the evidence it was given.
+
+How a claim is checked:
+  1. Evidence chunks are cut into short premise windows (single sentences and adjacent pairs).
+     The small NLI model is far more accurate on sentence-sized premises than on a whole
+     chunk, and a long joined premise would be silently truncated at 512 tokens.
+  2. For each claim, only the windows that share content words with it are scored (top few).
+     This keeps latency low and stops the model from calling unrelated text a "contradiction".
+  3. A claim is
+       "entailment"    if any relevant window supports it,
+       "contradiction" if none supports it and a clearly on-topic window confidently contradicts it,
+       "neutral"       otherwise (not found in the evidence = unverified).
+     Fragments that are not factual statements (headings, "Here is the answer:") are "skipped"
+     and do not affect the score.
+"""
 import re
+
 import nltk
+import numpy as np
 from sentence_transformers import CrossEncoder
 
 # The punkt_tab tokenizer is baked into the Docker image at build time. Outside the image, try a
@@ -15,106 +32,189 @@ except LookupError:
     except Exception:
         _PUNKT_AVAILABLE = False
 
-
-def split_claims(text: str) -> list[str]:
-    """Split an answer into sentence-level claims (NLTK punkt, regex fallback)."""
-    if _PUNKT_AVAILABLE:
-        try:
-            return [s for s in nltk.tokenize.sent_tokenize(text) if s.strip()]
-        except LookupError:
-            pass
-    parts = re.split(r'(?<=[.!?])\s+|\n+', text)
-    return [p.strip() for p in parts if p.strip()]
-
-# Initialize the CrossEncoder globally so it's loaded only once
-# We use nli-deberta-v3-small for local, 100% offline NLI fact-checking.
+# Local, offline NLI model. Label order: 0 = contradiction, 1 = entailment, 2 = neutral.
 VERIFIER_MODEL_NAME = 'cross-encoder/nli-deberta-v3-small'
+CONTRADICTION, ENTAILMENT, NEUTRAL = 0, 1, 2
+
+MAX_EVIDENCE_CHUNKS = 8         # retrieved chunks considered
+WINDOWS_PER_CLAIM = 6           # premise windows scored per claim
+CONTRADICTION_THRESHOLD = 0.70  # model confidence needed to flag a contradiction
+# Share of the claim's content words a window must contain before it may contradict the claim.
+# Kept low on purpose: hallucinations are often paraphrases that reuse only one or two topic
+# words; windows with zero shared words (unrelated text) never count.
+CONTRADICTION_MIN_OVERLAP = 0.1
+MIN_CLAIM_WORDS = 3
+
+_STOPWORDS = set("""
+a an the and or but if then than so of to in on at by for with from into over under about as is are
+was were be been being am do does did done has have had having it its this that these those there here
+which who whom whose what when where why how all any each some such no not only own same too very can
+will would should could may might must shall i you he she we they me him her us them my your our their
+also just more most other into per via based according yes
+""".split())
 
 _verifier_model = None
+
 
 def get_verifier():
     global _verifier_model
     if _verifier_model is None:
-        # Initializing the model will download it to HF cache if it's not present.
-        # Once downloaded, it runs 100% offline.
         _verifier_model = CrossEncoder(VERIFIER_MODEL_NAME)
     return _verifier_model
 
+
+_MD_NOISE = re.compile(r'(^\s*([#>*\-+]|\d+\.)\s+)|(\*\*|__|`|\|)', re.MULTILINE)
+
+
+def _clean(text: str) -> str:
+    """Strip markdown markers so the NLI model sees plain sentences."""
+    return re.sub(r'\s+', ' ', _MD_NOISE.sub(' ', text)).strip()
+
+
+def _content_words(text: str) -> set[str]:
+    return {w for w in re.findall(r'[a-z0-9]+(?:\.[0-9]+)?', text.lower())
+            if w not in _STOPWORDS and (len(w) > 2 or w.isdigit())}
+
+
+def _sentences(text: str) -> list[str]:
+    out = []
+    for line in re.split(r'\n+', text or ''):
+        line = line.strip()
+        if not line:
+            continue
+        sentences = None
+        if _PUNKT_AVAILABLE:
+            try:
+                sentences = nltk.tokenize.sent_tokenize(line)
+            except LookupError:
+                sentences = None
+        if sentences is None:
+            sentences = re.split(r'(?<=[.!?])\s+', line)
+        out.extend(s.strip() for s in sentences if s.strip())
+    return out
+
+
+def split_claims(text: str) -> list[str]:
+    """Split an answer into sentence-level claims (lines first, then sentences)."""
+    return _sentences(text)
+
+
+def _premise_windows(evidence: list[str]) -> list[tuple[int, str, set[str]]]:
+    """(chunk index, window text, content words) for each sentence and adjacent sentence pair."""
+    windows = []
+    for j, chunk in enumerate(evidence):
+        sents = [_clean(s) for s in _sentences(chunk)]
+        sents = [s for s in sents if s]
+        for k, s in enumerate(sents):
+            windows.append((j, s, _content_words(s)))
+            if k + 1 < len(sents):
+                pair = f"{s} {sents[k + 1]}"
+                windows.append((j, pair, _content_words(pair)))
+    return windows
+
+
+def _is_checkable(claim: str) -> bool:
+    plain = _clean(claim)
+    if len(plain.split()) < MIN_CLAIM_WORDS:
+        return False
+    return not (plain.endswith(':') or plain.endswith('?'))
+
+
+def _softmax(logits: np.ndarray) -> np.ndarray:
+    z = logits - logits.max(axis=-1, keepdims=True)
+    e = np.exp(z)
+    return e / e.sum(axis=-1, keepdims=True)
+
+
+def _score(supported: int, contradicted: int, neutral: int) -> int:
+    """+1 per supported claim, -1.5 per contradiction, -0.5 per unverified; scaled to 0..100."""
+    total = supported + contradicted + neutral
+    if total == 0:
+        return 100
+    raw = (supported - 1.5 * contradicted - 0.5 * neutral) / total
+    return max(0, min(100, int(round(raw * 100))))
+
+
 def verify_claims(draft_answer, context_texts):
     """
-    Splits the draft answer into claims, verifies each against the combined context,
-    and returns a reliability score along with the annotated claims.
+    Verify each claim of `draft_answer` against `context_texts` (list of evidence strings).
+
+    Returns {"score": int|None, "claims": [{text, status, evidence_index, confidence}],
+             "counts": {...}}. score is None when there is no evidence to check against.
     """
-    if not draft_answer or not context_texts:
+    draft_answer = (draft_answer or '').strip()
+    evidence = [c.strip() for c in (context_texts or []) if c and c.strip()][:MAX_EVIDENCE_CHUNKS]
+
+    if not draft_answer:
+        return {"score": 100, "claims": [], "counts": {}}
+    if not evidence:
         return {
-            "score": 100,
-            "claims": [{"text": draft_answer, "status": "neutral"}]
+            "score": None,
+            "claims": [{"text": draft_answer, "status": "neutral", "evidence_index": None, "confidence": 0.0}],
+            "counts": {"neutral": 1},
         }
-    
-    # Combine context into a single string
-    # Cross encoders truncate internally based on their max_length (usually 512)
-    combined_context = " ".join(context_texts)
-    
-    # 1. Extract claims using NLTK
+
     claims = split_claims(draft_answer)
-    if not claims:
-        return {"score": 100, "claims": []}
-    
-    # 2. Verify each claim
-    model = get_verifier()
-    pairs = [[combined_context, claim] for claim in claims]
-    
-    # The model outputs logits for [Contradiction, Entailment, Neutral]
-    scores = model.predict(pairs)
-    
+    windows = _premise_windows(evidence)
+    evidence_plain = [_clean(e).lower() for e in evidence]
+
+    # Pick the relevant windows for each checkable claim; batch every pair into one model call.
+    plan = {}    # claim index -> list of (window index, overlap)
+    pairs = []
+    for idx, claim in enumerate(claims):
+        if not _is_checkable(claim):
+            continue
+        words = _content_words(_clean(claim))
+        if not words:
+            continue
+        ranked = sorted(
+            ((w, len(words & win_words) / len(words)) for w, (_, _, win_words) in enumerate(windows)),
+            key=lambda t: t[1], reverse=True,
+        )
+        chosen = [(w, ov) for w, ov in ranked[:WINDOWS_PER_CLAIM] if ov > 0]
+        plan[idx] = chosen
+        pairs.extend([windows[w][1], _clean(claim)] for w, _ in chosen)
+
+    probs = _softmax(np.asarray(get_verifier().predict(pairs))) if pairs else np.zeros((0, 3))
+
     results = []
-    supported = 0
-    contradicted = 0
-    neutral = 0
-    
-    for i, claim in enumerate(claims):
-        claim_scores = scores[i]
-        # label mapping for cross-encoder/nli-deberta-v3-small:
-        # 0: contradiction, 1: entailment, 2: neutral
-        import numpy as np
-        pred_label_idx = np.argmax(claim_scores)
-        
-        # Fast-path: If the claim is just a direct substring extraction (ignoring case),
-        # it is definitionally entailed by the text. NLI models often fail on short, non-sentence phrases.
-        # We require at least 5 characters to avoid matching single stray letters (like "F").
-        if len(claim.strip()) > 5 and claim.lower().strip() in combined_context.lower():
-            status = "entailment"
-            supported += 1
-        elif pred_label_idx == 1:
-            status = "entailment"
-            supported += 1
-        elif pred_label_idx == 0:
-            status = "contradiction"
-            contradicted += 1
-        else:
-            status = "neutral"
-            neutral += 1
-            
-        results.append({
-            "text": claim,
-            "status": status
-        })
-        
-    # 3. Calculate Reliability Score
-    total = len(claims)
-    if total == 0:
-        score = 100
-    else:
-        # Math: Every supported claim adds 1. 
-        # Every contradiction subtracts 1.5. 
-        # Every neutral subtracts 0.5.
-        raw_score = (supported - (contradicted * 1.5) - (neutral * 0.5)) / total
-        # Map raw_score from -1.5 to 1.0 into 0% to 100% roughly, or just max(0, min(100, raw_score * 100))
-        # If all supported, score = 1.0 (100%)
-        # If all neutral, score = -0.5 (0%)
-        score_percent = max(0, min(100, int(raw_score * 100)))
-        
+    counts = {"entailment": 0, "contradiction": 0, "neutral": 0, "skipped": 0}
+    cursor = 0
+    for idx, claim in enumerate(claims):
+        if idx not in plan:
+            results.append({"text": claim, "status": "skipped", "evidence_index": None, "confidence": 0.0})
+            counts["skipped"] += 1
+            continue
+
+        chosen = plan[idx]
+        p = probs[cursor:cursor + len(chosen)]
+        cursor += len(chosen)
+        plain = _clean(claim).lower()
+        verbatim = next((j for j, ev in enumerate(evidence_plain) if len(plain) > 5 and plain in ev), None)
+
+        status, ev_idx, conf = "neutral", None, 0.0
+        if verbatim is not None:
+            status, ev_idx, conf = "entailment", verbatim, 1.0
+        elif len(chosen):
+            labels = p.argmax(axis=-1)
+            entail_rows = np.where(labels == ENTAILMENT)[0]
+            if entail_rows.size:
+                best = int(entail_rows[p[entail_rows, ENTAILMENT].argmax()])
+                status, conf = "entailment", float(p[best, ENTAILMENT])
+                ev_idx = windows[chosen[best][0]][0]
+            else:
+                on_topic = [r for r, (_, ov) in enumerate(chosen) if ov >= CONTRADICTION_MIN_OVERLAP]
+                if on_topic:
+                    best = max(on_topic, key=lambda r: p[r, CONTRADICTION])
+                    if p[best, CONTRADICTION] >= CONTRADICTION_THRESHOLD:
+                        status, conf = "contradiction", float(p[best, CONTRADICTION])
+                        ev_idx = windows[chosen[best][0]][0]
+
+        counts[status] += 1
+        results.append({"text": claim, "status": status, "evidence_index": ev_idx, "confidence": round(conf, 3)})
+
     return {
-        "score": score_percent,
-        "claims": results
+        "score": _score(counts["entailment"], counts["contradiction"], counts["neutral"]),
+        "claims": results,
+        "counts": counts,
     }
