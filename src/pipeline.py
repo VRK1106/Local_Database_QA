@@ -11,8 +11,8 @@ import re
 import time
 from dataclasses import dataclass, field
 
-from src.config import (DOCUMENTS_DIR, DEFAULT_OLLAMA_MODEL, RECORD_ID_ROW_FORMAT, RECORD_ID_TEXT_FORMAT,
-                        RECORD_KEY_SEPARATOR)
+from src.config import DOCUMENTS_DIR, DEFAULT_OLLAMA_MODEL, RECORD_KEY_SEPARATOR
+from src.records import make_record_id
 from src.embeddings import embed_query
 from src.vectorstore import search, stats
 from src.ollama_client import build_rag_prompt, generate_ollama_answer, list_ollama_models
@@ -71,14 +71,6 @@ class Plan:
 # -------------------------------------------------------------------------
 # Record ids
 # -------------------------------------------------------------------------
-
-def make_record_id(*, table: str | None = None, key=None, file: str | None = None,
-                   page=None, chunk=None) -> str:
-    """Build a citation id: a database row from table+key, or a document chunk from file+page+chunk."""
-    if table is not None:
-        return RECORD_ID_ROW_FORMAT.format(table=table, key=key)
-    return RECORD_ID_TEXT_FORMAT.format(file=file, page=page or 1, chunk=chunk or 0)
-
 
 def _chunk_citation(hit: dict) -> dict:
     return {

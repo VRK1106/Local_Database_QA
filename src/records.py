@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from src.config import RECORDS_DB_PATH, RECORD_KEY_SEPARATOR
+from src.config import RECORDS_DB_PATH, RECORD_ID_ROW_FORMAT, RECORD_ID_TEXT_FORMAT, RECORD_KEY_SEPARATOR
 
 TABULAR_EXTENSIONS = {".csv", ".tsv", ".xlsx", ".xls", ".xlsm", ".db", ".sqlite", ".sqlite3"}
 HEADER_SCAN_ROWS = 25
@@ -196,6 +196,14 @@ def _typed(frame: pd.DataFrame, keep_text: list[str]) -> tuple[pd.DataFrame, dic
         else:
             types[col] = "TEXT"
     return frame, types
+
+
+def make_record_id(*, table: str | None = None, key=None, file: str | None = None,
+                   page=None, chunk=None) -> str:
+    """Build a citation id: a database row from table+key, or a document chunk from file+page+chunk."""
+    if table is not None:
+        return RECORD_ID_ROW_FORMAT.format(table=table, key=key)
+    return RECORD_ID_TEXT_FORMAT.format(file=file, page=page or 1, chunk=chunk or 0)
 
 
 def row_key(row: dict, pk: list[str], position: int) -> str:

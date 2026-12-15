@@ -513,7 +513,7 @@ def _chunk(chunk_id: str, text: str, source: str, chunk_index: int, visibility: 
 def record_chunks(entries: list[dict], source: str, visibility: str) -> list[dict]:
     """One overview chunk per table plus one record card per row, each with its record_id."""
     from src import records
-    from src.pipeline import make_record_id
+    from src.records import make_record_id
     chunks = []
     for e in entries:
         table, pk, frame = e["table"], e["primary_key"], e["frame"]
@@ -560,7 +560,7 @@ def index_file(path: Path, visibility: str, digest: str | None = None) -> int:
 def ticket_faq_chunks() -> tuple[list[dict], str]:
     """Answered tickets as 'previously asked' Q + accepted answer, staff-only (tickets name students)."""
     from src.auth import get_db_connection
-    from src.pipeline import make_record_id
+    from src.records import make_record_id
     conn = get_db_connection()
     try:
         cur = conn.cursor()
@@ -611,7 +611,7 @@ def sync_documents(documents_dir: Path | None = None, rebuild: bool = False, log
     """
     from src import records
     from src.config import DOCUMENTS_DIR
-    from src.vectorstore import ingested_hashes, stats, delete_source, delete_source_chunks
+    from src.vectorstore import ingested_hashes, stats, delete_source_chunks
     documents_dir = Path(documents_dir or DOCUMENTS_DIR)
     summary = {"indexed": 0, "skipped": 0, "removed": 0, "chunks": 0, "failed": 0}
 
@@ -647,7 +647,7 @@ def sync_documents(documents_dir: Path | None = None, rebuild: bool = False, log
     # Drop index entries and tables whose file left documents/ outside the app.
     on_disk = {p.name for p in files} | VIRTUAL_SOURCES
     for source in (set(previous) | set(records.stored_hashes())) - on_disk:
-        delete_source(source)
+        delete_source_chunks(source)  # not delete_source(): that also deletes the file from DOCUMENTS_DIR
         records.drop_source(source)
         summary["removed"] += 1
         log(f"[INGEST] Removed index entries for missing file '{source}'.")
