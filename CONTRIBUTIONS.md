@@ -17,7 +17,7 @@ evaluation · leading the pitch.
 | Embeddings & vector search | `src/embeddings.py`, `src/vectorstore.py` | `embed_query`, `embed_documents`, `search`, `add_chunks` |
 | Grounded prompting | `src/ollama_client.py` | `build_rag_prompt`, `generate_ollama_stream` |
 | NLI trust layer | `src/trust_layer.py`, `/api/verify_trust` in `app.py`, `static/js/trust.js` | `verify_claims`, `_premise_windows`, `_numeric_check`, `_score` |
-| Evaluation | `eval/run_benchmark.py`, `eval/*.json`, `eval/EVALUATION_REPORT.md` | `run_hallucination_benchmark`, `run_tabular_eval`, `run_policy_eval` |
+| Evaluation | `eval/run_eval.py`, `eval/benchmark.json`, `eval/EVALUATION_REPORT.md` | `run`, `correct`, `summarize`, `write_report` |
 
 **30-second explanation:**
 "Documents are split into small titled chunks and turned into vectors with a local embedding model.

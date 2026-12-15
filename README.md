@@ -200,22 +200,34 @@ python tests/test_e2e_audit.py                       # 19 end-to-end checks incl
 python test_resources/e2e_live_workflow.py           # 52 workflow checks
 python test_resources/verify_all_features.py         # 32 feature checks
 
-# Benchmarks
-python eval/run_benchmark.py --only-trust            # trust layer only, offline, ~10 s
-python eval/run_benchmark.py                         # full benchmark (needs Ollama)
+# Evaluation (app running; set API_KEY on the server and pass the same key here)
+python eval/run_eval.py --url http://127.0.0.1:5000 --api-key "$API_KEY" --split both --report
+python eval/retrieval_check.py                       # retrieval only (dev split), no LLM
+python router/train.py                               # query router held-out accuracy
 ```
 
 ## Evaluation results
 
-From `eval/run_benchmark.py` (details in [eval/EVALUATION_REPORT.md](eval/EVALUATION_REPORT.md)):
+From `python eval/run_eval.py --split both --report` (full per-question table in
+[eval/EVALUATION_REPORT.md](eval/EVALUATION_REPORT.md)). Every question goes over HTTP to
+`POST /api/v1/ask`; the benchmark (`eval/benchmark.json`, 100 questions: 25 SQL, 30 document,
+15 single-record, 15 matching, 15 unanswerable) has gold answers computed from `documents/`
+with pandas, independently of the app. Thresholds were tuned on the 60 dev questions only; the
+40 test questions were run once.
 
-| Benchmark | Result |
-|---|---|
-| Hallucination detection (28 claim/source pairs, 14 injected falsehoods) | **100 % recall**, 93.3 % precision, F1 96.6 % |
-| 20 tabular questions — hybrid SQL router / plain vector RAG / LLM with no retrieval | **100 %** / 10 % / 0 % |
-| 20 policy questions via RAG | **100 %** |
+| Metric | dev (60) | test (40) |
+|---|---|---|
+| Accuracy | 0.93 | **0.75** |
+| P@1 / P@3 / P@5 (gold record id in first k sources) | 0.75 / 0.82 / 0.84 | 0.59 / 0.65 / 0.65 |
+| Hallucination rate (answered but wrong) | 0.05 | 0.15 |
+| Unanswerable questions abstained | 8/9 | 6/6 |
+| Abstain rate (all questions) | 0.15 | 0.25 |
+| Latency p50 / p95 | 2.5 s / 5.4 s | 3.2 s / 8.0 s |
 
-Run on 2026-11-14 with `qwen2.5:1.5b` for the LLM-dependent parts (the demo uses the larger `qwen2.5-coder`).
+Accuracy by type on test: SQL 7/10, documents 7/12, single record 4/6, matching 6/6,
+unanswerable 6/6. Run on 2026-12-16, commit `66e9ffd`, generator `qwen2.5-coder:latest`, on a
+laptop CPU. The dev/test gap is the honest generalisation estimate; several test misses are the
+strict scorer (a correct answer phrased differently from the gold text), listed in the report.
 
 ## Repository structure
 
@@ -237,7 +249,8 @@ src/
   tickets.py               issue tickets
 templates/  static/        UI (Jinja + vanilla JS); static/vendor holds offline fonts/icons/DOMPurify
 documents/                 sample data (public circulars/handbook, internal memo, CSV/XLSX records)
-eval/                      benchmark script, datasets, results, report
+eval/                      benchmark (100 Qs), HTTP evaluator, report, AMYPO adapter
+router/                    router training questions and train script
 tests/                     pytest suite (unit, RBAC/BFLA, API)
 test_resources/            live-server scripts, fixtures, sample upload documents
 docs/                      demo script, pitch script, research notes, reports, screenshots (docs/img)
