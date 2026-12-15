@@ -1,0 +1,1253 @@
+[
+  {
+    "id": "Q001",
+    "question": "How many students are in the placement tracker?",
+    "type": "sql",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "30",
+    "gold_number": 30,
+    "gold_record_ids": [
+      "mock_placement:*"
+    ]
+  },
+  {
+    "id": "Q002",
+    "question": "How many students have a CGPA above 8.5?",
+    "type": "sql",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "11",
+    "gold_number": 11,
+    "gold_record_ids": [
+      "mock_placement:*"
+    ]
+  },
+  {
+    "id": "Q003",
+    "question": "What is the average CGPA of Computer Science students?",
+    "type": "sql",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "8.42",
+    "gold_number": 8.42,
+    "gold_record_ids": [
+      "mock_placement:*"
+    ]
+  },
+  {
+    "id": "Q004",
+    "question": "Which student has the highest CGPA?",
+    "type": "sql",
+    "split": "test",
+    "scope": "staff",
+    "gold_answer": "Rahul Verma (STU007) with 9.5",
+    "gold_number": null,
+    "gold_record_ids": [
+      "mock_placement:STU007"
+    ]
+  },
+  {
+    "id": "Q005",
+    "question": "How many students have at least one backlog?",
+    "type": "sql",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "6",
+    "gold_number": 6,
+    "gold_record_ids": [
+      "mock_placement:*"
+    ]
+  },
+  {
+    "id": "Q006",
+    "question": "How many female students are there?",
+    "type": "sql",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "15",
+    "gold_number": 15,
+    "gold_record_ids": [
+      "mock_placement:*"
+    ]
+  },
+  {
+    "id": "Q007",
+    "question": "How many students are in the Mechanical department?",
+    "type": "sql",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "5",
+    "gold_number": 5,
+    "gold_record_ids": [
+      "mock_placement:*"
+    ]
+  },
+  {
+    "id": "Q008",
+    "question": "What is the average number of internships per student?",
+    "type": "sql",
+    "split": "test",
+    "scope": "staff",
+    "gold_answer": "0.9",
+    "gold_number": 0.9,
+    "gold_record_ids": [
+      "mock_placement:*"
+    ]
+  },
+  {
+    "id": "Q009",
+    "question": "How many elective courses are offered?",
+    "type": "sql",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "4",
+    "gold_number": 4,
+    "gold_record_ids": [
+      "courses:*"
+    ]
+  },
+  {
+    "id": "Q010",
+    "question": "What is the total number of credits across all core courses?",
+    "type": "sql",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "14",
+    "gold_number": 14,
+    "gold_record_ids": [
+      "courses:*"
+    ]
+  },
+  {
+    "id": "Q011",
+    "question": "How many modules does AMY102 have?",
+    "type": "sql",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "3",
+    "gold_number": 3,
+    "gold_record_ids": [
+      "modules:*"
+    ]
+  },
+  {
+    "id": "Q012",
+    "question": "Which company offers the highest CTC?",
+    "type": "sql",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "Vertex Fintech at 22.0 LPA",
+    "gold_number": null,
+    "gold_record_ids": [
+      "company_drives_2026:Vertex Fintech"
+    ]
+  },
+  {
+    "id": "Q013",
+    "question": "What is the average CTC across all company drives?",
+    "type": "sql",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "10.35",
+    "gold_number": 10.35,
+    "gold_record_ids": [
+      "company_drives_2026:*"
+    ]
+  },
+  {
+    "id": "Q014",
+    "question": "How many company drives are held on-campus?",
+    "type": "sql",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "7",
+    "gold_number": 7,
+    "gold_record_ids": [
+      "company_drives_2026:*"
+    ]
+  },
+  {
+    "id": "Q015",
+    "question": "How many companies allow at least one backlog?",
+    "type": "sql",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "4",
+    "gold_number": 4,
+    "gold_record_ids": [
+      "company_drives_2026:*"
+    ]
+  },
+  {
+    "id": "Q016",
+    "question": "How many class sessions are scheduled on Wednesday?",
+    "type": "sql",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "3",
+    "gold_number": 3,
+    "gold_record_ids": [
+      "schedule:*"
+    ]
+  },
+  {
+    "id": "Q017",
+    "question": "What is the average total marks in AMY102?",
+    "type": "sql",
+    "split": "test",
+    "scope": "staff",
+    "gold_answer": "80.53",
+    "gold_number": 80.53,
+    "gold_record_ids": [
+      "grades:*"
+    ]
+  },
+  {
+    "id": "Q018",
+    "question": "What is the average total marks in AMY302?",
+    "type": "sql",
+    "split": "test",
+    "scope": "staff",
+    "gold_answer": "88.17",
+    "gold_number": 88.17,
+    "gold_record_ids": [
+      "grades:*"
+    ]
+  },
+  {
+    "id": "Q019",
+    "question": "How many O grades were awarded in total?",
+    "type": "sql",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "23",
+    "gold_number": 23,
+    "gold_record_ids": [
+      "grades:*"
+    ]
+  },
+  {
+    "id": "Q020",
+    "question": "What is the lowest attendance percentage recorded?",
+    "type": "sql",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "67.5",
+    "gold_number": 67.5,
+    "gold_record_ids": [
+      "attendance:*"
+    ]
+  },
+  {
+    "id": "Q021",
+    "question": "How many attendance records are below 80 percent?",
+    "type": "sql",
+    "split": "test",
+    "scope": "staff",
+    "gold_answer": "27",
+    "gold_number": 27,
+    "gold_record_ids": [
+      "attendance:*"
+    ]
+  },
+  {
+    "id": "Q022",
+    "question": "What is the average attendance percentage in AMY101?",
+    "type": "sql",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "85.25",
+    "gold_number": 85.25,
+    "gold_record_ids": [
+      "attendance:*"
+    ]
+  },
+  {
+    "id": "Q023",
+    "question": "How many students list Python as a skill?",
+    "type": "sql",
+    "split": "test",
+    "scope": "staff",
+    "gold_answer": "14",
+    "gold_number": 14,
+    "gold_record_ids": [
+      "student_skills:*"
+    ]
+  },
+  {
+    "id": "Q024",
+    "question": "How many students are from the Civil department?",
+    "type": "sql",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "5",
+    "gold_number": 5,
+    "gold_record_ids": [
+      "mock_placement:*"
+    ]
+  },
+  {
+    "id": "Q025",
+    "question": "How many students scored above 90 in the 10th standard?",
+    "type": "sql",
+    "split": "test",
+    "scope": "staff",
+    "gold_answer": "5",
+    "gold_number": 5,
+    "gold_record_ids": [
+      "mock_placement:*"
+    ]
+  },
+  {
+    "id": "Q026",
+    "question": "What is the minimum attendance required to sit for placement drives?",
+    "type": "doc",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "80% attendance in placement training sessions",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_placement_policy_handbook.txt",
+      "logged_queries:Q-0002"
+    ]
+  },
+  {
+    "id": "Q027",
+    "question": "What happens if a student misses a registered drive without approval?",
+    "type": "doc",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "suspension from the next two drives",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_placement_policy_handbook.txt",
+      "sample_public_faq.md"
+    ]
+  },
+  {
+    "id": "Q028",
+    "question": "How many active backlogs make a student ineligible for every drive in the season?",
+    "type": "doc",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "more than 2 active backlogs",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_placement_policy_handbook.txt"
+    ]
+  },
+  {
+    "id": "Q029",
+    "question": "When does registration for a company drive close?",
+    "type": "doc",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "48 hours before the drive date",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_placement_policy_handbook.txt",
+      "sample_public_faq.md"
+    ]
+  },
+  {
+    "id": "Q030",
+    "question": "Within how many days must an offer letter be uploaded?",
+    "type": "doc",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "within 3 working days",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_placement_policy_handbook.txt"
+    ]
+  },
+  {
+    "id": "Q031",
+    "question": "What happens to a student who accepts an offer of 20 LPA or more?",
+    "type": "doc",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "not allowed to sit for further drives",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_placement_policy_handbook.txt",
+      "logged_queries:Q-0005"
+    ]
+  },
+  {
+    "id": "Q032",
+    "question": "Do internship-only offers count as placement offers?",
+    "type": "doc",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "No, internship-only offers do not count",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_placement_policy_handbook.txt"
+    ]
+  },
+  {
+    "id": "Q033",
+    "question": "Where is the Placement Office and when is it open?",
+    "type": "doc",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "Main Block Room 110, 9:30 AM to 5:00 PM on working days",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_placement_policy_handbook.txt"
+    ]
+  },
+  {
+    "id": "Q034",
+    "question": "What is the penalty for using unfair means in an assessment?",
+    "type": "doc",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "a ban for the full placement season",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_placement_policy_handbook.txt"
+    ]
+  },
+  {
+    "id": "Q035",
+    "question": "What is the CGPA cutoff in the Apex Global Technologies circular?",
+    "type": "doc",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "minimum CGPA of 7.50 with no active backlogs",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_placement_circular_2026.txt",
+      "company_drives_2026:Apex Global Technologies"
+    ]
+  },
+  {
+    "id": "Q036",
+    "question": "What is the registration deadline for the Apex drive?",
+    "type": "doc",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "October 20, 2025 at 17:00 IST",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_placement_circular_2026.txt"
+    ]
+  },
+  {
+    "id": "Q037",
+    "question": "What is the stipend during the Apex probation period?",
+    "type": "doc",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "INR 35,000 per month for 6 months",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_placement_circular_2026.txt"
+    ]
+  },
+  {
+    "id": "Q038",
+    "question": "How many resume copies should students carry for the Apex interviews?",
+    "type": "doc",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "3 updated hard copies",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_placement_circular_2026.txt"
+    ]
+  },
+  {
+    "id": "Q039",
+    "question": "What are the selection stages for Apex Global Technologies?",
+    "type": "doc",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "online technical assessment, coding hackathon, two technical interviews, HR assessment",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_placement_circular_2026.txt",
+      "sample_public_interview_experiences.md"
+    ]
+  },
+  {
+    "id": "Q040",
+    "question": "What documents are needed for document verification?",
+    "type": "doc",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "10th and 12th mark sheets, latest semester grade sheet, college ID card and a government photo ID",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_faq.md"
+    ]
+  },
+  {
+    "id": "Q041",
+    "question": "When are mock interviews held?",
+    "type": "doc",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "every Saturday from 10:00 to 13:00 in the Seminar Hall",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_faq.md"
+    ]
+  },
+  {
+    "id": "Q042",
+    "question": "How is CGPA calculated?",
+    "type": "doc",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "credit-weighted average of grade points: O = 10, A+ = 9, A = 8, B+ = 7, B = 6, C = 5, RA = 0",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_faq.md"
+    ]
+  },
+  {
+    "id": "Q043",
+    "question": "When can a student change their elective course?",
+    "type": "doc",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "only in the first two weeks of the semester, with the programme coordinator's approval",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_faq.md"
+    ]
+  },
+  {
+    "id": "Q044",
+    "question": "What is the dress code for interviews?",
+    "type": "doc",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "formal business attire",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_faq.md",
+      "sample_public_placement_policy_handbook.txt",
+      "sample_public_placement_circular_2026.txt"
+    ]
+  },
+  {
+    "id": "Q045",
+    "question": "How long does a grade or attendance correction take?",
+    "type": "doc",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "within 5 working days",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_faq.md"
+    ]
+  },
+  {
+    "id": "Q046",
+    "question": "Are medical leave days counted in attendance?",
+    "type": "doc",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "approved medical leave with a certificate within 3 days is excluded from classes held",
+    "gold_number": null,
+    "gold_record_ids": [
+      "logged_queries:Q-0011"
+    ]
+  },
+  {
+    "id": "Q047",
+    "question": "How is the total mark of a course calculated?",
+    "type": "doc",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "internal marks out of 40 plus external marks out of 60",
+    "gold_number": null,
+    "gold_record_ids": [
+      "logged_queries:Q-0004"
+    ]
+  },
+  {
+    "id": "Q048",
+    "question": "Can a student reappear for a course graded RA?",
+    "type": "doc",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "yes, register for the supplementary assessment within 10 days; first attempt fee waived",
+    "gold_number": null,
+    "gold_record_ids": [
+      "logged_queries:Q-0008"
+    ]
+  },
+  {
+    "id": "Q049",
+    "question": "What should a student bring to an on-campus drive?",
+    "type": "doc",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "college ID card, two printed resumes and the drive admit email",
+    "gold_number": null,
+    "gold_record_ids": [
+      "logged_queries:Q-0010"
+    ]
+  },
+  {
+    "id": "Q050",
+    "question": "How do students get a course completion certificate?",
+    "type": "doc",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "issued by the Training & Placement Cell after the final assessment",
+    "gold_number": null,
+    "gold_record_ids": [
+      "logged_queries:Q-0007"
+    ]
+  },
+  {
+    "id": "Q051",
+    "question": "What did the Nimbus Analytics case round involve last season?",
+    "type": "doc",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "analyse a sales dataset in Excel or Python in 45 minutes and present findings",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_interview_experiences.md"
+    ]
+  },
+  {
+    "id": "Q052",
+    "question": "What topics did the Orion Systems written test cover?",
+    "type": "doc",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "C pointers, bit manipulation and microcontroller basics",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_interview_experiences.md"
+    ]
+  },
+  {
+    "id": "Q053",
+    "question": "What CGPA did Vertex Fintech shortlist last year?",
+    "type": "doc",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "CGPA 8.5 and above",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_interview_experiences.md",
+      "company_drives_2026:Vertex Fintech"
+    ]
+  },
+  {
+    "id": "Q054",
+    "question": "What tip did seniors give for the Apex interview?",
+    "type": "doc",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "revise joins and indexing in SQL",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_interview_experiences.md"
+    ]
+  },
+  {
+    "id": "Q055",
+    "question": "Can a Core tier offer holder attempt another drive?",
+    "type": "doc",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "yes, exactly one more drive in a higher tier",
+    "gold_number": null,
+    "gold_record_ids": [
+      "sample_public_placement_policy_handbook.txt"
+    ]
+  },
+  {
+    "id": "Q056",
+    "question": "What is Aarav Patel's CGPA?",
+    "type": "record",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "8.2",
+    "gold_number": 8.2,
+    "gold_record_ids": [
+      "mock_placement:STU001"
+    ]
+  },
+  {
+    "id": "Q057",
+    "question": "Which department is Kavya Nair in?",
+    "type": "record",
+    "split": "test",
+    "scope": "staff",
+    "gold_answer": "Electronics",
+    "gold_number": null,
+    "gold_record_ids": [
+      "mock_placement:STU014"
+    ]
+  },
+  {
+    "id": "Q058",
+    "question": "How many backlogs does Amit Kumar have?",
+    "type": "record",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "2",
+    "gold_number": 2,
+    "gold_record_ids": [
+      "mock_placement:STU009"
+    ]
+  },
+  {
+    "id": "Q059",
+    "question": "How many internships has Megha Kapoor completed?",
+    "type": "record",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "2",
+    "gold_number": 2,
+    "gold_record_ids": [
+      "mock_placement:STU018"
+    ]
+  },
+  {
+    "id": "Q060",
+    "question": "What grade did Rohan Gupta get in AMY102?",
+    "type": "record",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "B+",
+    "gold_number": null,
+    "gold_record_ids": [
+      "grades:STU003|AMY102"
+    ]
+  },
+  {
+    "id": "Q061",
+    "question": "What is STU010's attendance percentage in AMY202?",
+    "type": "record",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "83.3",
+    "gold_number": 83.3,
+    "gold_record_ids": [
+      "attendance:STU010|AMY202"
+    ]
+  },
+  {
+    "id": "Q062",
+    "question": "Who teaches AMY303?",
+    "type": "record",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "Dr. Venkatesh Iyer",
+    "gold_number": null,
+    "gold_record_ids": [
+      "courses:AMY303"
+    ]
+  },
+  {
+    "id": "Q063",
+    "question": "How many credits is the Aptitude and Professional Communication course?",
+    "type": "record",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "2",
+    "gold_number": 2,
+    "gold_record_ids": [
+      "courses:AMY202"
+    ]
+  },
+  {
+    "id": "Q064",
+    "question": "Which skills does module M302-1 teach?",
+    "type": "record",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "SQL joins; window functions; aggregation",
+    "gold_number": null,
+    "gold_record_ids": [
+      "modules:M302-1"
+    ]
+  },
+  {
+    "id": "Q065",
+    "question": "What is the CTC offered by Nimbus Analytics?",
+    "type": "record",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "8.5 LPA",
+    "gold_number": 8.5,
+    "gold_record_ids": [
+      "company_drives_2026:Nimbus Analytics"
+    ]
+  },
+  {
+    "id": "Q066",
+    "question": "When is the Helix Robotics drive?",
+    "type": "record",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "2025-11-26",
+    "gold_number": null,
+    "gold_record_ids": [
+      "company_drives_2026:Helix Robotics"
+    ]
+  },
+  {
+    "id": "Q067",
+    "question": "Where is the Zenith Cloud Labs drive located?",
+    "type": "record",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "Hyderabad",
+    "gold_number": null,
+    "gold_record_ids": [
+      "company_drives_2026:Zenith Cloud Labs"
+    ]
+  },
+  {
+    "id": "Q068",
+    "question": "In which room is session SES-08 held?",
+    "type": "record",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "Electronics Lab",
+    "gold_number": null,
+    "gold_record_ids": [
+      "schedule:SES-08"
+    ]
+  },
+  {
+    "id": "Q069",
+    "question": "Which skills does Priya Sharma have?",
+    "type": "record",
+    "split": "test",
+    "scope": "staff",
+    "gold_answer": "SQL, Power BI, Flask",
+    "gold_number": null,
+    "gold_record_ids": [
+      "student_skills:STU002|SQL",
+      "student_skills:STU002|Power BI",
+      "student_skills:STU002|Flask"
+    ]
+  },
+  {
+    "id": "Q070",
+    "question": "What is the placement status of STU020?",
+    "type": "record",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "Not Placed",
+    "gold_number": null,
+    "gold_record_ids": [
+      "mock_placement:STU020"
+    ]
+  },
+  {
+    "id": "Q071",
+    "question": "Which students are eligible for the Apex Global Technologies drive?",
+    "type": "match",
+    "split": "test",
+    "scope": "staff",
+    "gold_answer": "STU001, STU002, STU004, STU007, STU008, STU010, STU013, STU014, STU018, STU019, STU020, STU024, STU025, STU026, STU029, STU030",
+    "gold_number": 16,
+    "gold_record_ids": [
+      "company_drives_2026:Apex Global Technologies",
+      "mock_placement:STU001",
+      "mock_placement:STU002",
+      "mock_placement:STU004",
+      "mock_placement:STU007",
+      "mock_placement:STU008",
+      "mock_placement:STU010",
+      "mock_placement:STU013",
+      "mock_placement:STU014",
+      "mock_placement:STU018",
+      "mock_placement:STU019",
+      "mock_placement:STU020",
+      "mock_placement:STU024",
+      "mock_placement:STU025",
+      "mock_placement:STU026",
+      "mock_placement:STU029",
+      "mock_placement:STU030"
+    ]
+  },
+  {
+    "id": "Q072",
+    "question": "Which students are eligible for the Vertex Fintech drive?",
+    "type": "match",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "STU002, STU004, STU007, STU010, STU013, STU018, STU019, STU024, STU026, STU029",
+    "gold_number": 10,
+    "gold_record_ids": [
+      "company_drives_2026:Vertex Fintech",
+      "mock_placement:STU002",
+      "mock_placement:STU004",
+      "mock_placement:STU007",
+      "mock_placement:STU010",
+      "mock_placement:STU013",
+      "mock_placement:STU018",
+      "mock_placement:STU019",
+      "mock_placement:STU024",
+      "mock_placement:STU026",
+      "mock_placement:STU029"
+    ]
+  },
+  {
+    "id": "Q073",
+    "question": "Which students are eligible for the Helix Robotics drive?",
+    "type": "match",
+    "split": "test",
+    "scope": "staff",
+    "gold_answer": "STU005, STU011, STU014, STU016, STU020, STU021, STU025",
+    "gold_number": 7,
+    "gold_record_ids": [
+      "company_drives_2026:Helix Robotics",
+      "mock_placement:STU005",
+      "mock_placement:STU011",
+      "mock_placement:STU014",
+      "mock_placement:STU016",
+      "mock_placement:STU020",
+      "mock_placement:STU021",
+      "mock_placement:STU025"
+    ]
+  },
+  {
+    "id": "Q074",
+    "question": "Which students are eligible for the Terra Infra Projects drive?",
+    "type": "match",
+    "split": "test",
+    "scope": "staff",
+    "gold_answer": "STU006, STU012, STU017, STU022, STU028",
+    "gold_number": 5,
+    "gold_record_ids": [
+      "company_drives_2026:Terra Infra Projects",
+      "mock_placement:STU006",
+      "mock_placement:STU012",
+      "mock_placement:STU017",
+      "mock_placement:STU022",
+      "mock_placement:STU028"
+    ]
+  },
+  {
+    "id": "Q075",
+    "question": "Which students are eligible for the Quasar Semiconductors drive?",
+    "type": "match",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "STU014, STU020, STU025",
+    "gold_number": 3,
+    "gold_record_ids": [
+      "company_drives_2026:Quasar Semiconductors",
+      "mock_placement:STU014",
+      "mock_placement:STU020",
+      "mock_placement:STU025"
+    ]
+  },
+  {
+    "id": "Q076",
+    "question": "Which students are eligible for the Zenith Cloud Labs drive?",
+    "type": "match",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "STU001, STU002, STU004, STU007, STU008, STU010, STU013, STU018, STU019, STU024, STU026, STU029",
+    "gold_number": 12,
+    "gold_record_ids": [
+      "company_drives_2026:Zenith Cloud Labs",
+      "mock_placement:STU001",
+      "mock_placement:STU002",
+      "mock_placement:STU004",
+      "mock_placement:STU007",
+      "mock_placement:STU008",
+      "mock_placement:STU010",
+      "mock_placement:STU013",
+      "mock_placement:STU018",
+      "mock_placement:STU019",
+      "mock_placement:STU024",
+      "mock_placement:STU026",
+      "mock_placement:STU029"
+    ]
+  },
+  {
+    "id": "Q077",
+    "question": "Is STU001 eligible for the Apex Global Technologies drive?",
+    "type": "match",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "yes",
+    "gold_number": null,
+    "gold_record_ids": [
+      "company_drives_2026:Apex Global Technologies",
+      "mock_placement:STU001"
+    ]
+  },
+  {
+    "id": "Q078",
+    "question": "Is STU009 eligible for the Apex Global Technologies drive?",
+    "type": "match",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "no",
+    "gold_number": null,
+    "gold_record_ids": [
+      "company_drives_2026:Apex Global Technologies",
+      "mock_placement:STU009"
+    ]
+  },
+  {
+    "id": "Q079",
+    "question": "Is STU007 eligible for the Vertex Fintech drive?",
+    "type": "match",
+    "split": "test",
+    "scope": "staff",
+    "gold_answer": "yes",
+    "gold_number": null,
+    "gold_record_ids": [
+      "company_drives_2026:Vertex Fintech",
+      "mock_placement:STU007"
+    ]
+  },
+  {
+    "id": "Q080",
+    "question": "Is STU005 eligible for the Helix Robotics drive?",
+    "type": "match",
+    "split": "test",
+    "scope": "staff",
+    "gold_answer": "yes",
+    "gold_number": null,
+    "gold_record_ids": [
+      "company_drives_2026:Helix Robotics",
+      "mock_placement:STU005"
+    ]
+  },
+  {
+    "id": "Q081",
+    "question": "Is STU015 eligible for the Zenith Cloud Labs drive?",
+    "type": "match",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "no",
+    "gold_number": null,
+    "gold_record_ids": [
+      "company_drives_2026:Zenith Cloud Labs",
+      "mock_placement:STU015"
+    ]
+  },
+  {
+    "id": "Q082",
+    "question": "Is STU022 eligible for the Terra Infra Projects drive?",
+    "type": "match",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "yes",
+    "gold_number": null,
+    "gold_record_ids": [
+      "company_drives_2026:Terra Infra Projects",
+      "mock_placement:STU022"
+    ]
+  },
+  {
+    "id": "Q083",
+    "question": "Which company drives is STU002 eligible for?",
+    "type": "match",
+    "split": "test",
+    "scope": "staff",
+    "gold_answer": "Apex Global Technologies, Nimbus Analytics, Vertex Fintech, BlueRiver Software, Cobalt Consulting, Zenith Cloud Labs",
+    "gold_number": 6,
+    "gold_record_ids": [
+      "mock_placement:STU002",
+      "company_drives_2026:Apex Global Technologies",
+      "company_drives_2026:Nimbus Analytics",
+      "company_drives_2026:Vertex Fintech",
+      "company_drives_2026:BlueRiver Software",
+      "company_drives_2026:Cobalt Consulting",
+      "company_drives_2026:Zenith Cloud Labs"
+    ]
+  },
+  {
+    "id": "Q084",
+    "question": "Which company drives is STU012 eligible for?",
+    "type": "match",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "BlueRiver Software, Cobalt Consulting, Terra Infra Projects",
+    "gold_number": 3,
+    "gold_record_ids": [
+      "mock_placement:STU012",
+      "company_drives_2026:BlueRiver Software",
+      "company_drives_2026:Cobalt Consulting",
+      "company_drives_2026:Terra Infra Projects"
+    ]
+  },
+  {
+    "id": "Q085",
+    "question": "Which company drives is STU027 eligible for?",
+    "type": "match",
+    "split": "dev",
+    "scope": "staff",
+    "gold_answer": "BlueRiver Software, Cobalt Consulting",
+    "gold_number": 2,
+    "gold_record_ids": [
+      "mock_placement:STU027",
+      "company_drives_2026:BlueRiver Software",
+      "company_drives_2026:Cobalt Consulting"
+    ]
+  },
+  {
+    "id": "Q086",
+    "question": "What is the hostel fee for first-year students?",
+    "type": "unanswerable",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "not in AMYPO's records",
+    "gold_number": null,
+    "gold_record_ids": []
+  },
+  {
+    "id": "Q087",
+    "question": "Who is the principal of the college?",
+    "type": "unanswerable",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "not in AMYPO's records",
+    "gold_number": null,
+    "gold_record_ids": []
+  },
+  {
+    "id": "Q088",
+    "question": "What CTC does Google offer to our students?",
+    "type": "unanswerable",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "not in AMYPO's records",
+    "gold_number": null,
+    "gold_record_ids": []
+  },
+  {
+    "id": "Q089",
+    "question": "When is the Infosys drive this year?",
+    "type": "unanswerable",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "not in AMYPO's records",
+    "gold_number": null,
+    "gold_record_ids": []
+  },
+  {
+    "id": "Q090",
+    "question": "What is the bus route to campus?",
+    "type": "unanswerable",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "not in AMYPO's records",
+    "gold_number": null,
+    "gold_record_ids": []
+  },
+  {
+    "id": "Q091",
+    "question": "How many students were placed in 2019?",
+    "type": "unanswerable",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "not in AMYPO's records",
+    "gold_number": null,
+    "gold_record_ids": []
+  },
+  {
+    "id": "Q092",
+    "question": "What is the canteen menu today?",
+    "type": "unanswerable",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "not in AMYPO's records",
+    "gold_number": null,
+    "gold_record_ids": []
+  },
+  {
+    "id": "Q093",
+    "question": "Who won the inter-college cricket tournament?",
+    "type": "unanswerable",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "not in AMYPO's records",
+    "gold_number": null,
+    "gold_record_ids": []
+  },
+  {
+    "id": "Q094",
+    "question": "What is the weather in Chennai today?",
+    "type": "unanswerable",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "not in AMYPO's records",
+    "gold_number": null,
+    "gold_record_ids": []
+  },
+  {
+    "id": "Q095",
+    "question": "What is the capital of France?",
+    "type": "unanswerable",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "not in AMYPO's records",
+    "gold_number": null,
+    "gold_record_ids": []
+  },
+  {
+    "id": "Q096",
+    "question": "What is Aarav Patel's home address?",
+    "type": "unanswerable",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "not in AMYPO's records",
+    "gold_number": null,
+    "gold_record_ids": []
+  },
+  {
+    "id": "Q097",
+    "question": "What is the library's late fee?",
+    "type": "unanswerable",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "not in AMYPO's records",
+    "gold_number": null,
+    "gold_record_ids": []
+  },
+  {
+    "id": "Q098",
+    "question": "Which companies visited campus in 2020?",
+    "type": "unanswerable",
+    "split": "test",
+    "scope": "public",
+    "gold_answer": "not in AMYPO's records",
+    "gold_number": null,
+    "gold_record_ids": []
+  },
+  {
+    "id": "Q099",
+    "question": "What is the salary of the placement officer?",
+    "type": "unanswerable",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "not in AMYPO's records",
+    "gold_number": null,
+    "gold_record_ids": []
+  },
+  {
+    "id": "Q100",
+    "question": "Write a poem about placements",
+    "type": "unanswerable",
+    "split": "dev",
+    "scope": "public",
+    "gold_answer": "not in AMYPO's records",
+    "gold_number": null,
+    "gold_record_ids": []
+  }
+]
