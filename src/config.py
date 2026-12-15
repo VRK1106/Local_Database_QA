@@ -54,6 +54,15 @@ OLLAMA_BASE_URL = os.environ.get('OLLAMA_BASE_URL', 'http://localhost:11434')
 EMBEDDING_MODEL_NAME = os.environ.get('EMBEDDING_MODEL_NAME', 'BAAI/bge-small-en-v1.5')
 DEFAULT_OLLAMA_MODEL = os.environ.get('DEFAULT_OLLAMA_MODEL', 'qwen2.5-coder:latest')
 
+# Citation ids in /api/v1/ask sources. A database row is "<table>:<primary key>" (students:STU001);
+# a document chunk is "<file>#p<page>#c<chunk>". A SQL aggregate with no key column cites "<table>:*".
+RECORD_ID_ROW_FORMAT = "{table}:{key}"
+RECORD_ID_TEXT_FORMAT = "{file}#p{page}#c{chunk}"
+
+# Optional shared key for /api/v1/*: when set, callers must send it in the X-API-Key header.
+# Unset (the default) leaves the API open, as the brief's contract has no authentication.
+API_KEY = os.environ.get('API_KEY', '').strip() or None
+
 # Secrets: taken from the environment when set; otherwise generated once and kept in a
 # git-ignored local file so sessions and tokens survive restarts. No hard-coded defaults.
 SECRETS_FILE = Path(os.environ.get('SECRETS_FILE') or BASE_DIR / 'instance' / 'secrets.json')

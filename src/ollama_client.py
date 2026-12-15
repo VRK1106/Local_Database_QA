@@ -138,9 +138,13 @@ def generate_ollama_answer(
     prompt: str,
     model_name: str,
     system_instruction: str | None = None,
-    temperature: float = 0.0
+    temperature: float = 0.0,
+    strict: bool = False
 ) -> str:
-    """Send request to Ollama using connection pool and return complete answer text."""
+    """Send request to Ollama using connection pool and return complete answer text.
+
+    On failure the error is returned as the answer text, or raised as RuntimeError when strict.
+    """
     url = f"{OLLAMA_BASE_URL}/api/generate"
     payload = {
         "model": model_name,
@@ -160,12 +164,14 @@ def generate_ollama_answer(
         if resp.status_code == 200:
             data = resp.json()
             return data.get("response", "").strip()
-        else:
-            return f"Ollama API Error (Status {resp.status_code}): {resp.text}"
+        error = f"Ollama API Error (Status {resp.status_code}): {resp.text}"
     except Exception as e:
-        return f"Could not connect to Ollama model '{model_name}': {e}. Note: First-time model loading can take up to 60s. Ensure Ollama is running locally."
+        error = f"Could not connect to Ollama model '{model_name}': {e}. Note: First-time model loading can take up to 60s. Ensure Ollama is running locally."
     finally:
         trim_memory()
+    if strict:
+        raise RuntimeError(error)
+    return error
 
 
 def generate_ollama_stream(

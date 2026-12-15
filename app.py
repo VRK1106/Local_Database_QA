@@ -49,10 +49,9 @@ from src.config import (
     AUTH_DB_PATH
 )
 from src.ingest import extract_pages, chunk_pages, file_hash
-from src.embeddings import embed_documents, embed_query
+from src.embeddings import embed_documents
 from src.vectorstore import (
     add_chunks,
-    search,
     stats,
     delete_source,
     update_source_visibility,
@@ -64,16 +63,10 @@ from src.vectorstore import (
 from src.ollama_client import (
     list_ollama_models,
     check_ollama_health,
-    build_rag_prompt,
     generate_ollama_stream
 )
-from src.structured_query import (
-    is_aggregate_query,
-    is_student_restricted_query,
-    execute_universal_structured_query,
-    execute_student_scoped_query,
-    get_student_record
-)
+from src.structured_query import get_student_record
+from src import pipeline
 from src.auth import (
     init_auth_db,
     get_user_by_id,
@@ -110,16 +103,8 @@ from src.tickets import (
     CATEGORIES_DEVELOPER,
 )
 
-STUDENT_RESTRICTED_NOTICE = (
-    "**Access Restricted:** Institutional aggregates, batch statistics, peer rankings, and other students' "
-    "records are confidential and reserved for Placement Officers. "
-    "You may ask about placement eligibility criteria, company drives and schedules, "
-    "or your own placement profile."
-)
-
 app = Flask(__name__)
 
-DEFAULT_TOP_K = 6  # chunks retrieved per question; fits the model's 4k-token context with room to answer
 app.secret_key = APP_SECRET_KEY
 app.config['SESSION_COOKIE_HTTPONLY'] = True
 app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
@@ -888,7 +873,7 @@ def index():
     mode = request.args.get('mode', 'rag')  # 'rag', 'direct', 'search_only'
     if mode not in ('rag', 'direct', 'search_only', 'fact_check'):
         mode = 'rag'
-    top_k = request.args.get('top_k', DEFAULT_TOP_K, type=int)
+    top_k = request.args.get('top_k', pipeline.DEFAULT_TOP_K, type=int)
 
     scope = scope_for(current_user)
     student_record = None
@@ -1209,23 +1194,24 @@ def auto_memory_maintenance(response):
 @app.route('/api/stream_query', methods=['POST'])
 @login_required
 def api_stream_query():
-    """Stream an answer as Server-Sent Events, scoped to what the current role may see."""
+    """Stream an answer as Server-Sent Events, scoped to what the current role may see.
+
+    Routing and evidence come from pipeline.prepare(); this route only streams the model.
+    """
     data = request.get_json() or {}
     query = data.get('query', '').strip()
-    model = data.get('model') or next(iter(list_ollama_models()), DEFAULT_OLLAMA_MODEL)
+    model = data.get('model') or pipeline.default_model()
     sources = data.get('sources', [])
     mode = data.get('mode', 'rag')
     try:
-        top_k = max(1, min(12, int(data.get('top_k', DEFAULT_TOP_K))))
+        top_k = max(1, min(pipeline.MAX_TOP_K, int(data.get('top_k', pipeline.DEFAULT_TOP_K))))
     except (TypeError, ValueError):
-        top_k = DEFAULT_TOP_K
+        top_k = pipeline.DEFAULT_TOP_K
 
     if not query:
         return jsonify({"error": "Empty query"}), 400
 
     scope = scope_for(current_user)
-    scope_sql_mode = scope.sql_mode()
-    scope_bound_student_id = scope.bound_student_id()
 
     # Record query into immutable audit trail with actor vs effective role
     eff_role = session.get("view_as", {}).get("role") if session.get("view_as") else current_user.role
@@ -1242,174 +1228,24 @@ def api_stream_query():
         ip_address=request.remote_addr
     )
 
+    def sse(event: dict) -> str:
+        return f"data: {json.dumps(event, default=str)}\n\n"
+
     def event_stream():
         # Flush immediate SSE comment so Cloudflare / reverse proxies immediately open the stream
         yield ": ping\n\n"
         try:
-            # -------------------------------------------------------------
-            # Fact-check mode: no AI answer. Retrieve the documents most related to the user's
-            # statement and echo the statement back; the browser then runs the NLI trust layer
-            # on it. Students only ever see public documents.
-            # -------------------------------------------------------------
-            if mode == 'fact_check':
-                hits = search(
-                    query_embedding=embed_query(query),
-                    top_k=top_k,
-                    source_filters=sources if sources else None,
-                    threshold=0.0,
-                    visibility="public" if scope_sql_mode == "own_record" else None,
-                )
-                citations = [] if scope_sql_mode == "own_record" else [
-                    {"source": h["source"], "page": h["page"], "score": h["score"], "text": h["text"]} for h in hits
-                ]
-                yield f"data: {json.dumps({'type': 'context', 'citations': citations, 'context_texts': [h['text'] for h in hits], 'route': 'fact_check'}, default=str)}\n\n"
-                yield f"data: {json.dumps({'token': query}, default=str)}\n\n"
+            plan = pipeline.prepare(query, scope, mode=mode, top_k=top_k, sources=sources, model=model)
+            yield sse(plan.context_event())
+            if plan.instant_answer is not None:
+                yield sse({'token': plan.instant_answer})
+                if plan.registry_verified:
+                    yield sse({'type': 'verification', 'result': {'score': 100, 'mode': 'registry'}})
                 return
-
-            # -------------------------------------------------------------
-            # Path A: Authenticated Student Scope (Zero-Trust Row-Level Isolation)
-            # -------------------------------------------------------------
-            if scope_sql_mode == "own_record":
-                if is_student_restricted_query(query, scope_bound_student_id):
-                    yield f"data: {json.dumps({'type': 'context', 'citations': [], 'context_texts': []}, default=str)}\n\n"
-                    yield f"data: {json.dumps({'token': STUDENT_RESTRICTED_NOTICE}, default=str)}\n\n"
-                    return
-
-                final_prompt, sql_q, sql_res, citations, instant_answer = execute_student_scoped_query(
-                    query=query,
-                    student_id=scope_bound_student_id,
-                    documents_dir=DOCUMENTS_DIR,
-                    model_name=model
-                )
-
-                if instant_answer:
-                    yield f"data: {json.dumps({'type': 'context', 'citations': citations, 'context_texts': ['Direct Verified Registry Lookup']}, default=str)}\n\n"
-                    yield f"data: {json.dumps({'token': instant_answer}, default=str)}\n\n"
-                    # Fixed template filled from the student's own record: no AI text, nothing to fact-check.
-                    yield f"data: {json.dumps({'type': 'verification', 'result': {'score': 100, 'mode': 'registry'}}, default=str)}\n\n"
-                    return
-
-                if final_prompt:
-                    # LLM-synthesised eligibility answer: hand the real record + circular texts to the
-                    # client so the NLI trust layer verifies it, instead of a blanket SQL 100% badge.
-                    context_texts = [c["text"] for c in citations]
-                    yield f"data: {json.dumps({'type': 'context', 'citations': citations, 'context_texts': context_texts}, default=str)}\n\n"
-                    for stream_chunk in generate_ollama_stream(prompt=final_prompt, model_name=model):
-                        yield stream_chunk
-                    return
-
-                # Semantic Vector Search: Strictly visibility='public'
-                if mode == 'search_only':
-                    query_vec = embed_query(query)
-                    context_chunks = search(
-                        query_embedding=query_vec,
-                        top_k=top_k,
-                        source_filters=sources if sources else None,
-                        threshold=0.0,
-                        visibility="public"
-                    )
-                    yield f"data: {json.dumps({'type': 'context', 'citations': [], 'context_texts': [c['text'] for c in context_chunks]}, default=str)}\n\n"
-                    if not context_chunks:
-                        yield f"data: {json.dumps({'token': 'No relevant public document matches found for this query in the vector store.'}, default=str)}\n\n"
-                    else:
-                        out = "### 🔍 Vector Retrieval Results (Public Documents)\n\n"
-                        for i, c in enumerate(context_chunks, 1):
-                            out += f"**Match {i}:** `{c['source']}` (Score: {c.get('score', 0):.3f})\n> {c['text'].strip()}\n\n"
-                        yield f"data: {json.dumps({'token': out}, default=str)}\n\n"
-                    return
-
-                context_chunks = []
-                if mode == 'rag':
-                    query_vec = embed_query(query)
-                    context_chunks = search(
-                        query_embedding=query_vec,
-                        top_k=top_k,
-                        source_filters=sources if sources else None,
-                        threshold=0.0,
-                        visibility="public"
-                    )
-                    context_texts = [c["text"] for c in context_chunks]
-                    yield f"data: {json.dumps({'type': 'context', 'citations': [], 'context_texts': context_texts}, default=str)}\n\n"
-                    prompt = build_rag_prompt(query, context_chunks)
-                else:
-                    prompt = query
-                    yield f"data: {json.dumps({'type': 'context', 'citations': [], 'context_texts': []}, default=str)}\n\n"
-
-                for stream_chunk in generate_ollama_stream(prompt=prompt, model_name=model):
-                    yield stream_chunk
-                return
-
-            # -------------------------------------------------------------
-            # Path B: Placement Officer & Developer Scope (Full Administrative Reach)
-            # -------------------------------------------------------------
-            if mode == 'rag' and is_aggregate_query(query):
-                final_prompt, sql_q, sql_res, citations = execute_universal_structured_query(
-                    query=query,
-                    documents_dir=DOCUMENTS_DIR,
-                    selected_sources=sources if sources else None,
-                    model_name=model
-                )
-                if final_prompt:
-                    # The SQL rows are the evidence: the client sends them to /api/verify_trust so the
-                    # LLM's prose summary of the numbers is fact-checked like any RAG answer.
-                    context_texts = [c["text"] for c in citations]
-                    yield f"data: {json.dumps({'type': 'context', 'citations': citations, 'context_texts': context_texts, 'route': 'sql'}, default=str)}\n\n"
-                    for stream_chunk in generate_ollama_stream(prompt=final_prompt, model_name=model):
-                        yield stream_chunk
-                    return
-
-            if mode == 'search_only':
-                query_vec = embed_query(query)
-                context_chunks = search(
-                    query_embedding=query_vec,
-                    top_k=top_k,
-                    source_filters=sources if sources else None
-                )
-                citations = [{
-                    "source": c["source"],
-                    "page": c["page"],
-                    "score": c["score"],
-                    "text": c["text"]
-                } for c in context_chunks]
-                yield f"data: {json.dumps({'type': 'context', 'citations': citations, 'context_texts': [c['text'] for c in context_chunks]}, default=str)}\n\n"
-                if not context_chunks:
-                    yield f"data: {json.dumps({'token': 'No relevant document matches found for this query in the vector store.'}, default=str)}\n\n"
-                else:
-                    out = "### 🔍 Vector k-NN Retrieval Results\n\n"
-                    for i, c in enumerate(context_chunks, 1):
-                        p_info = f" (Page {c['page']})" if c.get('page') else ""
-                        out += f"**Match {i}:** `{c['source']}`{p_info} — *Score: {c.get('score', 0):.3f}*\n> {c['text'].strip()}\n\n"
-                    yield f"data: {json.dumps({'token': out}, default=str)}\n\n"
-                return
-
-            context_chunks = []
-            if mode == 'rag':
-                query_vec = embed_query(query)
-                context_chunks = search(
-                    query_embedding=query_vec,
-                    top_k=top_k,
-                    source_filters=sources if sources else None
-                )
-
-                citations = [{
-                    "source": c["source"],
-                    "page": c["page"],
-                    "score": c["score"],
-                    "text": c["text"]
-                } for c in context_chunks]
-                context_texts = [c["text"] for c in context_chunks]
-
-                yield f"data: {json.dumps({'type': 'context', 'citations': citations, 'context_texts': context_texts}, default=str)}\n\n"
-                prompt = build_rag_prompt(query, context_chunks)
-            else:
-                prompt = query
-                yield f"data: {json.dumps({'type': 'context', 'citations': [], 'context_texts': []}, default=str)}\n\n"
-
-            for stream_chunk in generate_ollama_stream(prompt=prompt, model_name=model):
+            for stream_chunk in generate_ollama_stream(prompt=plan.prompt, model_name=model):
                 yield stream_chunk
-
         except Exception as e:
-            yield f"data: {json.dumps({'error': f'Streaming backend error: {str(e)}'}, default=str)}\n\n"
+            yield sse({'error': f'Streaming backend error: {str(e)}'})
 
     response = Response(stream_with_context(event_stream()), mimetype="text/event-stream")
     response.headers['Cache-Control'] = 'no-cache, no-transform'

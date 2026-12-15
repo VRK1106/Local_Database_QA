@@ -57,6 +57,21 @@ class PlacementScope(QueryScope):
         return "full"
 
 
+class PublicScope(QueryScope):
+    """API caller with no user_id: staff-style questions, but only over public data.
+
+    Vector search sees public chunks only; SQL aggregates may only read structured files
+    whose documents are marked public (the caller must pass those as selected sources).
+    """
+    name = "public"
+
+    def chroma_where(self) -> dict | None:
+        return {"visibility": "public"}
+
+    def sql_mode(self) -> str:
+        return "full"
+
+
 class DeveloperScope(PlacementScope):
     """Developer scope: full system and data reach with administrative overrides."""
     name = "developer"

@@ -472,6 +472,7 @@ def execute_universal_structured_query(query: str, documents_dir: Path, selected
             pass
             
         unique_sources = ", ".join(list(set(info["source_file"] for info in table_schemas.values())))
+        used_tables = [t for t in table_schemas if re.search(rf'\b{re.escape(t)}\b', sql_query, re.IGNORECASE)]
         citations = [{
             "source": unique_sources,
             "page": 1,
@@ -479,6 +480,10 @@ def execute_universal_structured_query(query: str, documents_dir: Path, selected
             "kind": "sql",
             "sql": sql_query,
             "text": rows_to_evidence(query, col_names, sql_result),
+            # Raw result, so each cited row can be named by table and key (see src/pipeline.py).
+            "tables": used_tables or list(table_schemas),
+            "columns": col_names,
+            "rows": [list(r) for r in sql_result],
         }]
         
         final_prompt = (
@@ -560,6 +565,8 @@ def execute_student_scoped_query(query: str, student_id: str, documents_dir: Pat
         "source": source_label,
         "page": 1,
         "score": 1.0,
+        "table": "student_records",
+        "key": str(display_record.get("student_id") or student_id).strip().upper(),
         "text": f"Verified student record for {student_id}: " + "; ".join(f"{k}: {v}" for k, v in display_record.items())
     }]
     row = list(display_record.values())
@@ -611,6 +618,7 @@ def execute_student_scoped_query(query: str, student_id: str, documents_dir: Pat
                 citations.append({
                     "source": c.get("source", "Public Placement Circular"),
                     "page": c.get("page", 1),
+                    "chunk_index": c.get("chunk_index", 0),
                     "score": c.get("score", 1.0),
                     "text": c.get("text", "")
                 })
