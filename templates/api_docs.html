@@ -12,7 +12,9 @@
   <div id="swagger-ui"></div>
   <script src="{{ url_for('static', filename='vendor/swagger-ui/swagger-ui-bundle.js') }}"></script>
   <script>
-    window.ui = SwaggerUIBundle({ url: "{{ url_for('openapi_spec') }}", dom_id: '#swagger-ui' });
+    // Local copy of swagger-ui-dist 5.36.0 (Apache-2.0). validatorUrl: null stops the badge
+    // from calling validator.swagger.io, so the page makes no outside request.
+    window.ui = SwaggerUIBundle({ url: "{{ url_for('openapi_spec') }}", dom_id: '#swagger-ui', validatorUrl: null });
   </script>
 {% else %}
   <main class="fallback">

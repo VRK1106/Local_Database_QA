@@ -248,8 +248,20 @@ def test_openapi_spec_served_and_documents_every_endpoint(client):
     assert spec["components"]["schemas"]["AskResponse"]["required"] == ["answer", "sources", "confidence"]
 
 
-def test_docs_page_loads_without_login_or_cdn(client):
+def test_docs_page_serves_local_swagger_ui(client):
     res = client.get("/docs")
     assert res.status_code == 200
-    assert b"openapi.yaml" in res.data
-    assert b"cdn" not in res.data.lower() and b"unpkg" not in res.data.lower()
+    html = res.get_data(as_text=True)
+    for asset in ("/static/vendor/swagger-ui/swagger-ui-bundle.js", "/static/vendor/swagger-ui/swagger-ui.css"):
+        assert asset in html
+        assert client.get(asset).status_code == 200
+    assert "/openapi.yaml" in html and "validatorUrl: null" in html
+    assert not re.search(r'(src|href)="https?://', html)  # no CDN
+
+
+def test_docs_page_falls_back_without_local_copy(client, monkeypatch, tmp_path):
+    import app as app_module
+    monkeypatch.setattr(app_module, "_SWAGGER_DIR", tmp_path)
+    html = client.get("/docs").get_data(as_text=True)
+    assert "swagger-ui-bundle.js" in html and "SwaggerUIBundle(" not in html
+    assert "/openapi.yaml" in html
