@@ -13,7 +13,7 @@ import time
 
 from flask import Blueprint, jsonify, request
 
-from src import pipeline
+from src import matcher, pipeline
 from src.auth import get_db_connection, is_postgres_connection, log_audit_event
 from src.config import API_KEY, EMBEDDING_MODEL_NAME, OLLAMA_BASE_URL
 from src.ollama_client import get_sync_client
@@ -77,6 +77,44 @@ def ask():
         body["debug"] = {"route": result["route"], "route_confidence": result["route_confidence"], "latency_ms": result["latency_ms"], "claims": result["claims"],
                          "dropped_sentences": result["dropped"], "abstained": result["abstained"]}
     return jsonify(body)
+
+
+def _staff_allowed() -> bool:
+    """Matching reads student records: allowed for an API key holder (when API_KEY is set the key
+    was already checked) or a signed-in placement officer / developer."""
+    if API_KEY:
+        return True
+    from flask_login import current_user
+    from src.auth import has_permission
+    return bool(getattr(current_user, "is_authenticated", False) and has_permission(current_user, "students.manage"))
+
+
+@bp.route("/match/company/<path:name>", methods=["GET"])
+def match_company(name: str):
+    if not _staff_allowed():
+        return _error(403, "forbidden", "Matching reads student records: send the API key or sign in as staff.")
+    try:
+        company, ok, rejected = matcher.eligible_students(name)
+    except matcher.MatchDataMissing as e:
+        return _error(503, "no_match_data", str(e))
+    except KeyError:
+        return _error(404, "unknown_company", "No single company matches that name.")
+    return jsonify({"company": company, "eligible": [m.as_dict() for m in ok],
+                    "not_eligible": [m.as_dict() for m in rejected], "weights": matcher.WEIGHTS})
+
+
+@bp.route("/match/student/<student_id>", methods=["GET"])
+def match_student(student_id: str):
+    if not _staff_allowed():
+        return _error(403, "forbidden", "Matching reads student records: send the API key or sign in as staff.")
+    try:
+        results = matcher.eligible_drives(student_id)
+    except matcher.MatchDataMissing as e:
+        return _error(503, "no_match_data", str(e))
+    except KeyError:
+        return _error(404, "unknown_student", "No student has that ID.")
+    return jsonify({"student_id": student_id.upper(), "drives": [m.as_dict() for m in results],
+                    "weights": matcher.WEIGHTS})
 
 
 def _local_models() -> list[str] | None:

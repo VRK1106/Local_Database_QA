@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+
+{% block title %}Placement Matcher | Local DB QA System{% endblock %}
+{% block header_title %}Placement Matcher{% endblock %}
+
+{% block content %}
+<div class="glass-card">
+    <h3 style="font-size: 18px; font-weight: 600; color: #fff; margin-bottom: 6px;">
+        <i class="fa-solid fa-scale-balanced" style="color: var(--accent-cyan);"></i> Who fits which drive
+    </h3>
+    <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
+        Rules checked: minimum CGPA, maximum active backlogs, eligible branches. Fit score for eligible
+        students = {{ weights.cgpa }} x CGPA/10 + {{ weights.skills }} x required skills held +
+        {{ weights.internships }} x internships (up to 3). Missing skills are mapped to the modules that teach them.
+    </p>
+    <div style="display: flex; gap: 16px; flex-wrap: wrap;">
+        <form method="GET" action="{{ url_for('matcher_page') }}" style="display: flex; gap: 8px; align-items: center;">
+            <label for="company" style="font-size: 13px; color: var(--text-muted);">Company</label>
+            <select id="company" name="company" class="form-select" style="width: auto;">
+                {% for c in companies %}<option value="{{ c }}" {% if c == company %}selected{% endif %}>{{ c }}</option>{% endfor %}
+            </select>
+            <button type="submit" class="btn btn-primary">Eligible students</button>
+        </form>
+        <form method="GET" action="{{ url_for('matcher_page') }}" style="display: flex; gap: 8px; align-items: center;">
+            <label for="student" style="font-size: 13px; color: var(--text-muted);">Student ID</label>
+            <input id="student" name="student" class="form-control" style="width: 140px;" value="{{ student }}" placeholder="STU001">
+            <button type="submit" class="btn btn-primary">Eligible drives</button>
+        </form>
+    </div>
+</div>
+
+{% if error %}
+<div class="alert alert-warning">{{ error }}</div>
+{% endif %}
+
+{% if result %}
+<div class="glass-card">
+    <h3 style="font-size: 16px; color: #fff; margin-bottom: 12px;">
+        {% if result.kind == 'company' %}{{ result.title }}: eligible students first, best fit first{% else %}Drives for {{ result.title }}: eligible first{% endif %}
+    </h3>
+    <div style="overflow-x: auto;">
+    <table class="file-table" style="width: 100%; font-size: 13px;">
+        <thead>
+            <tr>
+                <th>{% if result.kind == 'company' %}Student{% else %}Company{% endif %}</th>
+                <th>Eligible</th>
+                <th>Rules</th>
+                <th>Fit (CGPA + skills + internships)</th>
+                <th>Skill gaps -> modules</th>
+                <th>Records</th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for m in result.rows %}
+            <tr>
+                <td>{% if result.kind == 'company' %}<strong>{{ m.name }}</strong> ({{ m.student_id }}){% else %}<strong>{{ m.company }}</strong>{% endif %}</td>
+                <td>{% if m.eligible %}<span style="color: var(--accent-emerald);">Yes</span>{% else %}<span style="color: #f87171;">No</span>{% endif %}</td>
+                <td>{% for r in m.rules %}<div>{% if r.passed %}&#10003;{% else %}&#10007;{% endif %} {{ r.detail }}</div>{% endfor %}</td>
+                <td>{{ '%.2f'|format(m.score) }} = {{ m.parts.cgpa }} + {{ m.parts.skills }} + {{ m.parts.internships }}</td>
+                <td>{% if m.skills_missing %}{% for s in m.skills_missing %}<div>{{ s }}: {{ m.gap_modules[s]|join(', ') or 'no module' }}</div>{% endfor %}{% else %}none{% endif %}</td>
+                <td style="font-size: 11px; color: var(--text-muted);">{{ m.record_ids[:2]|join(', ') }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -579,6 +579,9 @@
             <a href="/admin/students" class="nav-link {% if active_page == 'students' %}active{% endif %}">
                 <i class="fa-solid fa-user-graduate" style="color: var(--accent-cyan);"></i> Student Records
             </a>
+            <a href="{{ url_for('matcher_page') }}" class="nav-link {% if active_page == 'matcher' %}active{% endif %}">
+                <i class="fa-solid fa-scale-balanced"></i> Placement Matcher
+            </a>
             <a href="{{ url_for('admin_users_page') }}" class="nav-link {% if active_page == 'users' %}active{% endif %}">
                 <i class="fa-solid fa-users-gear"></i> User Accounts
             </a>

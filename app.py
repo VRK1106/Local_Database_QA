@@ -485,6 +485,29 @@ def admin_import_students():
         return redirect(url_for('admin_users_page'))
 
 
+@app.route('/matcher', methods=['GET'])
+@permission_required('students.manage')
+def matcher_page():
+    """Placement matcher: eligible students for a drive, or eligible drives for a student."""
+    from src import matcher
+    company, student = request.args.get('company', '').strip(), request.args.get('student', '').strip()
+    context = {"companies": [], "company": company, "student": student, "result": None, "error": None}
+    try:
+        data = matcher.Data()
+        context["companies"] = sorted(data.companies)
+        if company:
+            name, ok, rejected = matcher.eligible_students(company, data)
+            context["result"] = {"kind": "company", "title": name, "rows": ok + rejected}
+        elif student:
+            context["result"] = {"kind": "student", "title": student.upper(),
+                                 "rows": matcher.eligible_drives(student, data)}
+    except matcher.MatchDataMissing as e:
+        context["error"] = f"No matching data loaded yet: {e}."
+    except KeyError:
+        context["error"] = "No company or student matches that input."
+    return render_template('matcher.html', active_page='matcher', weights=matcher.WEIGHTS, **context)
+
+
 @app.route('/admin/students', methods=['GET'])
 @permission_required('students.manage')
 def admin_students_page():

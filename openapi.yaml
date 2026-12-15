@@ -103,6 +103,59 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Health'}
+  /api/v1/match/company/{name}:
+    get:
+      tags: [Integration API]
+      summary: Students eligible for a company drive, best fit first
+      description: |
+        Rule engine over the records DB (no model). Rules: minimum CGPA, maximum active backlogs,
+        eligible branches, each reported pass/fail. Fit score = 0.4 x CGPA/10 + 0.4 x share of
+        required skills held + 0.2 x min(internships, 3)/3. Missing skills map to the modules
+        that teach them. Reads student records, so it needs the API key (when `API_KEY` is set)
+        or a signed-in placement officer.
+      operationId: matchCompany
+      security:
+        - ApiKey: []
+        - Session: []
+      parameters:
+        - {name: name, in: path, required: true, schema: {type: string}, description: Company name or its first word}
+      responses:
+        '200':
+          description: Eligible and not eligible students
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  company: {type: string}
+                  eligible: {type: array, items: {$ref: '#/components/schemas/Match'}}
+                  not_eligible: {type: array, items: {$ref: '#/components/schemas/Match'}}
+                  weights: {type: object}
+        '403': {description: Not an API key holder or staff session}
+        '404': {description: No single company matches the name}
+  /api/v1/match/student/{student_id}:
+    get:
+      tags: [Integration API]
+      summary: Every drive evaluated for one student, eligible first
+      operationId: matchStudent
+      security:
+        - ApiKey: []
+        - Session: []
+      parameters:
+        - {name: student_id, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Drives with rule results, fit score and skill gaps
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  student_id: {type: string}
+                  drives: {type: array, items: {$ref: '#/components/schemas/Match'}}
+                  weights: {type: object}
+        '403': {description: Not an API key holder or staff session}
+        '404': {description: No student has that ID}
   /api/upload:
     post:
       tags: [Web UI (session)]
@@ -221,7 +274,7 @@ components:
           type: object
           description: Present only with `?debug=1`.
           properties:
-            route: {type: string, enum: [rag, sql, registry, eligibility, blocked, out_of_scope]}
+            route: {type: string, enum: [rag, sql, match, registry, eligibility, blocked, out_of_scope]}
             route_confidence: {type: number}
             dropped_sentences: {type: integer}
             abstained: {type: boolean}
@@ -230,6 +283,22 @@ components:
               type: array
               nullable: true
               items: {type: object}
+    Match:
+      type: object
+      properties:
+        student_id: {type: string}
+        name: {type: string}
+        company: {type: string}
+        eligible: {type: boolean}
+        score: {type: number}
+        score_parts: {type: object, properties: {cgpa: {type: number}, skills: {type: number}, internships: {type: number}}}
+        rules:
+          type: array
+          items: {type: object, properties: {rule: {type: string}, passed: {type: boolean}, detail: {type: string}}}
+        skills_have: {type: array, items: {type: string}}
+        skills_missing: {type: array, items: {type: string}}
+        gap_modules: {type: object, additionalProperties: {type: array, items: {type: string}}}
+        record_ids: {type: array, items: {type: string}}
     Health:
       type: object
       required: [status, model, embedding_model, index_chunks, db_tables, uptime_s]
