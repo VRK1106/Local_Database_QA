@@ -157,6 +157,23 @@ class TestUnauthenticatedAccess:
             res = client.get(endpoint, headers=headers)
         assert res.status_code == 401
 
+    @pytest.mark.parametrize("endpoint,method", [
+        ("/api/system/memory", "GET"),
+        ("/api/system/memory", "POST"),
+        ("/api/stream_query", "POST"),
+        ("/api/verify_trust", "POST"),
+        ("/api/transcribe", "POST"),
+        ("/api/upload", "POST"),
+    ])
+    def test_unauthenticated_api_gets_json_401_not_redirect(self, client, endpoint, method):
+        """Any @login_required API route answers anonymous callers with 401 JSON, never an HTML redirect."""
+        client.get('/logout', follow_redirects=True)
+        res = client.open(endpoint, method=method)  # no Accept header: path alone decides
+        assert res.status_code == 401
+        assert 'Location' not in res.headers
+        assert res.is_json
+        assert res.get_json()["status"] == "error"
+
     def test_public_health_endpoints_are_accessible(self, client):
         """Health endpoints must remain publicly accessible without credentials."""
         res1 = client.get('/health')

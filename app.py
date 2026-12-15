@@ -235,6 +235,15 @@ def _wants_json() -> bool:
     return request.path.startswith('/api/') or request.is_json
 
 
+@login_manager.unauthorized_handler
+def _unauthorized():
+    if _wants_json():
+        return jsonify({"status": "error", "error": "authentication_required",
+                        "message": "Authentication required."}), 401
+    flash(login_manager.login_message, login_manager.login_message_category)
+    return redirect(url_for('login', next=request.url))
+
+
 @login_manager.user_loader
 def load_user(user_id):
     return get_user_by_id(user_id)
