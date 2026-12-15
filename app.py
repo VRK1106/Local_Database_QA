@@ -1297,6 +1297,8 @@ MAX_VOICE_UPLOAD_BYTES = 10 * 1024 * 1024  # ~10 MB is minutes of opus audio; cl
 @login_required
 def api_transcribe():
     """Offline speech-to-text: browser records audio, local faster-whisper transcribes it."""
+    if os.environ.get("VOICE_ENABLED", "1") == "0":
+        return jsonify({"status": "error", "message": "Voice input is turned off on this server."}), 503
     if request.content_length and request.content_length > MAX_VOICE_UPLOAD_BYTES:
         return jsonify({"status": "error", "message": "Recording too long. Keep voice questions under 30 seconds."}), 413
     audio = request.files.get('audio')

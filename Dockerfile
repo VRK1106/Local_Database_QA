@@ -34,12 +34,14 @@ RUN pip install --no-cache-dir --upgrade pip \
 # Bake the embedding model, NLI trust-layer model and sentence tokenizer into the image so the
 # backend runs fully offline and a recreated container does not re-download them at request time.
 ARG EMBEDDING_MODEL_NAME=BAAI/bge-small-en-v1.5
-ARG WHISPER_MODEL=base.en
+# Voice input is optional: build with --build-arg WHISPER_MODEL=base.en (and run with
+# VOICE_ENABLED=1) to bake the speech model in; by default it is left out to save RAM and size.
+ARG WHISPER_MODEL=
 ENV NLTK_DATA=/usr/local/share/nltk_data \
     WHISPER_MODEL=${WHISPER_MODEL}
 RUN python -c "import nltk; nltk.download('punkt_tab', download_dir='/usr/local/share/nltk_data', quiet=True, raise_on_error=True)" \
  && python -c "from sentence_transformers import SentenceTransformer, CrossEncoder; SentenceTransformer('${EMBEDDING_MODEL_NAME}'); CrossEncoder('cross-encoder/nli-deberta-v3-small')" \
- && python -c "from faster_whisper import WhisperModel; WhisperModel('${WHISPER_MODEL}', device='cpu', compute_type='int8')"
+ && if [ -n "${WHISPER_MODEL}" ]; then python -c "from faster_whisper import WhisperModel; WhisperModel('${WHISPER_MODEL}', device='cpu', compute_type='int8')"; fi
 
 # Models are baked in above: never contact the Hugging Face Hub at runtime
 ENV HF_HUB_OFFLINE=1 \
