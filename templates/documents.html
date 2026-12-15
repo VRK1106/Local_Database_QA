@@ -188,6 +188,11 @@
                                 <td>{{ doc.chunks }} chunks</td>
                                 <td>{{ doc.pages }} pages</td>
                                 <td>
+                                    {% if doc.name == 'support_tickets' %}
+                                    <span class="action-btn" style="background: rgba(244, 63, 94, 0.2); color: #f87171;" title="Built from answered tickets; always staff-only">
+                                        <i class="fa-solid fa-lock"></i> Internal
+                                    </span>
+                                    {% else %}
                                     <form action="{{ url_for('api_update_doc_visibility') }}" method="POST" style="display: inline-flex; align-items: center; gap: 6px;">
                                         <input type="hidden" name="source_name" value="{{ doc.name }}">
                                         {% if doc.visibility == 'public' %}
@@ -202,6 +207,7 @@
                                             </button>
                                         {% endif %}
                                     </form>
+                                    {% endif %}
                                 </td>
                                 <td>
                                     <div style="display: flex; gap: 8px;">
