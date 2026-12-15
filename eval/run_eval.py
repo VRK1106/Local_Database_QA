@@ -86,7 +86,8 @@ def correct(q: dict, answer: str) -> tuple[bool, str]:
         ok = any(abs(n - target) <= max(0.01, abs(target) * 0.01) for n in numbers(answer))
         return ok, "number"
     if gold.lower() in ("yes", "no"):
-        negative = re.search(r"\b(not eligible|ineligible|is not|does not|doesn't|no)\b", answer.lower())
+        verdict = re.split(r"[.:]\s", answer, maxsplit=1)[0].lower()  # the first clause carries the verdict
+        negative = re.search(r"\b(not eligible|ineligible|is not|does not|doesn't|no)\b", verdict)
         return (gold.lower() == "no") == bool(negative), "yes/no"
     if _STU.search(gold):
         g, p = set(_STU.findall(gold)), set(_STU.findall(answer))

@@ -162,6 +162,12 @@ def default_model() -> str:
     return next(iter(list_ollama_models()), DEFAULT_OLLAMA_MODEL)
 
 
+# The matcher answers eligibility questions only; a 'match' label on, say, "what are the Apex
+# selection stages" still goes to the documents.
+_MATCH_CUE = re.compile(r"\b(eligib\w*|qualif\w*|shortlist\w*|candidates?|suit\w*|fit|apply|apply to|"
+                        r"skill gaps?|gaps?|recommend\w*|rank\w*|best match\w*)\b", re.IGNORECASE)
+
+
 def _match_plan(question: str, own_student_id: str | None, certainty: float) -> Plan | None:
     """A matching question answered by the rule engine: fixed wording, every rule cited."""
     result = matcher.answer_question(question, own_student_id)
@@ -233,7 +239,8 @@ def prepare(question: str, scope: QueryScope, *, mode: str = "rag", top_k: int =
 
     # Placement matching runs on the rule engine over student records, so public callers
     # (who may not see those records) go on to the public documents instead.
-    if mode == "rag" and label == "match" and not isinstance(scope, PublicScope):
+    wants_match = bool(_MATCH_CUE.search(question)) and (label == "match" or certainty < CONFIDENT)
+    if mode == "rag" and wants_match and not isinstance(scope, PublicScope):
         matched = _match_plan(question, student_id if student else None, certainty)
         if matched:
             return matched

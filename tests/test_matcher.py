@@ -139,3 +139,14 @@ def test_matcher_page_for_staff_only(client, data):
     client.post("/login", data={"username": "po_matcher", "password": "Password@123"})
     page = client.get("/matcher?company=Terra Infra Projects").get_data(as_text=True)
     assert "Terra Infra Projects" in page and "STU022" in page and "Skill gaps" in page
+
+
+def test_matcher_only_takes_eligibility_questions(data, monkeypatch):
+    monkeypatch.setattr(pipeline, "route", lambda q: ("match", 0.9))
+    monkeypatch.setattr(pipeline, "list_ollama_models", lambda: ["m"])
+    monkeypatch.setattr(pipeline, "hybrid_search", lambda q, **kw: [])
+    plan = pipeline.prepare("What are the selection stages for Apex Global Technologies?", PlacementScope(), model="m")
+    assert plan.route == "rag"
+    monkeypatch.setattr(pipeline, "route", lambda q: ("record_lookup", 0.45))  # unsure router, eligibility wording
+    plan = pipeline.prepare("Is STU015 eligible for the Zenith Cloud Labs drive?", PlacementScope(), model="m")
+    assert plan.route == "match" and "not eligible" in plan.instant_answer
