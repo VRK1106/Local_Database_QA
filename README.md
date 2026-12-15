@@ -33,6 +33,7 @@
 - [Demo accounts](#demo-accounts)
 - [Quick start — Docker (recommended)](#quick-start--docker-recommended)
 - [Quick start — local Python](#quick-start--local-python)
+- [Loading your own data](#loading-your-own-data)
 - [Configuration](#configuration)
 - [Testing](#testing)
 - [Evaluation results](#evaluation-results)
@@ -141,6 +142,35 @@ embedded ChromaDB in `vector_db/`. Windows users can run `setup.bat` then `run.b
 The microphone works on `http://localhost` or over HTTPS (a browser rule for secure pages). Opening
 the app from another device by plain-HTTP IP address will block the mic.
 
+## Loading your own data
+
+Put files in `documents/` and run one command:
+
+```bash
+python -m src.ingest            # index new or changed files; a re-run with no changes does nothing
+python -m src.ingest --rebuild  # drop the vector index and records DB and rebuild both from documents/
+```
+
+The app runs the same sync on every start, and uploads from the Documents page go through it too.
+
+- **Tables** (`.csv`, `.tsv`, `.xlsx`/`.xls` sheets, `.db`/`.sqlite` tables) are loaded into one SQLite
+  records DB (`vector_db/records.db`). The loader skips title or summary rows above the table, finds
+  the primary key (an id column, an id pair such as student + course, or the first unique column)
+  and the column types. The catalog (table, typed columns, 3 sample values, row count, key) is what
+  the text-to-SQL prompt sees.
+- **Every row becomes a record card** such as `courses AMY303: course name Embedded Systems and IoT;
+  faculty Dr. Venkatesh Iyer`, indexed for retrieval and cited as `<table>:<key>`
+  (`courses:AMY303`, `grades:STU001|AMY101` for a two-column key). Tables with a question and an
+  answer column (such as logged queries) are indexed as "previously asked" FAQ entries.
+- **Prose** (`.pdf`, `.docx`, `.txt`, `.md`) is chunked and cited as `<file>#p<page>#c<chunk>`.
+- **Answered support tickets** are indexed as a staff-only FAQ (`tickets:<ticket number>`).
+- **Visibility:** a new file is `internal` unless its name contains `public`, `circular` or `notice`;
+  officers can change it on the Documents page and re-indexing keeps their choice. The table name
+  drops a `sample_public_` / `sample_internal_` prefix (`sample_public_courses.csv` -> `courses`).
+  API calls without a `user_id` can only search, and run SQL over, public files.
+
+On the sample data a full rebuild takes about 40 s on a laptop CPU (545 chunks, 10 tables).
+
 ## Configuration
 
 All settings are environment variables; `.env` is loaded automatically (see `.env.example`).
@@ -155,6 +185,8 @@ All settings are environment variables; `.env` is loaded automatically (see `.en
 | `OLLAMA_BASE_URL` / `DEFAULT_OLLAMA_MODEL` | `http://localhost:11434` / `qwen2.5-coder:latest` | LLM |
 | `EMBEDDING_MODEL_NAME` | `BAAI/bge-small-en-v1.5` | Embeddings |
 | `WHISPER_MODEL` | `base.en` | Speech model (`tiny.en` for slower laptops) |
+| `DOCUMENTS_DIR` / `VECTOR_DB_DIR` / `RECORDS_DB_PATH` | `documents/` / `vector_db/` / `vector_db/records.db` | Source files, vector index, records DB |
+| `API_KEY` | empty (off) | When set, `/api/v1/ask` requires the `X-API-Key` header |
 
 ## Testing
 
@@ -191,9 +223,12 @@ Run on 2026-11-14 with `qwen2.5:1.5b` for the LLM-dependent parts (the demo uses
 app.py                     Flask routes: auth, RBAC, streaming Q&A, trust, voice, documents, tickets
 run_production.py          Waitress server (used by Docker)
 src/
+  pipeline.py              one answer pipeline (routing, scope, citations) for the UI stream and /api/v1
+  api_v1.py                POST /api/v1/ask, GET /api/v1/health
+  records.py               records DB: table loading, header/key/type detection, catalog, record cards
   structured_query.py      router, text-to-SQL + SELECT-only guard, student-scoped lookups
   vectorstore.py           ChromaDB access with visibility filters
-  ingest.py                PDF/DOCX/TXT/MD/CSV/XLSX/JSON/SQLite parsing + titled chunking
+  ingest.py                parsing, chunking and the one sync (`python -m src.ingest`)
   embeddings.py            bge-small embeddings
   ollama_client.py         RAG prompt + streaming client
   trust_layer.py           NLI fact-checking (sentence windows, numeric check, scoring)

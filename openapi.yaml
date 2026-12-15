@@ -19,6 +19,7 @@ info:
 
     **Citation ids** (`record_id`):
     - database row: `<table>:<primary key>`, for example `student_records:STU001`
+    - row with a two-column key: `<table>:<key1>|<key2>`, for example `grades:STU001|AMY101`
     - document chunk: `<file>#p<page>#c<chunk>`, for example `placement_policy.pdf#p3#c12`
     - SQL aggregate with no key column (a count or an average): `<table>:*`
 servers:
