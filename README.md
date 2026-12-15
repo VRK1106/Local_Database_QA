@@ -99,7 +99,9 @@ requests to `localhost` only.
 
 ## Demo accounts
 
-Seeded on first start (change them before any real use):
+Seeded on first start. `admin` must set a new password at first login (the app blocks
+everything else until then; API calls get `403 {"error": "password_change_required"}`).
+Change the others before any real use:
 
 | Role | Username | Password |
 |---|---|---|
@@ -112,7 +114,7 @@ Seeded on first start (change them before any real use):
 Needs Docker Desktop (and an NVIDIA GPU for fast answers; CPU works, slower).
 
 ```bash
-cp .env.example .env            # optional: set APP_SECRET_KEY, WHISPER_MODEL
+cp .env.example .env            # optional: WHISPER_MODEL etc. (secrets are generated)
 docker compose up -d --build
 docker exec amypo_ollama ollama pull qwen2.5-coder:latest   # first time only
 ```
@@ -147,7 +149,7 @@ All settings are environment variables; `.env` is loaded automatically (see `.en
 |---|---|---|
 | `HOST` / `PORT` | `127.0.0.1` / `5000` | Bind address (`0.0.0.0` to serve the LAN) |
 | `FLASK_DEBUG` | `0` | Never enable on a shared network (interactive debugger) |
-| `APP_SECRET_KEY` | fallback | Session signing key — set your own |
+| `APP_SECRET_KEY` / `ADMIN_TOKEN` | generated | Empty → random values created on first start and kept in `instance/secrets.json` (git-ignored); `ADMIN_TOKEN` is printed once |
 | `DATABASE_URL` | empty → SQLite | PostgreSQL connection string |
 | `CHROMA_SERVER_URL` | empty → embedded | ChromaDB server |
 | `OLLAMA_BASE_URL` / `DEFAULT_OLLAMA_MODEL` | `http://localhost:11434` / `qwen2.5-coder:latest` | LLM |

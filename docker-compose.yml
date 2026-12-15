@@ -29,7 +29,9 @@ services:
       - PORT=5000
       # Lean worker thread allocation: 4 threads prevent glibc thread arena sprawl
       - WAITRESS_THREADS=4
-      - APP_SECRET_KEY=${APP_SECRET_KEY:-change-me-in-dot-env}
+      # Empty -> generated on first start and kept in the instance_data volume
+      - APP_SECRET_KEY=${APP_SECRET_KEY:-}
+      - ADMIN_TOKEN=${ADMIN_TOKEN:-}
       - WHISPER_MODEL=${WHISPER_MODEL:-base.en}
     # -------------------------------------------------------------------------
     # SECURITY LOCKDOWN: Only the backend application gateway binds to the host.
@@ -44,6 +46,7 @@ services:
           - backend
     volumes:
       - documents_data:/app/documents
+      - instance_data:/app/instance
       - ./templates:/app/templates
       - ./src:/app/src
       - ./app.py:/app/app.py
@@ -200,3 +203,5 @@ volumes:
     name: amypo_ollama_data
   documents_data:
     name: amypo_documents_data
+  instance_data:
+    name: amypo_instance_data

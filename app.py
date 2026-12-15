@@ -230,6 +230,11 @@ login_manager.login_message = "Please sign in to access the Local Database QA Sy
 login_manager.login_message_category = "info"
 
 
+def _wants_json() -> bool:
+    """API clients get JSON status codes, never HTML redirects."""
+    return request.path.startswith('/api/') or request.is_json
+
+
 @login_manager.user_loader
 def load_user(user_id):
     return get_user_by_id(user_id)
@@ -240,7 +245,7 @@ def permission_required(perm: str):
     def decorator(f):
         @wraps(f)
         def decorated_view(*args, **kwargs):
-            wants_json = request.is_json or request.path.startswith('/api/')
+            wants_json = _wants_json()
             if not current_user.is_authenticated:
                 if wants_json:
                     return jsonify({"status": "error", "message": "Authentication required."}), 401
@@ -274,8 +279,11 @@ def permission_required(perm: str):
 def enforce_security_policies():
     """Ensure users with default/temporary passwords change them before accessing features."""
     if current_user.is_authenticated and getattr(current_user, 'must_change_password', False):
-        allowed_endpoints = ['change_password', 'logout', 'static']
+        allowed_endpoints = {'change_password', 'logout', 'static', 'health_check'}
         if request.endpoint and request.endpoint not in allowed_endpoints:
+            if _wants_json():
+                return jsonify({"status": "error", "error": "password_change_required",
+                                "message": "Set a new password at /change_password first."}), 403
             flash("Security Policy: You must set a new personal password before accessing the system.", "warning")
             return redirect(url_for('change_password'))
 

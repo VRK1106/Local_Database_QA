@@ -89,6 +89,8 @@ def setup_test_environment():
     # Ensure dev_admin has role 'developer' and is active
     conn = get_db_connection()
     conn.execute("UPDATE users SET role = 'developer', active = 1 WHERE username = 'dev_admin'")
+    # Bootstrap admin is seeded with a forced password change; these tests cover RBAC, not that gate
+    conn.execute("UPDATE users SET must_change_password = 0 WHERE username = 'admin'")
     conn.commit()
     conn.close()
 

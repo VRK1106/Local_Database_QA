@@ -11,6 +11,8 @@ from werkzeug.security import generate_password_hash, check_password_hash
 
 from src.config import AUTH_DB_PATH, DATABASE_URL, USE_POSTGRES
 
+DEFAULT_ADMIN_PASSWORD = "admin123"  # bootstrap only; must_change_password forces a new one
+
 try:
     import psycopg2
     import psycopg2.extras
@@ -463,15 +465,22 @@ def init_auth_db():
     conn.commit()
 
     # Seed default persona accounts if not present
-    cur.execute("SELECT id FROM users WHERE username = 'admin';")
-    if not cur.fetchone():
-        admin_pass_hash = generate_password_hash("admin123")
+    # Bootstrap admin uses a known password, so it must be changed on first login.
+    cur.execute("SELECT id, password_hash, must_change_password FROM users WHERE username = 'admin';")
+    admin_row = cur.fetchone()
+    if not admin_row:
+        admin_pass_hash = generate_password_hash(DEFAULT_ADMIN_PASSWORD)
         cur.execute("""
             INSERT INTO users (username, password_hash, role, student_id, must_change_password, active)
-            VALUES (?, ?, 'placement', NULL, 0, 1)
+            VALUES (?, ?, 'placement', NULL, 1, 1)
         """, ("admin", admin_pass_hash))
         conn.commit()
-        print("[AUTH] Seeded default placement coordinator: username='admin', password='admin123'")
+        print("[AUTH] Seeded bootstrap placement coordinator 'admin' (password change required on first login)")
+    elif not admin_row[2] and check_password_hash(admin_row[1], DEFAULT_ADMIN_PASSWORD):
+        # Older installs seeded admin without the flag; still on the default password -> force change.
+        cur.execute("UPDATE users SET must_change_password = 1 WHERE id = ?", (admin_row[0],))
+        conn.commit()
+        print("[AUTH] 'admin' still uses the default password: password change required on next login")
 
     cur.execute("SELECT id FROM users WHERE username = 'stu001';")
     if not cur.fetchone():

@@ -53,5 +53,48 @@ AUTH_DB_PATH = Path(os.environ.get('AUTH_DB_PATH') or BASE_DIR / 'auth.db')
 OLLAMA_BASE_URL = os.environ.get('OLLAMA_BASE_URL', 'http://localhost:11434') 
 EMBEDDING_MODEL_NAME = os.environ.get('EMBEDDING_MODEL_NAME', 'BAAI/bge-small-en-v1.5')
 DEFAULT_OLLAMA_MODEL = os.environ.get('DEFAULT_OLLAMA_MODEL', 'qwen2.5-coder:latest')
-APP_SECRET_KEY = os.environ.get('APP_SECRET_KEY', 'local-database-qa-system-fallback-key-2026') 
-ADMIN_TOKEN = os.environ.get('ADMIN_TOKEN', 'admin-secret-12345')
+
+# Secrets: taken from the environment when set; otherwise generated once and kept in a
+# git-ignored local file so sessions and tokens survive restarts. No hard-coded defaults.
+SECRETS_FILE = Path(os.environ.get('SECRETS_FILE') or BASE_DIR / 'instance' / 'secrets.json')
+_SECRET_NAMES = ('APP_SECRET_KEY', 'ADMIN_TOKEN')
+
+
+def load_or_create_secrets(path: Path, env=os.environ) -> dict:
+    """Return {name: value} for each secret: env value, else stored value, else a new random one."""
+    import json
+    import secrets as _secrets
+
+    stored = {}
+    if path.exists():
+        try:
+            stored = json.loads(path.read_text(encoding='utf-8')) or {}
+        except (OSError, ValueError) as e:
+            raise RuntimeError(f"Secrets file {path} is unreadable; fix or delete it: {e}") from e
+
+    values, generated = {}, []
+    for name in _SECRET_NAMES:
+        value = (env.get(name) or '').strip() or stored.get(name)
+        if not value:
+            value = _secrets.token_urlsafe(32)
+            stored[name] = value
+            generated.append(name)
+        values[name] = value
+
+    if generated:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix('.tmp')
+        tmp.write_text(json.dumps(stored, indent=2), encoding='utf-8')
+        try:
+            os.chmod(tmp, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp, path)
+        if 'ADMIN_TOKEN' in generated:
+            print(f"[CONFIG] Generated ADMIN_TOKEN (shown once, stored in {path}): {values['ADMIN_TOKEN']}")
+    return values
+
+
+_secrets_values = load_or_create_secrets(SECRETS_FILE)
+APP_SECRET_KEY = _secrets_values['APP_SECRET_KEY']
+ADMIN_TOKEN = _secrets_values['ADMIN_TOKEN']
