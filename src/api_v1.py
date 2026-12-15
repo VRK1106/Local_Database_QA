@@ -68,7 +68,7 @@ def ask():
 
     body = {"answer": result["answer"], "sources": result["sources"], "confidence": result["confidence"]}
     if request.args.get("debug") == "1":
-        body["debug"] = {"route": result["route"], "latency_ms": result["latency_ms"], "claims": result["claims"]}
+        body["debug"] = {"route": result["route"], "route_confidence": result["route_confidence"], "latency_ms": result["latency_ms"], "claims": result["claims"]}
     return jsonify(body)
 
 

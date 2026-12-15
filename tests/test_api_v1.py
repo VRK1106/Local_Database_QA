@@ -28,7 +28,7 @@ ROW_ID = re.compile(r"^[A-Za-z0-9_]+:.+$")
 def fakes(monkeypatch):
     calls = {"search": [], "llm": 0}
 
-    def fake_search(query_embedding, top_k=4, source_filters=None, threshold=0.0, visibility=None):
+    def fake_search(question, top_k=4, source_filters=None, visibility=None):
         calls["search"].append({"visibility": visibility, "top_k": top_k})
         return [dict(h) for h in HITS[:top_k]]
 
@@ -36,8 +36,8 @@ def fakes(monkeypatch):
         calls["llm"] += 1
         return "The Apex drive requires a CGPA of 7.5."
 
-    monkeypatch.setattr(pipeline, "embed_query", lambda q: [0.0] * 8)
-    monkeypatch.setattr(pipeline, "search", fake_search)
+    monkeypatch.setattr(pipeline, "hybrid_search", fake_search)
+    monkeypatch.setattr(pipeline, "route", lambda q: ("doc", 0.9))
     monkeypatch.setattr(pipeline, "generate_ollama_answer", fake_llm)
     monkeypatch.setattr(pipeline, "verify_claims", lambda answer, ctx: {"score": 80, "claims": [], "counts": {}})
     monkeypatch.setattr(pipeline, "list_ollama_models", lambda: ["test-model"])

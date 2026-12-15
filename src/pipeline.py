@@ -13,8 +13,9 @@ from dataclasses import dataclass, field
 
 from src.config import DOCUMENTS_DIR, DEFAULT_OLLAMA_MODEL, RECORD_KEY_SEPARATOR
 from src.records import make_record_id
-from src.embeddings import embed_query
-from src.vectorstore import search, stats
+from src.retrieval import hybrid_search
+from src.router import CONFIDENT, route
+from src.vectorstore import stats
 from src.ollama_client import build_rag_prompt, generate_ollama_answer, list_ollama_models
 from src.scopes import QueryScope, StudentScope, PublicScope
 from src.structured_query import (
@@ -29,6 +30,8 @@ DEFAULT_TOP_K = 6  # chunks retrieved per question; fits the model's 4k-token co
 MAX_TOP_K = 12
 SNIPPET_CHARS = 300
 MAX_ROW_SOURCES = 20  # cited rows per SQL answer; the full result stays in the evidence text
+
+NOT_FOUND = "I could not find this in AMYPO's records."
 
 STUDENT_RESTRICTED_NOTICE = (
     "**Access Restricted:** Institutional aggregates, batch statistics, peer rankings, and other students' "
@@ -58,6 +61,7 @@ class Plan:
     instant_answer: str | None = None    # answer as is, without the model
     show_citations: bool = True          # students see the evidence text but not the citation list
     registry_verified: bool = False      # answer filled from the verified record: nothing to fact-check
+    route_confidence: float = 1.0        # router probability for the route taken (1.0 for fixed routes)
 
     def context_event(self) -> dict:
         return {
@@ -188,8 +192,7 @@ def prepare(question: str, scope: QueryScope, *, mode: str = "rag", top_k: int =
     student_id = scope.bound_student_id()
 
     def retrieve():
-        return search(query_embedding=embed_query(question), top_k=top_k, source_filters=sources,
-                      threshold=0.0, visibility=visibility)
+        return hybrid_search(question, top_k=top_k, source_filters=sources, visibility=visibility)
 
     # Fact-check mode: no AI answer. Echo the statement with its most related evidence;
     # the browser then runs the NLI trust layer on it.
@@ -198,6 +201,10 @@ def prepare(question: str, scope: QueryScope, *, mode: str = "rag", top_k: int =
         return Plan(route="fact_check", citations=[_chunk_citation(h) for h in hits],
                     context_texts=[h["text"] for h in hits], instant_answer=question,
                     show_citations=not student)
+
+    label, certainty = route(question) if mode == "rag" else ("doc", 1.0)
+    if label == "out_of_scope" and certainty >= CONFIDENT:
+        return Plan(route="out_of_scope", instant_answer=NOT_FOUND, route_confidence=certainty)
 
     if student:
         if is_student_restricted_query(question, student_id):
@@ -215,7 +222,7 @@ def prepare(question: str, scope: QueryScope, *, mode: str = "rag", top_k: int =
             return Plan(route="eligibility", citations=citations,
                         context_texts=[c["text"] for c in citations], prompt=final_prompt)
 
-    elif mode == "rag" and is_aggregate_query(question):
+    elif mode == "rag" and (label == "sql" or (certainty < CONFIDENT and is_aggregate_query(question))):
         # Public scope may only aggregate over structured files that are themselves public.
         selected = sources
         if isinstance(scope, PublicScope):
@@ -224,10 +231,11 @@ def prepare(question: str, scope: QueryScope, *, mode: str = "rag", top_k: int =
         if selected is None or selected:
             final_prompt, _, _, citations = execute_universal_structured_query(
                 query=question, documents_dir=DOCUMENTS_DIR, selected_sources=selected, model_name=model)
-            if final_prompt:
+            # No usable result (error, or no rows) falls through to document search.
+            if final_prompt and citations and citations[0].get("rows"):
                 # The SQL rows are the evidence the prose summary is fact-checked against.
                 citations = _with_record_ids(citations)
-                return Plan(route="sql", citations=citations,
+                return Plan(route="sql", citations=citations, route_confidence=certainty,
                             context_texts=[c["text"] for c in citations], prompt=final_prompt)
 
     if mode == "search_only":
@@ -243,7 +251,7 @@ def prepare(question: str, scope: QueryScope, *, mode: str = "rag", top_k: int =
 
     if mode == "rag":
         hits = retrieve()
-        return Plan(route="rag", citations=[_chunk_citation(h) for h in hits],
+        return Plan(route="rag", citations=[_chunk_citation(h) for h in hits], route_confidence=certainty,
                     context_texts=[h["text"] for h in hits], prompt=build_rag_prompt(question, hits),
                     show_citations=not student)
 
@@ -257,6 +265,8 @@ def prepare(question: str, scope: QueryScope, *, mode: str = "rag", top_k: int =
 
 def _confidence(plan: Plan, text: str) -> tuple[float, list | None]:
     """Share of the answer's claims the NLI trust layer finds in the evidence (0.0-1.0)."""
+    if plan.route == "out_of_scope":
+        return 0.0, None  # an abstention, not an answer
     if plan.registry_verified or plan.route == "blocked":
         return 1.0, None  # fixed text, not model output
     if not plan.context_texts or not text.strip():
@@ -298,6 +308,7 @@ def answer(question: str, user_id: str | None = None, *, scope: QueryScope | Non
         "sources": api_sources(plan.citations),
         "confidence": confidence,
         "route": plan.route,
+        "route_confidence": round(plan.route_confidence, 3),
         "latency_ms": int((time.perf_counter() - started) * 1000),
         "claims": claims,
     }

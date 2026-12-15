@@ -207,6 +207,26 @@ def rows_to_evidence(question: str, col_names: list, rows: list) -> str:
     return "\n".join(lines)
 
 
+# Few-shot pairs for text-to-SQL, written against the sample tables. They show the patterns
+# (counts, averages, extremes, filters, joins on keys, keys in listings), not the schema.
+SQL_FEW_SHOT = """Q: How many students have a CGPA above 8?
+SQL: SELECT COUNT(*) FROM mock_placement WHERE cgpa > 8
+Q: What is the average CGPA of Computer Science students?
+SQL: SELECT ROUND(AVG(cgpa), 2) FROM mock_placement WHERE LOWER(specialization) = 'computer science'
+Q: Which company offers the highest CTC?
+SQL: SELECT company, ctc_lpa FROM company_drives_2026 ORDER BY ctc_lpa DESC LIMIT 1
+Q: List students with attendance below 75 percent in AMY101.
+SQL: SELECT student_id, course_code, attendance_percent FROM attendance WHERE course_code = 'AMY101' AND attendance_percent < 75
+Q: How many students got an O grade in Data Structures and Algorithms?
+SQL: SELECT COUNT(*) FROM grades g JOIN courses c ON g.course_code = c.course_code WHERE c.course_name LIKE '%Data Structures%' AND g.grade = 'O'
+Q: Which students know Python?
+SQL: SELECT student_id, skill FROM student_skills WHERE LOWER(skill) = 'python'
+Q: How many elective courses are offered?
+SQL: SELECT COUNT(*) FROM courses WHERE LOWER(course_type) = 'elective'
+Q: What is the average total marks per course?
+SQL: SELECT course_code, ROUND(AVG(total_marks), 2) FROM grades GROUP BY course_code"""
+
+
 def execute_universal_structured_query(query: str, documents_dir: Path, selected_sources: list[str] | None, model_name: str):
     """
     Text-to-SQL over the records DB (src/records.py), limited to tables loaded from selected_sources
@@ -223,6 +243,8 @@ def execute_universal_structured_query(query: str, documents_dir: Path, selected
     sql_prompt = (
         f"You are a SQL expert. Given the following SQLite tables (column types and sample values):\n\n"
         f"{records.schema_prompt(entries)}\n\n"
+        f"Examples of the expected style (they use example tables; use only the tables above):\n"
+        f"{SQL_FEW_SHOT}\n\n"
         f"User Question: '{query}'\n\n"
         f"Write a valid SQLite SELECT query to accurately answer the question. "
         f"Guidelines:\n"
@@ -233,24 +255,34 @@ def execute_universal_structured_query(query: str, documents_dir: Path, selected
         f"- ONLY return the raw SQL query without markdown formatting, code blocks, or explanations."
     )
 
-    sql_query = generate_ollama_answer(sql_prompt, model_name).strip()
-    sql_query = sql_query.replace("```sql", "").replace("```", "").strip().rstrip(";").strip()
+    def ask_model(prompt: str) -> str:
+        text = generate_ollama_answer(prompt, model_name).strip()
+        return text.replace("```sql", "").replace("```", "").strip().rstrip(";").strip()
 
-    conn = None
-    try:
-        if not is_safe_select(sql_query):
-            raise ValueError(f"Rejected non-SELECT SQL from model: {sql_query!r}")
+    def run(sql: str):
+        if not is_safe_select(sql):
+            raise ValueError("only a single SELECT statement is allowed")
         conn = records.query_connection(set(by_table))
-        cur = conn.cursor()
-        cur.execute(sql_query)
-        sql_result = cur.fetchmany(MAX_SQL_ROWS)
-        col_names = [description[0] for description in cur.description] if cur.description else []
-    except Exception as e:
-        print(f"Universal SQL execution error: {e}")
-        return None, None, None, []
-    finally:
-        if conn:
+        try:
+            cur = conn.cursor()
+            cur.execute(sql)
+            return cur.fetchmany(MAX_SQL_ROWS), [d[0] for d in cur.description] if cur.description else []
+        finally:
             conn.close()
+
+    sql_query = ask_model(sql_prompt)
+    try:
+        sql_result, col_names = run(sql_query)
+    except Exception as first_error:
+        # One retry: show the model its query and the database's error.
+        retry_prompt = (f"{sql_prompt}\n\nYour previous query was:\n{sql_query}\n"
+                        f"It failed with: {first_error}\nReturn a corrected SQLite SELECT query only.")
+        sql_query = ask_model(retry_prompt)
+        try:
+            sql_result, col_names = run(sql_query)
+        except Exception as e:
+            print(f"Universal SQL execution error after retry: {e}")
+            return None, None, None, []
 
     used_tables = [t for t in by_table if re.search(rf'\b{re.escape(t)}\b', sql_query, re.IGNORECASE)] or list(by_table)
     citations = [{
