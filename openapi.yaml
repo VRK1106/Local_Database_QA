@@ -7,7 +7,9 @@ info:
     Every model, index and database runs on this machine; no third-party API is called.
 
     **Integration API (`/api/v1/*`)** follows the PS7 brief contract and needs no login.
-    - Leave out `user_id` to ask staff-style questions over **public** data only.
+    - Leave out `user_id` to ask staff-style questions. With `API_KEY` set on the server (and
+      sent as `X-API-Key`) the caller is a trusted integration and sees all data; with no key
+      configured the API is open and answers from **public** data only.
     - Give a student's ID (or student username) as `user_id` to answer within that
       student's scope: their own record plus public documents.
     - Without `API_KEY` set on the server, `user_id` is an unverified claim: anyone who
@@ -211,13 +213,18 @@ components:
           minimum: 0
           maximum: 1
           description: |
-            Share of the answer's claims the local NLI checker found in the cited evidence.
-            1.0 for answers filled directly from a verified record; 0.0 when there is no evidence.
+            0.5 x share of the answer's sentences the local NLI checker finds in the evidence
+            + 0.3 x relevance of the best evidence + 0.2 x router certainty. 1.0 for answers filled
+            directly from a verified record. Below 0.45 the service abstains and answers
+            "I could not find this in AMYPO's records." with the closest sources.
         debug:
           type: object
           description: Present only with `?debug=1`.
           properties:
-            route: {type: string, enum: [rag, sql, registry, eligibility, blocked]}
+            route: {type: string, enum: [rag, sql, registry, eligibility, blocked, out_of_scope]}
+            route_confidence: {type: number}
+            dropped_sentences: {type: integer}
+            abstained: {type: boolean}
             latency_ms: {type: integer}
             claims:
               type: array

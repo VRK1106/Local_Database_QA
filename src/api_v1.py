@@ -1,7 +1,9 @@
 """Integration API from the PS7 brief: POST /api/v1/ask and GET /api/v1/health.
 
-No session login: a caller names a student with user_id (student scope) or leaves it out
-(staff questions over public data only). Set API_KEY to require an X-API-Key header.
+No session login. A caller names a student with user_id (student scope) or leaves it out.
+Without user_id: if API_KEY is set (every call must then send it as X-API-Key) the caller is
+a trusted integration and gets staff scope over all data; if no key is configured the API is
+open and answers from public data only.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ from src import pipeline
 from src.auth import get_db_connection, is_postgres_connection, log_audit_event
 from src.config import API_KEY, EMBEDDING_MODEL_NAME, OLLAMA_BASE_URL
 from src.ollama_client import get_sync_client
+from src.scopes import PlacementScope
 from src.vectorstore import stats
 
 bp = Blueprint("api_v1", __name__, url_prefix="/api/v1")
@@ -56,7 +59,10 @@ def ask():
                  effective_student_id=user_id or None, action="api_ask", endpoint="/api/v1/ask",
                  detail=question.strip()[:200], ip_address=request.remote_addr)
     try:
-        result = pipeline.answer(question.strip(), user_id or None)
+        # A caller holding the API key is a trusted integration: with no user_id it gets staff
+        # scope. Without a configured key the API is open, so it answers from public data only.
+        scope = PlacementScope() if (API_KEY and not user_id) else None
+        result = pipeline.answer(question.strip(), user_id or None, scope=scope)
     except pipeline.UnknownUserError:
         log_audit_event(**audit, status="unknown_user")
         return _error(404, "unknown_user", "user_id does not match any student.")
@@ -68,7 +74,8 @@ def ask():
 
     body = {"answer": result["answer"], "sources": result["sources"], "confidence": result["confidence"]}
     if request.args.get("debug") == "1":
-        body["debug"] = {"route": result["route"], "route_confidence": result["route_confidence"], "latency_ms": result["latency_ms"], "claims": result["claims"]}
+        body["debug"] = {"route": result["route"], "route_confidence": result["route_confidence"], "latency_ms": result["latency_ms"], "claims": result["claims"],
+                         "dropped_sentences": result["dropped"], "abstained": result["abstained"]}
     return jsonify(body)
 
 

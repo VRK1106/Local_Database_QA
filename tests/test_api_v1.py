@@ -28,7 +28,7 @@ ROW_ID = re.compile(r"^[A-Za-z0-9_]+:.+$")
 def fakes(monkeypatch):
     calls = {"search": [], "llm": 0}
 
-    def fake_search(question, top_k=4, source_filters=None, visibility=None):
+    def fake_search(question, top_k=4, source_filters=None, visibility=None, prefer=None):
         calls["search"].append({"visibility": visibility, "top_k": top_k})
         return [dict(h) for h in HITS[:top_k]]
 
@@ -39,7 +39,10 @@ def fakes(monkeypatch):
     monkeypatch.setattr(pipeline, "hybrid_search", fake_search)
     monkeypatch.setattr(pipeline, "route", lambda q: ("doc", 0.9))
     monkeypatch.setattr(pipeline, "generate_ollama_answer", fake_llm)
-    monkeypatch.setattr(pipeline, "verify_claims", lambda answer, ctx: {"score": 80, "claims": [], "counts": {}})
+    monkeypatch.setattr(pipeline, "verify_claims", lambda answer, ctx: {
+        "score": 100, "counts": {"entailment": 1},
+        "claims": [{"text": answer, "status": "entailment", "evidence_index": 0, "evidence_text": ctx[0],
+                    "confidence": 0.9}]})
     monkeypatch.setattr(pipeline, "list_ollama_models", lambda: ["test-model"])
     monkeypatch.setattr(pipeline, "is_aggregate_query", lambda q: False)
     monkeypatch.setattr(api_v1, "API_KEY", None)
@@ -83,7 +86,8 @@ def test_ask_returns_exact_contract_with_cited_chunks(client, fakes):
     assert_contract(body)
     assert [s["record_id"] for s in body["sources"]] == ["apex_circular.pdf#p2#c3", "apex_circular.pdf#p2#c4"]
     assert all(TEXT_ID.match(s["record_id"]) for s in body["sources"])
-    assert body["confidence"] == 0.8
+    # 0.5 * all claims supported + 0.3 * top dense similarity 0.82 + 0.2 * router certainty 0.9
+    assert body["confidence"] == round(0.5 + 0.3 * 0.82 + 0.2 * 0.9, 3)
 
 
 def test_debug_fields_only_with_debug_flag(client):

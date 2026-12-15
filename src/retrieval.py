@@ -142,10 +142,18 @@ def expand_query(question: str) -> str:
 # Hybrid search
 # -------------------------------------------------------------------------
 
+# Which kinds of chunk each router label is about: those get their fused score raised.
+PREFER = {"doc": {None, "faq"}, "record_lookup": {"record"}, "match": {"record"}}
+PREFER_BOOST = 1.5
+
+
 def hybrid_search(question: str, top_k: int = 5, source_filters: list[str] | None = None,
-                  visibility: str | None = None) -> list[dict]:
-    """Top top_k chunks by RRF over BM25 and dense rankings, within the same filters as search()."""
+                  visibility: str | None = None, prefer: str | None = None) -> list[dict]:
+    """Top top_k chunks by RRF over BM25 and dense rankings, within the same filters as search().
+    prefer is the router's label: a policy question favours prose and FAQ entries over table
+    rows, a record question favours rows (a soft boost, not a filter)."""
     chunks, bm25, _ = _corpus()
+    kind_of = {_hit_key(c): c.get("kind") for c in chunks}
     dense = search(query_embedding=embed_query(question), top_k=CANDIDATES, source_filters=source_filters,
                    threshold=0.0, visibility=visibility)
     allowed = [i for i, c in enumerate(chunks)
@@ -166,6 +174,11 @@ def hybrid_search(question: str, top_k: int = 5, source_filters: list[str] | Non
         entry = fused.setdefault(key, {**{k: c[k] for k in ("text", "source", "page", "chunk_index",
                                                               "visibility", "record_id")}, "score": 0.0, "rrf": 0.0})
         entry["rrf"] += keyword_weight / (RRF_K + rank + 1)
+    wanted = PREFER.get(prefer)
+    if wanted:
+        for key, hit in fused.items():
+            if kind_of.get(key, None) in wanted:
+                hit["rrf"] *= PREFER_BOOST
     ranked = sorted(fused.values(), key=lambda h: h["rrf"], reverse=True)
     return ranked[:top_k]
 
