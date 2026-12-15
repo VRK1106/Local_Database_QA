@@ -301,3 +301,43 @@ def test_rebuild_keeps_visibility_an_officer_set(index, docs):
     assert {m["visibility"] for m in index.by_source("sample_internal_grades.csv")} == {"public"}
     assert len(index.chunks) == sum(len(index.by_source(s)) for s in
                                     ("sample_public_courses.csv", "sample_internal_grades.csv", "sample_public_faq.md"))
+
+
+@pytest.mark.parametrize("name,good", [
+    ("sample_public_courses.csv", "Course_Code,Course_Name\nAMY101,Python\n"),
+    ("sample_public_notes.md", "# Notes\n\nMock interviews run every Saturday at 10:00.\n"),
+])
+def test_unreadable_new_version_leaves_old_one_indexed(index, tmp_path, name, good):
+    first = tmp_path / "first" / name
+    first.parent.mkdir()
+    first.write_text(good, encoding="utf-8")
+    assert ingest.index_file(first, "public") > 0
+    before = dict(index.chunks)
+    tables_before = records.catalog()
+
+    broken = tmp_path / "upload" / name
+    broken.parent.mkdir()
+    broken.write_text("", encoding="utf-8")
+    assert ingest.index_file(broken, "public", source=name) == 0
+    assert index.chunks == before
+    assert records.catalog() == tables_before
+
+
+def test_ticket_faq_cannot_be_made_public():
+    from app import app
+    from src.auth import create_user, get_user_by_username
+    if not get_user_by_username("po_vis_test"):
+        create_user(username="po_vis_test", password="Password@123", role="placement", must_change_password=False)
+    client = app.test_client()
+    client.post("/login", data={"username": "po_vis_test", "password": "Password@123"})
+    import src.vectorstore as vs
+    calls = []
+    original = vs.update_source_visibility
+    try:
+        import app as app_module
+        app_module.update_source_visibility = lambda *a: calls.append(a)
+        res = client.post("/api/update_doc_visibility",
+                          data={"source_name": "support_tickets", "new_visibility": "public"})
+    finally:
+        app_module.update_source_visibility = original
+    assert res.status_code == 302 and calls == []

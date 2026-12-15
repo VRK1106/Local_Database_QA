@@ -8,6 +8,7 @@ warnings.filterwarnings("ignore")
 
 import sys
 import json
+import tempfile
 import time
 from pathlib import Path
 from functools import wraps
@@ -47,7 +48,7 @@ from src.config import (
     CHROMA_DB_PATH,
     AUTH_DB_PATH
 )
-from src.ingest import file_hash, index_file
+from src.ingest import file_hash, index_file, VIRTUAL_SOURCES
 from src.vectorstore import (
     stats,
     delete_source,
@@ -1003,14 +1004,17 @@ def api_upload():
 
                 if is_ajax:
                     yield json.dumps({"status": "progress", "message": f"Indexing {filename} with '{clean_visibility}' visibility..."}) + "\n"
-                save_path = Path(DOCUMENTS_DIR) / filename
-                save_path.parent.mkdir(parents=True, exist_ok=True)
-                save_path.write_bytes(content)
-                # Same path as startup and `python -m src.ingest`: tables go to the records DB and are
-                # indexed as record cards; replacing a same-named file drops its old chunks and tables.
-                stored = index_file(save_path, clean_visibility, digest)
-                if not stored:
-                    delete_source(filename)
+                # Same path as startup and `python -m src.ingest`. Index a temporary copy first, so a
+                # file that cannot be read never overwrites (or un-indexes) a good one of the same name.
+                with tempfile.TemporaryDirectory() as tmp_dir:
+                    tmp_file = Path(tmp_dir) / Path(filename).name
+                    tmp_file.write_bytes(content)
+                    stored = index_file(tmp_file, clean_visibility, digest, source=filename)
+                if stored:
+                    save_path = Path(DOCUMENTS_DIR) / filename
+                    save_path.parent.mkdir(parents=True, exist_ok=True)
+                    save_path.write_bytes(content)
+                else:
                     if is_ajax:
                         yield json.dumps({"status": "error", "message": f"Extraction failed for {filename}. The file might be empty or unsupported."}) + "\n"
                     continue
@@ -1062,7 +1066,11 @@ def api_update_doc_visibility():
     source_name = request.form.get('source_name', '').strip()
     new_visibility = request.form.get('new_visibility', 'internal').strip().lower()
     clean_visibility = "public" if new_visibility == "public" else "internal"
-    
+
+    if source_name in VIRTUAL_SOURCES:
+        # Ticket FAQ entries quote students' own issues: they stay staff-only.
+        flash(f"'{source_name}' is built from support tickets and always stays internal.", "warning")
+        return redirect(url_for('documents_page'))
     if source_name:
         update_source_visibility(source_name, clean_visibility)
         log_audit_event(

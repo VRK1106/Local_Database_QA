@@ -540,21 +540,33 @@ def _embed_and_store(chunks: list[dict], digest: str) -> int:
     return stored
 
 
-def index_file(path: Path, visibility: str, digest: str | None = None) -> int:
-    """(Re)index one file from documents/; returns the number of chunks stored."""
+def index_file(path: Path, visibility: str, digest: str | None = None, source: str | None = None) -> int:
+    """(Re)index one file; returns the number of chunks stored.
+
+    The file is parsed before anything is replaced: a file that yields no text or tables
+    returns 0 and leaves the earlier version's chunks and tables in place. source is the
+    name to index under (defaults to the file name), so an upload can be checked from a
+    temporary copy before it overwrites the file in documents/.
+    """
     from src import records
     from src.vectorstore import delete_source_chunks
     path = Path(path)
+    source = source or path.name
     digest = digest or file_hash(path)
     visibility = "public" if visibility == "public" else "internal"
-    if records.is_tabular(path.name):
-        chunks = record_chunks(records.store_file(path, digest), path.name, visibility)
+    if records.is_tabular(source):
+        tables = [t for t in records.read_tables(path) if not t[1].empty]
+        if not tables:
+            return 0
+        chunks = record_chunks(records.store_tables(source, digest, tables), source, visibility)
     else:
-        records.drop_source(path.name)
-        pages = extract_pages(BytesIO(path.read_bytes()), path.name)
-        chunks = chunk_pages(pages, path.name, visibility=visibility) if pages else []
-    delete_source_chunks(path.name)
-    return _embed_and_store(chunks, digest) if chunks else 0
+        pages = extract_pages(BytesIO(path.read_bytes()), source)
+        chunks = chunk_pages(pages, source, visibility=visibility) if pages else []
+        if not chunks:
+            return 0
+        records.drop_source(source)
+    delete_source_chunks(source)
+    return _embed_and_store(chunks, digest)
 
 
 def ticket_faq_chunks() -> tuple[list[dict], str]:

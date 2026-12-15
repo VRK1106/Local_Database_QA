@@ -228,12 +228,17 @@ def connect(db_path: Path | str | None = None) -> sqlite3.Connection:
 
 def store_file(path: Path, file_hash: str, db_path: Path | str | None = None) -> list[dict]:
     """Load one file's tables (replacing any earlier version of that file). Returns their catalog entries."""
-    tables = read_tables(path)
+    return store_tables(Path(path).name, file_hash, read_tables(path), db_path)
+
+
+def store_tables(source: str, file_hash: str, tables: list[tuple[str, pd.DataFrame, list[str]]],
+                 db_path: Path | str | None = None) -> list[dict]:
+    """Replace the tables of one source file with tables (as read_tables returns them)."""
     entries = []
     with _write_lock:
         conn = connect(db_path)
         try:
-            _drop_source(conn, path.name)
+            _drop_source(conn, source)
             for name, frame, declared in tables:
                 pk = declared or detect_primary_key(frame)
                 typed, types = _typed(frame, keep_text=pk)
@@ -243,8 +248,8 @@ def store_file(path: Path, file_hash: str, db_path: Path | str | None = None) ->
                             "samples": [str(v) for v in typed[c].dropna().unique()[:SAMPLE_VALUES]]}
                            for c in typed.columns]
                 conn.execute("INSERT INTO _catalog VALUES (?, ?, ?, ?, ?, ?)",
-                             (name, path.name, file_hash, json.dumps(pk), json.dumps(columns), len(typed)))
-                entries.append({"table": name, "source": path.name, "primary_key": pk,
+                             (name, source, file_hash, json.dumps(pk), json.dumps(columns), len(typed)))
+                entries.append({"table": name, "source": source, "primary_key": pk,
                                 "columns": columns, "row_count": len(typed), "frame": frame})
             conn.commit()
         finally:
