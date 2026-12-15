@@ -67,9 +67,12 @@ def get_verifier():
 _MD_NOISE = re.compile(r'(^\s*([#>*\-+]|\d+\.)\s+)|(\*\*|__|`|\|)', re.MULTILINE)
 
 
+_SOURCE_MARK = re.compile(r'\s*\[\d+(?:\s*,\s*\d+)*\]')
+
+
 def _clean(text: str) -> str:
-    """Strip markdown markers so the NLI model sees plain sentences."""
-    return re.sub(r'\s+', ' ', _MD_NOISE.sub(' ', text)).strip()
+    """Strip markdown markers and [n] source markers so the NLI model sees plain sentences."""
+    return re.sub(r'\s+', ' ', _MD_NOISE.sub(' ', _SOURCE_MARK.sub('', text))).strip()
 
 
 _VERDICT_TAG = re.compile(r"\(\s*(not\s+)?(eligible|met|yes|no|ok|pass|fail(ed)?)\s*\)", re.IGNORECASE)
@@ -119,7 +122,7 @@ def split_claims(text: str) -> list[str]:
 _ABSTAIN = re.compile(
     r"\b(not specified|not mentioned|not stated|not provided|not available|cannot be (confirmed|determined|verified)"
     r"|no (explicit |specific )?(information|details)|(does|do|did) not (contain|specify|mention|provide|include|state)"
-    r"|(cannot|can't|unable to) (confirm|determine|provide|find))\b",
+    r"|(cannot|can't|unable to|could not|couldn't) (confirm|determine|provide|find))\b",
     re.IGNORECASE,
 )
 # Conclusions combine several facts (record + criteria). A single-premise NLI check cannot judge
@@ -262,7 +265,7 @@ def verify_claims(draft_answer, context_texts):
         if _ABSTAIN.search(claim):
             fixed[idx] = "abstain"
             continue
-        if _CONCLUSION.search(_clean(claim)) or _is_cross_source_comparison(claim, evidence):
+        if _CONCLUSION.search(_clean(claim)) or _is_cross_source_comparison(_clean(claim), evidence):
             fixed[idx] = "conclusion"
             continue
         words = _content_words(_clean(claim))

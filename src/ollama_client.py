@@ -11,6 +11,12 @@ from src.memory_utils import trim_memory
 
 RAG_CONTEXT_CHAR_BUDGET = 10000
 
+# Deterministic generation: greedy decoding, a fixed seed, and a context window sized for
+# the prompt budget above (Ollama silently drops the start of a prompt that overflows it).
+NOT_FOUND = "I could not find this in AMYPO's records."
+
+GENERATION_OPTIONS = {"temperature": 0.0, "top_p": 0.9, "seed": 42, "num_ctx": 4096}
+
 _models_cache = None
 _models_cache_time = 0.0
 
@@ -85,7 +91,7 @@ def build_rag_prompt(question: str, context_chunks: list[dict]) -> str:
         return (
             f"SYSTEM NOTICE: No relevant passages were found in the selected document(s) for the user's question.\n\n"
             f"QUESTION: {question}\n\n"
-            f"INSTRUCTION: Inform the user clearly and politely that the selected document(s) do not contain any information regarding this question. Do NOT guess or invent facts.\n\n"
+            f"INSTRUCTION: Reply exactly: \"{NOT_FOUND}\" Do NOT guess or invent facts.\n\n"
             f"ANSWER:"
         )
 
@@ -119,16 +125,16 @@ def build_rag_prompt(question: str, context_chunks: list[dict]) -> str:
         "You are a strict, authoritative University Placement & Academic QA assistant.\n"
         "CRITICAL GROUNDING RULES:\n"
         "1. Answer strictly using ONLY the explicit facts and numbers provided in the database text below.\n"
-        "2. If an exact figure, salary/CTC, deadline, eligibility threshold, or policy is NOT explicitly stated, "
-        "state clearly: 'This information is not specified in the official placement records provided.'\n"
+        f"2. If the database text does not contain the answer, reply exactly: \"{NOT_FOUND}\"\n"
         "3. DO NOT extrapolate, guess, or apply external industry assumptions.\n"
         "4. If sources differ, a source about the specific company or drive asked about overrides general "
-        "policy text. Name the source you used.\n\n"
+        "policy text.\n\n"
         f"{grading}"
         f"DATABASE TEXT:\n{context_str.strip()}\n\n"
         f"QUESTION: {question}\n\n"
-        "INSTRUCTION: Answer in plain sentences using the exact figures, dates and rules from the database text. "
-        "Be concise, objective, and precise.\n\n"
+        "INSTRUCTION: The first sentence must answer the question directly. Use at most 4 short sentences, "
+        "with the exact figures, dates and rules from the database text. End each sentence with the number "
+        "of the source it comes from in square brackets, e.g. [1] or [2].\n\n"
         "ANSWER:"
     )
     return prompt
@@ -150,10 +156,7 @@ def generate_ollama_answer(
         "model": model_name,
         "prompt": prompt,
         "stream": False,
-        "options": {
-            "temperature": 0.0,
-            "top_p": 0.9
-        }
+        "options": GENERATION_OPTIONS
     }
     if system_instruction:
         payload["system"] = system_instruction
@@ -186,10 +189,7 @@ def generate_ollama_stream(
         "model": model_name,
         "prompt": prompt,
         "stream": True,
-        "options": {
-            "temperature": 0.0,
-            "top_p": 0.9
-        }
+        "options": GENERATION_OPTIONS
     }
     if system_instruction:
         payload["system"] = system_instruction
