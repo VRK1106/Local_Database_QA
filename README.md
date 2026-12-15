@@ -17,6 +17,12 @@
    every answer against the exact text it was given and shows the matching source sentence. A
    **Fact-Check mode** lets anyone paste a claim or rumour and check it against the documents.
 
+![Q&A with the trust layer](docs/img/qa_trust_layer.png)
+
+| Student fact-check | Knowledge base |
+|---|---|
+| ![Student fact-check](docs/img/student_fact_check.png) | ![Knowledge base](docs/img/knowledge_base.png) |
+
 ---
 
 ## Contents
@@ -151,13 +157,12 @@ All settings are environment variables; `.env` is loaded automatically (see `.en
 ## Testing
 
 ```bash
-# Unit tests (no server needed; models download once if not cached)
-python -m unittest test_resources/test_sql_guard.py test_resources/test_student_query_routing.py \
-                   test_resources/test_trust_layer.py test_resources/test_transcribe_api.py
-python test_resources/test_rbac_security.py          # 30 RBAC / isolation / ticket tests
+# Full offline suite (no server needed; models download once if not cached).
+# Uses a throwaway auth DB and vector index, so local data is never touched.
+python -m pytest -q
 
 # Live tests (app running on :5000)
-python test_resources/test_e2e_audit.py              # 19 end-to-end checks incl. voice
+python tests/test_e2e_audit.py                       # 19 end-to-end checks incl. voice
 python test_resources/e2e_live_workflow.py           # 52 workflow checks
 python test_resources/verify_all_features.py         # 32 feature checks
 
@@ -196,8 +201,9 @@ src/
 templates/  static/        UI (Jinja + vanilla JS); static/vendor holds offline fonts/icons/DOMPurify
 documents/                 sample data (public circulars/handbook, internal memo, CSV/XLSX records)
 eval/                      benchmark script, datasets, results, report
-test_resources/            unit, security and live test suites; fixtures
-docs/                      demo script, pitch script, research notes, reports
+tests/                     pytest suite (unit, RBAC/BFLA, API)
+test_resources/            live-server scripts, fixtures, sample upload documents
+docs/                      demo script, pitch script, research notes, reports, screenshots (docs/img)
 ```
 
 ## Troubleshooting

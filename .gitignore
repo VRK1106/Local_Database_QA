@@ -1,37 +1,48 @@
-# Virtual Environment
+# Virtual environments
 venv/
 env/
 ENV/
 .venv/
 
-# Python Cache
+# Python cache / build
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
+*.egg-info/
+.pytest_cache/
+.mplconfig/
 
-# Local Vector Database & Indexes
+# Runtime data (never commit)
 vector_db/
+chroma/
+chroma_data/
 chroma.sqlite3
+*.db
+*.sqlite
+*.sqlite3
+auth.db
+instance/
+logs/
+*.log
 
-# IDEs & System Files
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Local backups and scratch
+backup_*/
+scratch/
+
+# Local-only reference material
+/PS7_Database_Answering.pdf
+
+# IDEs & system files
 .idea/
 .vscode/
 .DS_Store
 Thumbs.db
-
-# Temporary & Test Scratch Files
-scratch/
-*.log
-auth.db
-*.db
-*.sqlite
-*.sqlite3
-.env
-.env.*
-!.env.example
-.pytest_cache/
-*.egg-info/
 
 # Local tool config
 .claude/
