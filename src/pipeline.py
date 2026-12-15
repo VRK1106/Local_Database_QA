@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 
 from src.config import DOCUMENTS_DIR, DEFAULT_OLLAMA_MODEL, RECORD_KEY_SEPARATOR
 from src.records import make_record_id
+from src import matcher
 from src.retrieval import hybrid_search
 from src.router import CONFIDENT, route
 from src.vectorstore import stats
@@ -161,6 +162,25 @@ def default_model() -> str:
     return next(iter(list_ollama_models()), DEFAULT_OLLAMA_MODEL)
 
 
+def _match_plan(question: str, own_student_id: str | None, certainty: float) -> Plan | None:
+    """A matching question answered by the rule engine: fixed wording, every rule cited."""
+    result = matcher.answer_question(question, own_student_id)
+    if not result:
+        return None
+    text, matches = result
+    citations, seen = [], set()
+    for m in matches[:40]:
+        detail = f"{m.name} ({m.student_id}) for {m.company}: " + "; ".join(
+            f"{r.detail} ({'pass' if r.passed else 'fail'})" for r in m.rules)
+        for rid in m.record_ids:
+            if rid not in seen:
+                seen.add(rid)
+                citations.append({"source": "placement matcher", "page": 1, "score": 1.0,
+                                  "text": detail, "record_id": rid})
+    return Plan(route="match", citations=citations, context_texts=[c["text"] for c in citations],
+                instant_answer=text, registry_verified=True, route_confidence=certainty)
+
+
 def _visibility(scope: QueryScope) -> str | None:
     return (scope.chroma_where() or {}).get("visibility")
 
@@ -208,9 +228,17 @@ def prepare(question: str, scope: QueryScope, *, mode: str = "rag", top_k: int =
     if label == "out_of_scope" and certainty >= CONFIDENT:
         return Plan(route="out_of_scope", instant_answer=NOT_FOUND, route_confidence=certainty)
 
+    if student and is_student_restricted_query(question, student_id):
+        return Plan(route="blocked", instant_answer=STUDENT_RESTRICTED_NOTICE)
+
+    # Placement matching runs on the rule engine over student records, so public callers
+    # (who may not see those records) go on to the public documents instead.
+    if mode == "rag" and label == "match" and not isinstance(scope, PublicScope):
+        matched = _match_plan(question, student_id if student else None, certainty)
+        if matched:
+            return matched
+
     if student:
-        if is_student_restricted_query(question, student_id):
-            return Plan(route="blocked", instant_answer=STUDENT_RESTRICTED_NOTICE)
 
         final_prompt, _, _, citations, instant = execute_student_scoped_query(
             query=question, student_id=student_id, documents_dir=DOCUMENTS_DIR, model_name=model)
