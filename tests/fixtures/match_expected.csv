@@ -1,0 +1,151 @@
+company,student_id,eligible,failed_rules
+Apex Global Technologies,STU001,yes,
+Apex Global Technologies,STU002,yes,
+Apex Global Technologies,STU003,no,backlogs
+Apex Global Technologies,STU004,yes,
+Apex Global Technologies,STU005,no,branch
+Apex Global Technologies,STU006,no,branch
+Apex Global Technologies,STU007,yes,
+Apex Global Technologies,STU008,yes,
+Apex Global Technologies,STU009,no,cgpa;backlogs
+Apex Global Technologies,STU010,yes,
+Apex Global Technologies,STU011,no,branch
+Apex Global Technologies,STU012,no,backlogs;branch
+Apex Global Technologies,STU013,yes,
+Apex Global Technologies,STU014,yes,
+Apex Global Technologies,STU015,no,cgpa;backlogs
+Apex Global Technologies,STU016,no,branch
+Apex Global Technologies,STU017,no,branch
+Apex Global Technologies,STU018,yes,
+Apex Global Technologies,STU019,yes,
+Apex Global Technologies,STU020,yes,
+Apex Global Technologies,STU021,no,branch
+Apex Global Technologies,STU022,no,branch
+Apex Global Technologies,STU023,no,cgpa;backlogs
+Apex Global Technologies,STU024,yes,
+Apex Global Technologies,STU025,yes,
+Apex Global Technologies,STU026,yes,
+Apex Global Technologies,STU027,no,backlogs;branch
+Apex Global Technologies,STU028,no,branch
+Apex Global Technologies,STU029,yes,
+Apex Global Technologies,STU030,yes,
+Vertex Fintech,STU001,no,cgpa
+Vertex Fintech,STU002,yes,
+Vertex Fintech,STU003,no,cgpa;backlogs;branch
+Vertex Fintech,STU004,yes,
+Vertex Fintech,STU005,no,cgpa;branch
+Vertex Fintech,STU006,no,cgpa;branch
+Vertex Fintech,STU007,yes,
+Vertex Fintech,STU008,no,cgpa
+Vertex Fintech,STU009,no,cgpa;backlogs;branch
+Vertex Fintech,STU010,yes,
+Vertex Fintech,STU011,no,cgpa;branch
+Vertex Fintech,STU012,no,cgpa;backlogs;branch
+Vertex Fintech,STU013,yes,
+Vertex Fintech,STU014,no,cgpa;branch
+Vertex Fintech,STU015,no,cgpa;backlogs
+Vertex Fintech,STU016,no,branch
+Vertex Fintech,STU017,no,cgpa;branch
+Vertex Fintech,STU018,yes,
+Vertex Fintech,STU019,yes,
+Vertex Fintech,STU020,no,cgpa;branch
+Vertex Fintech,STU021,no,cgpa;branch
+Vertex Fintech,STU022,no,branch
+Vertex Fintech,STU023,no,cgpa;backlogs
+Vertex Fintech,STU024,yes,
+Vertex Fintech,STU025,no,cgpa;branch
+Vertex Fintech,STU026,yes,
+Vertex Fintech,STU027,no,cgpa;backlogs;branch
+Vertex Fintech,STU028,no,cgpa;branch
+Vertex Fintech,STU029,yes,
+Vertex Fintech,STU030,no,cgpa
+Helix Robotics,STU001,no,branch
+Helix Robotics,STU002,no,branch
+Helix Robotics,STU003,no,backlogs
+Helix Robotics,STU004,no,branch
+Helix Robotics,STU005,yes,
+Helix Robotics,STU006,no,branch
+Helix Robotics,STU007,no,branch
+Helix Robotics,STU008,no,branch
+Helix Robotics,STU009,no,cgpa;backlogs
+Helix Robotics,STU010,no,branch
+Helix Robotics,STU011,yes,
+Helix Robotics,STU012,no,backlogs;branch
+Helix Robotics,STU013,no,branch
+Helix Robotics,STU014,yes,
+Helix Robotics,STU015,no,backlogs;branch
+Helix Robotics,STU016,yes,
+Helix Robotics,STU017,no,branch
+Helix Robotics,STU018,no,branch
+Helix Robotics,STU019,no,branch
+Helix Robotics,STU020,yes,
+Helix Robotics,STU021,yes,
+Helix Robotics,STU022,no,branch
+Helix Robotics,STU023,no,backlogs;branch
+Helix Robotics,STU024,no,branch
+Helix Robotics,STU025,yes,
+Helix Robotics,STU026,no,branch
+Helix Robotics,STU027,no,backlogs
+Helix Robotics,STU028,no,branch
+Helix Robotics,STU029,no,branch
+Helix Robotics,STU030,no,branch
+Terra Infra Projects,STU001,no,branch
+Terra Infra Projects,STU002,no,branch
+Terra Infra Projects,STU003,no,branch
+Terra Infra Projects,STU004,no,branch
+Terra Infra Projects,STU005,no,branch
+Terra Infra Projects,STU006,yes,
+Terra Infra Projects,STU007,no,branch
+Terra Infra Projects,STU008,no,branch
+Terra Infra Projects,STU009,no,backlogs;branch
+Terra Infra Projects,STU010,no,branch
+Terra Infra Projects,STU011,no,branch
+Terra Infra Projects,STU012,yes,
+Terra Infra Projects,STU013,no,branch
+Terra Infra Projects,STU014,no,branch
+Terra Infra Projects,STU015,no,branch
+Terra Infra Projects,STU016,no,branch
+Terra Infra Projects,STU017,yes,
+Terra Infra Projects,STU018,no,branch
+Terra Infra Projects,STU019,no,branch
+Terra Infra Projects,STU020,no,branch
+Terra Infra Projects,STU021,no,branch
+Terra Infra Projects,STU022,yes,
+Terra Infra Projects,STU023,no,backlogs;branch
+Terra Infra Projects,STU024,no,branch
+Terra Infra Projects,STU025,no,branch
+Terra Infra Projects,STU026,no,branch
+Terra Infra Projects,STU027,no,branch
+Terra Infra Projects,STU028,yes,
+Terra Infra Projects,STU029,no,branch
+Terra Infra Projects,STU030,no,branch
+Orion Systems,STU001,yes,
+Orion Systems,STU002,no,branch
+Orion Systems,STU003,yes,
+Orion Systems,STU004,yes,
+Orion Systems,STU005,no,branch
+Orion Systems,STU006,no,branch
+Orion Systems,STU007,yes,
+Orion Systems,STU008,no,branch
+Orion Systems,STU009,no,backlogs
+Orion Systems,STU010,yes,
+Orion Systems,STU011,no,branch
+Orion Systems,STU012,no,branch
+Orion Systems,STU013,no,branch
+Orion Systems,STU014,yes,
+Orion Systems,STU015,yes,
+Orion Systems,STU016,no,branch
+Orion Systems,STU017,no,branch
+Orion Systems,STU018,no,branch
+Orion Systems,STU019,yes,
+Orion Systems,STU020,yes,
+Orion Systems,STU021,no,branch
+Orion Systems,STU022,no,branch
+Orion Systems,STU023,no,backlogs
+Orion Systems,STU024,no,branch
+Orion Systems,STU025,yes,
+Orion Systems,STU026,yes,
+Orion Systems,STU027,no,branch
+Orion Systems,STU028,no,branch
+Orion Systems,STU029,no,branch
+Orion Systems,STU030,yes,
