@@ -17,5 +17,6 @@ os.environ["AUTH_DB_PATH"] = str(_TMP / "auth.db")
 os.environ["VECTOR_DB_DIR"] = str(_TMP / "vector_db")
 os.environ["RECORDS_DB_PATH"] = str(_TMP / "records.db")
 os.environ["SECRETS_FILE"] = str(_TMP / "secrets.json")
+os.environ["WARMUP"] = "0"  # no background model loading during tests
 os.environ["DATABASE_URL"] = ""  # always SQLite in tests, even if .env points at Postgres
 os.environ.setdefault("MPLCONFIGDIR", str(_TMP / "mplconfig"))

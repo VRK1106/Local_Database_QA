@@ -167,6 +167,26 @@ def auto_sync_startup():
 
 auto_sync_startup()
 
+
+def _warm_up():
+    """Load the router, keyword index, embedder and fact-check model now, so the first question
+    after a start answers in seconds instead of waiting ~15 s for them to load."""
+    try:
+        from src.router import route
+        from src.retrieval import hybrid_search
+        from src.trust_layer import get_verifier
+        route("warm up")
+        hybrid_search("placement policy", top_k=1)
+        get_verifier()
+        print("[STARTUP] Models warmed up.")
+    except Exception as e:
+        print(f"[STARTUP] Warm-up skipped: {e}")
+
+
+if os.environ.get("WARMUP", "1") != "0":
+    import threading
+    threading.Thread(target=_warm_up, name="warm-up", daemon=True).start()
+
 # Setup Flask-Login session manager
 login_manager = LoginManager()
 login_manager.init_app(app)
