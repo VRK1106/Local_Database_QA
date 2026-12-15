@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>API docs · Local Database QA</title>
+  {% if swagger_ready %}<link rel="stylesheet" href="{{ url_for('static', filename='vendor/swagger-ui/swagger-ui.css') }}">{% endif %}
+  <style>body { margin: 0; font-family: system-ui, sans-serif; } .fallback { max-width: 40rem; margin: 3rem auto; padding: 0 1rem; line-height: 1.5; }</style>
+</head>
+<body>
+{% if swagger_ready %}
+  <div id="swagger-ui"></div>
+  <script src="{{ url_for('static', filename='vendor/swagger-ui/swagger-ui-bundle.js') }}"></script>
+  <script>
+    window.ui = SwaggerUIBundle({ url: "{{ url_for('openapi_spec') }}", dom_id: '#swagger-ui' });
+  </script>
+{% else %}
+  <main class="fallback">
+    <h1>API docs</h1>
+    <p>The interactive viewer is not installed on this machine. The full specification is here:
+       <a href="{{ url_for('openapi_spec') }}">openapi.yaml</a>.</p>
+    <p>To add the viewer, put <code>swagger-ui-bundle.js</code> and <code>swagger-ui.css</code>
+       from the <code>swagger-ui-dist</code> package in <code>static/vendor/swagger-ui/</code>.</p>
+  </main>
+{% endif %}
+</body>
+</html>

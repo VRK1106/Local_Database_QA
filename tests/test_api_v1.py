@@ -235,3 +235,21 @@ def test_stream_route_student_rag_hides_citation_list(client, monkeypatch):
     assert events[0]["citations"] == []
     assert events[0]["context_texts"] == [h["text"] for h in HITS]
     assert events[1]["token"] == "ok"
+
+
+# ---------------------------------------------------------------- spec and docs
+
+def test_openapi_spec_served_and_documents_every_endpoint(client):
+    import yaml
+    res = client.get("/openapi.yaml")
+    assert res.status_code == 200
+    spec = yaml.safe_load(res.data)
+    assert {"/api/v1/ask", "/api/v1/health", "/api/upload", "/api/transcribe"} <= set(spec["paths"])
+    assert spec["components"]["schemas"]["AskResponse"]["required"] == ["answer", "sources", "confidence"]
+
+
+def test_docs_page_loads_without_login_or_cdn(client):
+    res = client.get("/docs")
+    assert res.status_code == 200
+    assert b"openapi.yaml" in res.data
+    assert b"cdn" not in res.data.lower() and b"unpkg" not in res.data.lower()

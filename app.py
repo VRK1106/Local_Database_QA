@@ -1173,6 +1173,23 @@ def health_check():
     }), 200
 
 
+_PROJECT_DIR = Path(__file__).resolve().parent
+_SWAGGER_DIR = _PROJECT_DIR / 'static' / 'vendor' / 'swagger-ui'
+
+
+@app.route('/openapi.yaml', methods=['GET'])
+def openapi_spec():
+    """The OpenAPI spec for /api/v1/* and the upload and voice endpoints."""
+    return send_from_directory(_PROJECT_DIR, 'openapi.yaml', mimetype='application/yaml')
+
+
+@app.route('/docs', methods=['GET'])
+def api_docs():
+    """Swagger UI served from a local copy (no CDN), so the docs work offline."""
+    swagger_ready = all((_SWAGGER_DIR / f).is_file() for f in ('swagger-ui-bundle.js', 'swagger-ui.css'))
+    return render_template('api_docs.html', swagger_ready=swagger_ready)
+
+
 @app.route('/api/system/memory', methods=['GET', 'POST'])
 @login_required
 @permission_required("system.config")

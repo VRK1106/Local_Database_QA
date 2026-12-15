@@ -1,0 +1,242 @@
+openapi: 3.0.3
+info:
+  title: AMYPO Local Database QA
+  version: "1.0.0"
+  description: |
+    Self-hosted question answering over AMYPO course, policy and academic records.
+    Every model, index and database runs on this machine; no third-party API is called.
+
+    **Integration API (`/api/v1/*`)** follows the PS7 brief contract and needs no login.
+    - Leave out `user_id` to ask staff-style questions over **public** data only.
+    - Give a student's ID (or student username) as `user_id` to answer within that
+      student's scope: their own record plus public documents.
+    - Without `API_KEY` set on the server, `user_id` is an unverified claim: anyone who
+      knows a student ID can read that student's record. Set `API_KEY` on any shared
+      deployment, and send it as the `X-API-Key` header.
+
+    **Session endpoints** (`/api/upload`, `/api/transcribe`) are used by the web UI and
+    need a signed-in session cookie from `POST /login`.
+
+    **Citation ids** (`record_id`):
+    - database row: `<table>:<primary key>`, for example `student_records:STU001`
+    - document chunk: `<file>#p<page>#c<chunk>`, for example `placement_policy.pdf#p3#c12`
+    - SQL aggregate with no key column (a count or an average): `<table>:*`
+servers:
+  - url: http://localhost:5000
+tags:
+  - name: Integration API
+  - name: Web UI (session)
+paths:
+  /api/v1/ask:
+    post:
+      tags: [Integration API]
+      summary: Answer a question with cited sources
+      operationId: ask
+      security:
+        - {}
+        - ApiKey: []
+      parameters:
+        - name: debug
+          in: query
+          required: false
+          description: Set to `1` to add a `debug` object (route, latency, claim checks).
+          schema:
+            type: string
+            enum: ["1"]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AskRequest'
+            examples:
+              public:
+                summary: Staff question over public data
+                value: {question: "What is the minimum CGPA for the Apex drive?"}
+              student:
+                summary: Student scope
+                value: {question: "Am I eligible for the Apex drive?", user_id: "STU001"}
+      responses:
+        '200':
+          description: Grounded answer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AskResponse'
+        '400':
+          description: Body is not JSON, or `question` is missing, empty, not a string or over 2000 characters
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '401':
+          description: API_KEY is set on the server and `X-API-Key` is missing or wrong
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '404':
+          description: '`user_id` does not match any student'
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '503':
+          description: The local model (Ollama) is not reachable
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+  /api/v1/health:
+    get:
+      tags: [Integration API]
+      summary: Readiness of the model and the index
+      description: Open even when API_KEY is set, for container health probes.
+      operationId: health
+      responses:
+        '200':
+          description: The answering model is loaded in Ollama and the index holds chunks
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Health'}
+        '503':
+          description: Ollama is down, the model is missing, or the index is empty
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Health'}
+  /api/upload:
+    post:
+      tags: [Web UI (session)]
+      summary: Upload and index documents
+      description: Needs a session with the `docs.upload` permission (placement officer or developer).
+      operationId: upload
+      security:
+        - Session: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [files]
+              properties:
+                files:
+                  type: array
+                  items: {type: string, format: binary}
+                visibility:
+                  type: string
+                  enum: [public, internal]
+                  default: internal
+      responses:
+        '200':
+          description: Newline-delimited JSON progress events, ending with a `done` event
+          content:
+            application/x-ndjson:
+              schema:
+                type: object
+                properties:
+                  status: {type: string, enum: [progress, error, done]}
+                  message: {type: string}
+                  indexed: {type: integer}
+                  skipped: {type: integer}
+        '400':
+          description: No files selected
+        '401':
+          description: Not signed in
+        '403':
+          description: Signed in without the `docs.upload` permission
+  /api/transcribe:
+    post:
+      tags: [Web UI (session)]
+      summary: Offline speech-to-text for voice questions
+      description: Transcribed locally with faster-whisper. Recordings over 10 MB are refused.
+      operationId: transcribe
+      security:
+        - Session: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [audio]
+              properties:
+                audio: {type: string, format: binary}
+      responses:
+        '200':
+          description: Transcript
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: {type: string, example: ok}
+                  text: {type: string}
+                  seconds: {type: number}
+        '400': {description: No audio received}
+        '401': {description: Not signed in}
+        '413': {description: Recording too long}
+        '422': {description: The recording could not be transcribed}
+components:
+  securitySchemes:
+    ApiKey:
+      type: apiKey
+      in: header
+      name: X-API-Key
+    Session:
+      type: apiKey
+      in: cookie
+      name: session
+  schemas:
+    AskRequest:
+      type: object
+      required: [question]
+      properties:
+        question: {type: string, minLength: 1, maxLength: 2000}
+        user_id: {type: string, description: Student ID or student username (optional)}
+    Source:
+      type: object
+      required: [record_id, snippet]
+      properties:
+        record_id: {type: string, example: "placement_policy.pdf#p3#c12"}
+        snippet: {type: string, description: Up to 300 characters of the cited text}
+    AskResponse:
+      type: object
+      required: [answer, sources, confidence]
+      properties:
+        answer: {type: string}
+        sources:
+          type: array
+          items: {$ref: '#/components/schemas/Source'}
+        confidence:
+          type: number
+          format: float
+          minimum: 0
+          maximum: 1
+          description: |
+            Share of the answer's claims the local NLI checker found in the cited evidence.
+            1.0 for answers filled directly from a verified record; 0.0 when there is no evidence.
+        debug:
+          type: object
+          description: Present only with `?debug=1`.
+          properties:
+            route: {type: string, enum: [rag, sql, registry, eligibility, blocked]}
+            latency_ms: {type: integer}
+            claims:
+              type: array
+              nullable: true
+              items: {type: object}
+    Health:
+      type: object
+      required: [status, model, embedding_model, index_chunks, db_tables, uptime_s]
+      properties:
+        status: {type: string, enum: [ok, unavailable]}
+        model: {type: string, nullable: true}
+        embedding_model: {type: string}
+        index_chunks: {type: integer}
+        db_tables:
+          type: array
+          items: {type: string}
+        uptime_s: {type: integer}
+    Error:
+      type: object
+      required: [error, message]
+      properties:
+        error: {type: string}
+        message: {type: string}
