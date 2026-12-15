@@ -20,6 +20,7 @@ def _patched_connect(*args, **kwargs):
 sqlite3.connect = _patched_connect
 
 import chromadb
+from chromadb.config import Settings
 from chromadb.api import ClientAPI
 from chromadb.api.models.Collection import Collection
 from src.config import (
@@ -31,6 +32,9 @@ from src.config import (
     CHROMA_SERVER_SSL,
     CHROMA_SERVER_AUTH_CREDENTIALS
 )
+
+# Offline app: never send usage telemetry, for every client we create
+CHROMA_SETTINGS = Settings(anonymized_telemetry=False)
 
 _chroma_lock = threading.RLock()
 _client_instance = None
@@ -50,10 +54,11 @@ def get_client() -> ClientAPI:
                     host=CHROMA_SERVER_HOST,
                     port=CHROMA_SERVER_HTTP_PORT,
                     ssl=CHROMA_SERVER_SSL,
-                    headers=headers
+                    headers=headers,
+                    settings=CHROMA_SETTINGS,
                 )
             else:
-                _client_instance = chromadb.PersistentClient(path=CHROMA_DB_PATH)
+                _client_instance = chromadb.PersistentClient(path=CHROMA_DB_PATH, settings=CHROMA_SETTINGS)
     return _client_instance
 
 
