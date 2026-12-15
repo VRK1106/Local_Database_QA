@@ -22,3 +22,4 @@ instance/
 *.sqlite3
 .env.*
 tests/
+models/

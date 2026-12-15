@@ -1,0 +1,12 @@
+# Offline proof: every service only on the `internal: true` network (no internet route, no
+# published port). Check answers from inside the network, e.g.
+#   docker compose -f docker-compose.yml -f docker-compose.offline.yml up -d
+#   docker exec amypo_backend curl -s -X POST localhost:5000/api/v1/ask \
+#     -H "Content-Type: application/json" -d '{"question":"How many elective courses are offered?"}'
+# (the model must already be in the ollama volume, or bundled in ./models, before going offline)
+services:
+  ollama:
+    networks: !override [internal]
+  backend:
+    networks: !override [internal]
+    ports: !reset []

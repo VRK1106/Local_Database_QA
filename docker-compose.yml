@@ -1,6 +1,68 @@
+# One-command offline stack: `docker compose up -d` (CPU). With an NVIDIA GPU:
+#   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
+#
+# Fits the brief's 8 GB RAM limit: Ollama capped at 3.5 GB (a 3B Q4 model), the backend at
+# 2.5 GB (embeddings + NLI fact-checker), 6 GB in all. Data stays in SQLite and an embedded
+# vector index inside the instance volume; nothing is published except the backend port.
 services:
   # ---------------------------------------------------------------------------
-  # 1. Flask backend (Waitress): RAG + SQL + NLI trust layer + offline Whisper STT
+  # Local LLM server
+  # ---------------------------------------------------------------------------
+  ollama:
+    image: ollama/ollama:0.40.6
+    container_name: amypo_ollama
+    restart: unless-stopped
+    environment:
+      - OLLAMA_NUM_PARALLEL=1
+      - OLLAMA_MAX_LOADED_MODELS=1
+      - OLLAMA_KEEP_ALIVE=24h
+    expose:
+      - "11434"
+    # egress only so the first `ollama pull` can fetch the model; the offline override drops it
+    networks: [internal, egress]
+    volumes:
+      - ollama_data:/root/.ollama
+    deploy:
+      resources:
+        limits:
+          memory: ${OLLAMA_MEM_LIMIT:-3584M}
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  # ---------------------------------------------------------------------------
+  # One-shot model setup: load a bundled GGUF from ./models if there is one (fully offline),
+  # otherwise pull the model once. Exits when the model is present.
+  # ---------------------------------------------------------------------------
+  ollama-init:
+    image: ollama/ollama:0.40.6
+    container_name: amypo_ollama_init
+    restart: "no"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      - OLLAMA_HOST=http://ollama:11434
+      - MODEL=${DEFAULT_OLLAMA_MODEL:-qwen2.5:3b-instruct}
+    volumes:
+      - ./models:/models:ro
+    networks: [internal]
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        if ollama list | awk '{print $$1}' | grep -qx "$$MODEL"; then echo "model $$MODEL present"; exit 0; fi
+        if [ -f /models/Modelfile ]; then
+          echo "creating $$MODEL from bundled /models/Modelfile"; cd /models && ollama create "$$MODEL" -f Modelfile
+        else
+          echo "pulling $$MODEL (one time)"; ollama pull "$$MODEL"
+        fi
+
+  # ---------------------------------------------------------------------------
+  # Flask backend (Waitress): retrieval, text-to-SQL, matcher, NLI grounding, /api/v1
   # ---------------------------------------------------------------------------
   backend:
     build:
@@ -9,199 +71,56 @@ services:
     container_name: amypo_backend
     restart: unless-stopped
     depends_on:
-      postgres:
-        condition: service_healthy
-      chromadb:
-        condition: service_healthy
       ollama:
         condition: service_healthy
-    environment:
-      # Relational PostgreSQL Database Connection (resolved via internal DNS 'postgres')
-      - DATABASE_URL=postgresql://amypo_user:amypo_secure_password_2026@postgres:5432/amypo_db
-      # Internal Docker DNS service resolution (service names, NOT hardcoded IPs)
-      - OLLAMA_BASE_URL=http://ollama:11434
-      - CHROMA_SERVER_URL=http://chromadb:8000
-      - CHROMA_SERVER_HOST=chromadb
-      - CHROMA_SERVER_HTTP_PORT=8000
-      - CHROMA_COLLECTION=local_qa_collection
-      - ANONYMIZED_TELEMETRY=False
-      - DEFAULT_OLLAMA_MODEL=qwen2.5-coder:latest
-      - EMBEDDING_MODEL_NAME=BAAI/bge-small-en-v1.5
-      # Records DB (tables from documents/) persists with instance data; rebuilt from documents/ if lost
-      - RECORDS_DB_PATH=/app/instance/records.db
-      - PORT=5000
-      # Lean worker thread allocation: 4 threads prevent glibc thread arena sprawl
-      - WAITRESS_THREADS=4
-      # Empty -> generated on first start and kept in the instance_data volume
-      - APP_SECRET_KEY=${APP_SECRET_KEY:-}
-      - ADMIN_TOKEN=${ADMIN_TOKEN:-}
-      - WHISPER_MODEL=${WHISPER_MODEL:-base.en}
-    # -------------------------------------------------------------------------
-    # SECURITY LOCKDOWN: Only the backend application gateway binds to the host.
-    # All database and vector services (Postgres, ChromaDB) are strictly unmapped,
-    # preventing external actors from bypassing the RBAC and data isolation layers.
-    # -------------------------------------------------------------------------
+      ollama-init:
+        condition: service_completed_successfully
     ports:
       - "${HOST_PORT:-5000}:5000"
-    networks:
-      internal_network:
-        aliases:
-          - backend
+    networks: [internal, egress]
+    environment:
+      - OLLAMA_BASE_URL=http://ollama:11434
+      - DEFAULT_OLLAMA_MODEL=${DEFAULT_OLLAMA_MODEL:-qwen2.5:3b-instruct}
+      - EMBEDDING_MODEL_NAME=BAAI/bge-small-en-v1.5
+      - AUTH_DB_PATH=/app/instance/auth.db
+      - VECTOR_DB_DIR=/app/instance/vector_db
+      - RECORDS_DB_PATH=/app/instance/vector_db/records.db
+      - ANONYMIZED_TELEMETRY=False
+      - PORT=5000
+      - WAITRESS_THREADS=4
+      # Empty -> generated on first start and kept in the instance volume
+      - APP_SECRET_KEY=${APP_SECRET_KEY:-}
+      - ADMIN_TOKEN=${ADMIN_TOKEN:-}
+      # Set to require X-API-Key on /api/v1 (key holders get staff scope)
+      - API_KEY=${API_KEY:-}
+      # Voice input is off unless the image was built with WHISPER_MODEL and this is 1
+      - VOICE_ENABLED=${VOICE_ENABLED:-0}
     volumes:
       - documents_data:/app/documents
       - instance_data:/app/instance
-      - ./templates:/app/templates
-      - ./src:/app/src
-      - ./app.py:/app/app.py
-      - ./static:/app/static
-    # Explicit container resource boundaries (prevents memory starvation)
     deploy:
       resources:
         limits:
-          memory: 3072M   # embeddings + NLI + Whisper models stay loaded
+          memory: ${BACKEND_MEM_LIMIT:-2560M}
           cpus: '2.0'
-        reservations:
-          memory: 512M
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:5000/health || exit 1"]
       interval: 15s
       timeout: 3s
       retries: 3
-      start_period: 15s
+      start_period: 60s
 
-  # ---------------------------------------------------------------------------
-  # 2. Dedicated PostgreSQL Relational Database Service (Tuned Buffer Pools)
-  # ---------------------------------------------------------------------------
-  postgres:
-    image: postgres:15-alpine
-    container_name: amypo_postgres
-    restart: unless-stopped
-    command: >
-      postgres
-      -c shared_buffers=32MB
-      -c work_mem=4MB
-      -c maintenance_work_mem=16MB
-      -c max_connections=40
-      -c effective_cache_size=128MB
-    environment:
-      - POSTGRES_USER=amypo_user
-      - POSTGRES_PASSWORD=amypo_secure_password_2026
-      - POSTGRES_DB=amypo_db
-      - PGDATA=/var/lib/postgresql/data/pgdata
-    # Internal port exposure ONLY: No host port binding prevents external internet access
-    expose:
-      - "5432"
-    networks:
-      internal_network:
-        aliases:
-          - postgres
-          - db
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    deploy:
-      resources:
-        limits:
-          memory: 256M
-        reservations:
-          memory: 64M
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U amypo_user -d amypo_db || exit 1"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-
-  # ---------------------------------------------------------------------------
-  # 3. Dedicated ChromaDB Vector Server (Bounded Segment Caches)
-  # ---------------------------------------------------------------------------
-  chromadb:
-    image: chromadb/chroma:1.4.4
-    container_name: amypo_chromadb
-    restart: unless-stopped
-    environment:
-      - IS_PERSISTENT=TRUE
-      - ANONYMIZED_TELEMETRY=False
-      - PERSIST_DIRECTORY=/data
-      - CHROMA_SEGMENT_CACHE_POLICY=LRU
-    # Internal port exposure ONLY: No host port binding prevents external internet access
-    expose:
-      - "8000"
-    networks:
-      internal_network:
-        aliases:
-          - chromadb
-    volumes:
-      - chroma_data:/data
-    deploy:
-      resources:
-        limits:
-          memory: 512M
-        reservations:
-          memory: 64M
-    healthcheck:
-      test: ["CMD", "bash", "-c", "cat < /dev/null > /dev/tcp/127.0.0.1/8000"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
-
-  # ---------------------------------------------------------------------------
-  # 4. Local Ollama LLM Inference Server (GPU Accelerated & Memory Capped)
-  # ---------------------------------------------------------------------------
-  ollama:
-    image: ollama/ollama:0.40.6
-    container_name: amypo_ollama
-    restart: unless-stopped
-    environment:
-      - NVIDIA_VISIBLE_DEVICES=all
-      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
-      # Performance Optimization: Keep model pre-loaded in GPU VRAM to eliminate 15s cold starts
-      - OLLAMA_NUM_PARALLEL=1
-      - OLLAMA_MAX_LOADED_MODELS=1
-      - OLLAMA_KEEP_ALIVE=24h
-    # Internal port exposure ONLY: No host port binding prevents external internet access
-    expose:
-      - "11434"
-    networks:
-      internal_network:
-        aliases:
-          - ollama
-    volumes:
-      - ollama_data:/root/.ollama
-    deploy:
-      resources:
-        limits:
-          memory: 6144M
-        reservations:
-          memory: 512M
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
-    healthcheck:
-      test: ["CMD", "ollama", "list"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 15s
-
-# ---------------------------------------------------------------------------
-# Internal Docker Bridge Network for Safe Service Isolation
-# ---------------------------------------------------------------------------
 networks:
-  internal_network:
-    name: amypo_internal_bridge
-    driver: bridge
+  # Model server and backend talk here; `internal: true` means no route to the internet.
+  internal:
+    name: amypo_internal
+    internal: true
+  # Only so the host can reach the backend's published port. To prove offline operation,
+  # run with docker-compose.offline.yml, which leaves the backend on the internal network only.
+  egress:
+    name: amypo_egress
 
-# ---------------------------------------------------------------------------
-# Explicit Named Docker Volumes (No Host Paths)
-# Embeddings, relational database, LLM weights, and documents persist across teardowns
-# ---------------------------------------------------------------------------
 volumes:
-  postgres_data:
-    name: amypo_postgres_data
-  chroma_data:
-    name: amypo_chroma_data
   ollama_data:
     name: amypo_ollama_data
   documents_data:

@@ -46,3 +46,5 @@ Thumbs.db
 
 # Local tool config
 .claude/
+# Bundled model weights (see models/README.md)
+models/*.gguf
