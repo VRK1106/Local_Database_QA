@@ -17,3 +17,8 @@ docs/
 !documents/**
 auth.db
 .pytest_cache/
+instance/
+*.db
+*.sqlite3
+.env.*
+tests/
