@@ -359,7 +359,7 @@ def extract_pages(stream: BytesIO, filename: str) -> list[dict]:
 
 
 # Bumped whenever chunking changes; startup sync re-indexes documents whose chunks carry an older version.
-CHUNKER_VERSION = 4  # v3: prose chunks carry a "[document title]" header line; v4: tables indexed as record cards
+CHUNKER_VERSION = 6  # v3: titled prose; v4: tables as record cards; v5: cards name linked rows; v6: faq kind
 
 _TITLE_KEYS = re.compile(r"^\s*(subject|title|memorandum|re)\s*:\s*(.+)$", re.IGNORECASE)
 
@@ -515,6 +515,7 @@ def record_chunks(entries: list[dict], source: str, visibility: str) -> list[dic
     from src import records
     from src.records import make_record_id
     chunks = []
+    names = records.name_lookup()
     for e in entries:
         table, pk, frame = e["table"], e["primary_key"], e["frame"]
         overview = (f"Table {table} from {source}: {e['row_count']} rows. "
@@ -524,9 +525,10 @@ def record_chunks(entries: list[dict], source: str, visibility: str) -> list[dic
                              record_id=make_record_id(table=table, key="*"), kind="table"))
         for position, row in enumerate(frame.to_dict(orient="records")):
             key = records.row_key(row, pk, position)
-            chunks.append(_chunk(f"{source}::{table}::{key}", records.record_card(table, key, row), source,
-                                 len(chunks), visibility, record_id=make_record_id(table=table, key=key),
-                                 kind="record", table=table))
+            card = records.record_card(table, key, row, names)
+            chunks.append(_chunk(f"{source}::{table}::{key}", card, source, len(chunks), visibility,
+                                 record_id=make_record_id(table=table, key=key),
+                                 kind="faq" if card.startswith("Previously asked") else "record", table=table))
     return chunks
 
 
@@ -638,6 +640,18 @@ def sync_documents(documents_dir: Path | None = None, rebuild: bool = False, log
 
     files = sorted(p for p in documents_dir.iterdir() if p.is_file() and not p.name.startswith(".")) \
         if documents_dir.exists() else []
+    # Load changed tables first, so record cards of one file can name rows of another
+    # (a grades row shows the student's name from the roster, whatever order files sort in).
+    for path in files:
+        if records.is_tabular(path.name):
+            try:
+                digest = file_hash(path)
+                if tables.get(path.name) != digest:
+                    records.store_file(path, digest)
+                    tables[path.name] = None  # stored, but its cards are not indexed yet
+            except Exception as e:
+                log(f"[INGEST] Could not load tables from '{path.name}': {e}")
+
     for path in files:
         try:
             digest = file_hash(path)

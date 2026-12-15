@@ -353,12 +353,44 @@ _QUESTION_COL = re.compile(r"(^|_)(question|query)(_text)?$")
 _ANSWER_COL = re.compile(r"(^|_)(answer|response|reply|accepted_answer)(_text)?$")
 
 
-def record_card(table: str, key: str, row: dict) -> str:
+_NAME_COL = ("name", "student_name", "full_name", "company", "company_name", "course_name", "module_name", "title")
+
+
+def name_lookup(db_path: Path | str | None = None) -> dict[str, str]:
+    """{key value: display name} from every table keyed by one column that also has a name column,
+    e.g. STU003 -> Rohan Gupta, AMY102 -> Data Structures and Algorithms."""
+    names: dict[str, str] = {}
+    conn = connect(db_path)
+    try:
+        for e in catalog(db_path=db_path):
+            cols = [c["name"] for c in e["columns"]]
+            name_col = next((c for c in _NAME_COL if c in cols), None)
+            if len(e["primary_key"]) != 1 or not name_col or name_col == e["primary_key"][0]:
+                continue
+            pk = e["primary_key"][0]
+            for key, name in conn.execute(f'SELECT "{pk}", "{name_col}" FROM "{e["table"]}"'):
+                if key is not None and name:
+                    names.setdefault(str(key), str(name))
+    finally:
+        conn.close()
+    return names
+
+
+def record_card(table: str, key: str, row: dict, names: dict[str, str] | None = None) -> str:
     """One row as a short sentence that names its table and key, e.g.
-    'students STU001: name Aarav Patel; cgpa 8.2; backlogs 0'. Question/answer tables read as an FAQ."""
+    'grades STU003|AMY102: student id STU003 (Rohan Gupta); course code AMY102 (Data Structures and
+    Algorithms); grade B+'. IDs that key another table get that row's name in brackets, so the card
+    reads on its own (for search and for the fact check). Question/answer tables read as an FAQ."""
     q = next((c for c in row if _QUESTION_COL.search(c)), None)
     a = next((c for c in row if _ANSWER_COL.search(c)), None)
     if q and a and row.get(q) and row.get(a):
         return f"Previously asked question ({table} {key}): {row[q]}\nAccepted answer: {row[a]}"
-    fields = "; ".join(f"{c.replace('_', ' ')} {v}" for c, v in row.items() if v not in (None, ""))
-    return f"{table} {key}: {fields}"
+    names = names or {}
+    own_names = {str(v) for c, v in row.items() if c in _NAME_COL and v}
+    parts = []
+    for c, v in row.items():
+        if v in (None, ""):
+            continue
+        label = names.get(str(v)) if _ID_NAME.match(c) else None
+        parts.append(f"{c.replace('_', ' ')} {v}" + (f" ({label})" if label and label not in own_names else ""))
+    return f"{table} {key}: {'; '.join(parts)}"
