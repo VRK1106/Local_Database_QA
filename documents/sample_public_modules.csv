@@ -1,0 +1,20 @@
+Module_Code,Course_Code,Module_Name,Skills_Taught,Hours
+M101-1,AMY101,Python Fundamentals,Python syntax; control flow; functions,12
+M101-2,AMY101,Object-Oriented Python,classes; inheritance; exception handling,10
+M101-3,AMY101,Libraries and Testing,pandas; NumPy; pytest,10
+M102-1,AMY102,"Arrays, Lists and Hashing",arrays; linked lists; hash maps; Big-O analysis,12
+M102-2,AMY102,Trees and Graphs,binary trees; BFS; DFS; shortest paths,14
+M102-3,AMY102,Dynamic Programming,recursion; memoisation; DP patterns,12
+M201-1,AMY201,Frontend Basics,HTML; CSS; JavaScript; responsive design,12
+M201-2,AMY201,React Applications,React; component state; REST API calls,14
+M201-3,AMY201,Backend with Flask,Flask; REST APIs; SQL databases; authentication,14
+M202-1,AMY202,Quantitative Aptitude,percentages; time and work; probability,10
+M202-2,AMY202,Group Discussion and HR Interviews,communication; teamwork; interview skills,8
+M301-1,AMY301,Cloud Foundations,AWS; virtual machines; storage; IAM,10
+M301-2,AMY301,Containers and CI/CD,Docker; GitHub Actions; Linux shell,12
+M302-1,AMY302,SQL for Analysis,SQL joins; window functions; aggregation,12
+M302-2,AMY302,Dashboards,Power BI; Excel pivot tables; data storytelling,10
+M303-1,AMY303,Microcontrollers,C programming; Arduino; sensors,12
+M303-2,AMY303,IoT Protocols,MQTT; embedded Linux; PCB basics,10
+M304-1,AMY304,Parametric Modelling,AutoCAD; SolidWorks; GD&T,12
+M304-2,AMY304,Design Automation,MATLAB; Python scripting for CAD; simulation,10

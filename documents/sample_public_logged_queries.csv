@@ -1,0 +1,13 @@
+Query_ID,Logged_On,Category,Question,Accepted_Answer
+Q-0001,2025-11-04,Placements,Can I sit for a drive if I have one active backlog?,Only if the company's criteria allow it. Check Max_Backlogs in the company drive list; most Dream drives require zero active backlogs.
+Q-0002,2025-11-06,Attendance,What is the minimum attendance needed to stay eligible for placements?,You need at least 80% attendance in placement training sessions; below that you are not registered for drives.
+Q-0003,2025-11-10,Courses,Which course teaches SQL joins and window functions?,"AMY302 Data Analytics with SQL, module M302-1 SQL for Analysis."
+Q-0004,2025-11-12,Exams,How is the total mark of a course calculated?,"Total = internal marks (out of 40) + external marks (out of 60). 90+ is O, 80-89 A+, 70-79 A, 60-69 B+, 50-59 B, 45-49 C, below 45 RA."
+Q-0005,2025-11-15,Placements,How many offers can I accept?,"One student, one offer: after accepting an offer of 20 LPA or more you are not eligible for further drives."
+Q-0006,2025-11-18,Schedule,When is the Full Stack Web Development class?,"AMY201 runs on Tuesday and Friday, 09:30 to 11:00, in Lab 3."
+Q-0007,2025-11-20,Certificates,How do I get my course completion certificate?,Certificates are issued by the Training & Placement Cell after the final assessment; raise a ticket under Issue Resolver if yours is missing after 15 working days.
+Q-0008,2025-11-25,Exams,Can I reappear for a course where I got RA?,Yes. Register for the supplementary assessment within 10 days of results; the reappear fee is waived for the first attempt.
+Q-0009,2025-12-01,Courses,Is the Cloud Computing elective open to Electronics students?,"Electives are allotted by department: Computer Science takes AMY301, Information Technology AMY302, Electronics AMY303, Mechanical and Civil AMY304. Requests to switch go to the programme coordinator."
+Q-0010,2025-12-03,Placements,What should I bring to an on-campus drive?,"Your college ID card, two printed copies of your resume, and the drive admit email."
+Q-0011,2025-12-05,Attendance,Are medical leave days counted in attendance?,Approved medical leave with a certificate submitted within 3 days is excluded from the classes-held count.
+Q-0012,2025-12-08,Courses,How many credits is the Aptitude and Professional Communication course?,AMY202 Aptitude and Professional Communication carries 2 credits.

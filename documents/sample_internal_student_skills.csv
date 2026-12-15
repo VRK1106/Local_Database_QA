@@ -1,0 +1,91 @@
+Student_ID,Skill,Category,Proficiency_1to5,Evidence
+STU001,AWS,Cloud,4,Course project
+STU001,Docker,Tool,3,Hackathon
+STU001,Python,Programming Language,4,Internship
+STU002,SQL,Database,5,Internship
+STU002,Power BI,Tool,4,Internship
+STU002,Flask,Framework,5,Internship
+STU003,IoT,Domain,3,Online certification
+STU003,Embedded C,Programming Language,4,Course project
+STU003,MATLAB,Tool,2,Coding test
+STU004,React,Framework,4,Online certification
+STU004,Docker,Tool,3,Hackathon
+STU004,Python,Programming Language,3,Coding test
+STU005,AutoCAD,Tool,2,Hackathon
+STU005,Python,Programming Language,3,Hackathon
+STU005,ANSYS,Tool,3,Course project
+STU006,STAAD Pro,Tool,4,Course project
+STU006,Project Planning,Soft Skill,4,Online certification
+STU006,Python,Programming Language,3,Internship
+STU007,Java,Programming Language,4,Internship
+STU007,Data Structures,Core CS,5,Online certification
+STU007,SQL,Database,5,Online certification
+STU008,Data Structures,Core CS,4,Online certification
+STU008,Power BI,Tool,4,Coding test
+STU008,SQL,Database,4,Course project
+STU009,Embedded C,Programming Language,1,Course project
+STU009,IoT,Domain,2,Coding test
+STU009,PCB Design,Hardware,3,Course project
+STU010,Java,Programming Language,4,Online certification
+STU010,Data Structures,Core CS,3,Internship
+STU010,SQL,Database,5,Hackathon
+STU011,MATLAB,Tool,3,Coding test
+STU011,ANSYS,Tool,4,Hackathon
+STU011,Python,Programming Language,4,Online certification
+STU012,STAAD Pro,Tool,3,Hackathon
+STU012,AutoCAD,Tool,3,Coding test
+STU012,Python,Programming Language,3,Course project
+STU013,Excel,Tool,4,Hackathon
+STU013,Data Structures,Core CS,5,Course project
+STU013,Flask,Framework,4,Hackathon
+STU014,Python,Programming Language,4,Hackathon
+STU014,PCB Design,Hardware,3,Course project
+STU014,IoT,Domain,4,Course project
+STU015,Docker,Tool,2,Coding test
+STU015,SQL,Database,4,Coding test
+STU015,Data Structures,Core CS,3,Course project
+STU016,SolidWorks,Tool,3,Online certification
+STU016,MATLAB,Tool,3,Coding test
+STU016,ANSYS,Tool,5,Course project
+STU017,AutoCAD,Tool,4,Hackathon
+STU017,Python,Programming Language,4,Hackathon
+STU017,Project Planning,Soft Skill,4,Internship
+STU018,Power BI,Tool,5,Online certification
+STU018,Excel,Tool,4,Hackathon
+STU018,JavaScript,Programming Language,4,Online certification
+STU019,Java,Programming Language,4,Course project
+STU019,Docker,Tool,4,Coding test
+STU019,Data Structures,Core CS,4,Coding test
+STU020,C,Programming Language,3,Course project
+STU020,MATLAB,Tool,3,Internship
+STU020,Embedded C,Programming Language,3,Coding test
+STU021,MATLAB,Tool,4,Coding test
+STU021,ANSYS,Tool,3,Coding test
+STU021,Python,Programming Language,4,Internship
+STU022,Project Planning,Soft Skill,5,Coding test
+STU022,AutoCAD,Tool,3,Internship
+STU022,Revit,Tool,4,Course project
+STU023,Data Structures,Core CS,2,Course project
+STU023,Python,Programming Language,2,Course project
+STU023,SQL,Database,2,Internship
+STU024,Flask,Framework,3,Internship
+STU024,Power BI,Tool,5,Course project
+STU024,Excel,Tool,4,Coding test
+STU025,C,Programming Language,4,Hackathon
+STU025,MATLAB,Tool,5,Online certification
+STU025,Python,Programming Language,4,Coding test
+STU026,AWS,Cloud,5,Online certification
+STU026,Python,Programming Language,4,Course project
+STU026,Java,Programming Language,4,Course project
+STU027,MATLAB,Tool,2,Course project
+STU027,SolidWorks,Tool,3,Hackathon
+STU027,AutoCAD,Tool,2,Coding test
+STU028,STAAD Pro,Tool,3,Course project
+STU028,Project Planning,Soft Skill,3,Internship
+STU028,Python,Programming Language,3,Online certification
+STU029,Python,Programming Language,3,Online certification
+STU029,SQL,Database,4,Online certification
+STU029,Data Structures,Core CS,4,Internship
+STU030,Java,Programming Language,3,Coding test
+STU030,Data Structures,Core CS,4,Online certification
+STU030,AWS,Cloud,3,Internship

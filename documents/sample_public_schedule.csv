@@ -1,0 +1,13 @@
+Session_ID,Course_Code,Day,Start_Time,End_Time,Room,Faculty
+SES-01,AMY101,Monday,09:30,11:00,Lab 2,Dr. Lakshmi Narayan
+SES-02,AMY102,Monday,11:15,12:45,Room 204,Prof. Suresh Kumar
+SES-03,AMY201,Tuesday,09:30,11:00,Lab 3,Ms. Deepa Raman
+SES-04,AMY202,Tuesday,14:00,15:30,Seminar Hall,Mr. Joseph Antony
+SES-05,AMY102,Wednesday,09:30,11:00,Room 204,Prof. Suresh Kumar
+SES-06,AMY301,Wednesday,14:00,16:00,Lab 4,Mr. Karthik Subramanian
+SES-07,AMY302,Wednesday,14:00,16:00,Lab 1,Dr. Farah Siddiqui
+SES-08,AMY303,Thursday,14:00,16:00,Electronics Lab,Dr. Venkatesh Iyer
+SES-09,AMY304,Thursday,14:00,16:00,CAD Lab,Prof. Meera Pillai
+SES-10,AMY201,Friday,09:30,11:00,Lab 3,Ms. Deepa Raman
+SES-11,AMY101,Friday,11:15,12:45,Lab 2,Dr. Lakshmi Narayan
+SES-12,AMY202,Saturday,10:00,12:00,Seminar Hall,Mr. Joseph Antony
