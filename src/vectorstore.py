@@ -75,10 +75,47 @@ def get_collection() -> Collection | None:
         return None
 
 
+_index_version = 0
+
+
 def invalidate_stats_cache():
-    """Clear statistics cache when document index changes."""
-    global _stats_cache_time
+    """Clear statistics cache when document index changes (and bump the index version)."""
+    global _stats_cache_time, _index_version
     _stats_cache_time = 0.0
+    _index_version += 1
+
+
+def index_version() -> tuple[int, int]:
+    """Changes whenever chunks are added, removed or re-tagged here, or the chunk count changes
+    (another process, such as `python -m src.ingest`, wrote to the index). Caches key on it."""
+    with _chroma_lock:
+        collection = get_collection()
+        try:
+            count = collection.count() if collection else 0
+        except Exception:
+            count = -1
+    return _index_version, count
+
+
+def all_chunks() -> list[dict]:
+    """Every chunk's text and metadata (for keyword search over the same index)."""
+    with _chroma_lock:
+        collection = get_collection()
+        if not collection:
+            return []
+        try:
+            res = collection.get(include=["documents", "metadatas"])
+        except Exception as e:
+            print(f"[ERROR] Could not read chunks: {e}")
+            return []
+    out = []
+    for text, meta in zip(res.get("documents") or [], res.get("metadatas") or []):
+        meta = meta or {}
+        out.append({"text": text or "", "source": meta.get("source", "Unknown Document"),
+                    "page": meta.get("page", 1), "chunk_index": meta.get("chunk_index", 0),
+                    "visibility": meta.get("visibility", "internal"), "record_id": meta.get("record_id"),
+                    "kind": meta.get("kind")})
+    return out
 
 
 def ingested_hashes(min_chunker_version: int | None = None) -> set[str]:
