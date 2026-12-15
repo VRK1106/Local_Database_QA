@@ -1,4 +1,13 @@
-"""Document parser and text chunking engine for PDF, DOCX, TXT, MD, CSV, SQL DB (.db, .sqlite, .sql), and NoSQL (.json, .jsonl) files."""
+"""Document parser, chunker and the one ingest entry point for documents/.
+
+Prose files (PDF, DOCX, TXT, MD, JSON, SQL dumps) become text chunks. Tables (CSV, TSV,
+Excel sheets, SQLite) are loaded into the records DB (src/records.py) and indexed as one
+"record card" per row, cited as <table>:<primary key>. Answered support tickets are indexed
+as a staff-only FAQ.
+
+    python -m src.ingest            # index new or changed files; a re-run with no changes does nothing
+    python -m src.ingest --rebuild  # rebuild the vector index and records DB from documents/
+"""
 
 from __future__ import annotations
 import hashlib
@@ -350,7 +359,7 @@ def extract_pages(stream: BytesIO, filename: str) -> list[dict]:
 
 
 # Bumped whenever chunking changes; startup sync re-indexes documents whose chunks carry an older version.
-CHUNKER_VERSION = 3  # v3: prose chunks carry a "[document title]" header line
+CHUNKER_VERSION = 4  # v3: prose chunks carry a "[document title]" header line; v4: tables indexed as record cards
 
 _TITLE_KEYS = re.compile(r"^\s*(subject|title|memorandum|re)\s*:\s*(.+)$", re.IGNORECASE)
 
@@ -477,3 +486,192 @@ def chunk_pages(pages: list[dict], source_name: str, chunk_size: int = 200, chun
             make_chunk(chunk_text, page_num, current_word_count + prefix_words)
 
     return chunks
+
+
+# -------------------------------------------------------------------------
+# Ingest: documents/ -> vector index + records DB
+# -------------------------------------------------------------------------
+
+TICKETS_SOURCE = "support_tickets"   # virtual source: rows of the auth DB, not a file
+VIRTUAL_SOURCES = {TICKETS_SOURCE}
+EMBED_BATCH = 128
+
+
+def default_visibility(filename: str) -> str:
+    """New files are internal (fail closed); only names marked public/circular/notice start public."""
+    name = filename.lower()
+    return "public" if any(w in name for w in ("public", "circular", "notice")) else "internal"
+
+
+def _chunk(chunk_id: str, text: str, source: str, chunk_index: int, visibility: str, **extra) -> dict:
+    meta = {"source": source, "page": 1, "chunk_index": chunk_index, "word_count": len(text.split()),
+            "visibility": visibility, "chunker_version": CHUNKER_VERSION}
+    meta.update({k: v for k, v in extra.items() if v is not None})
+    return {"id": chunk_id, "text": text, "metadata": meta}
+
+
+def record_chunks(entries: list[dict], source: str, visibility: str) -> list[dict]:
+    """One overview chunk per table plus one record card per row, each with its record_id."""
+    from src import records
+    from src.pipeline import make_record_id
+    chunks = []
+    for e in entries:
+        table, pk, frame = e["table"], e["primary_key"], e["frame"]
+        overview = (f"Table {table} from {source}: {e['row_count']} rows. "
+                    f"Columns: {', '.join(c['name'] for c in e['columns'])}. "
+                    f"Primary key: {', '.join(pk) or 'row number'}.")
+        chunks.append(_chunk(f"{source}::{table}::overview", overview, source, len(chunks), visibility,
+                             record_id=make_record_id(table=table, key="*"), kind="table"))
+        for position, row in enumerate(frame.to_dict(orient="records")):
+            key = records.row_key(row, pk, position)
+            chunks.append(_chunk(f"{source}::{table}::{key}", records.record_card(table, key, row), source,
+                                 len(chunks), visibility, record_id=make_record_id(table=table, key=key),
+                                 kind="record", table=table))
+    return chunks
+
+
+def _embed_and_store(chunks: list[dict], digest: str) -> int:
+    from src.embeddings import embed_documents
+    from src.vectorstore import add_chunks
+    stored = 0
+    for i in range(0, len(chunks), EMBED_BATCH):
+        batch = chunks[i:i + EMBED_BATCH]
+        stored += add_chunks(batch, embed_documents([c["text"] for c in batch]), digest)
+    return stored
+
+
+def index_file(path: Path, visibility: str, digest: str | None = None) -> int:
+    """(Re)index one file from documents/; returns the number of chunks stored."""
+    from src import records
+    from src.vectorstore import delete_source_chunks
+    path = Path(path)
+    digest = digest or file_hash(path)
+    visibility = "public" if visibility == "public" else "internal"
+    if records.is_tabular(path.name):
+        chunks = record_chunks(records.store_file(path, digest), path.name, visibility)
+    else:
+        records.drop_source(path.name)
+        pages = extract_pages(BytesIO(path.read_bytes()), path.name)
+        chunks = chunk_pages(pages, path.name, visibility=visibility) if pages else []
+    delete_source_chunks(path.name)
+    return _embed_and_store(chunks, digest) if chunks else 0
+
+
+def ticket_faq_chunks() -> tuple[list[dict], str]:
+    """Answered tickets as 'previously asked' Q + accepted answer, staff-only (tickets name students)."""
+    from src.auth import get_db_connection
+    from src.pipeline import make_record_id
+    conn = get_db_connection()
+    try:
+        cur = conn.cursor()
+        cur.execute("""
+            SELECT t.ticket_number, t.title, t.description, t.resolution_notes,
+                   (SELECT m.message FROM ticket_messages m
+                     WHERE m.ticket_id = t.id AND m.sender_id <> t.creator_id
+                       AND COALESCE(m.is_internal_note, 0) = 0
+                     ORDER BY m.id DESC LIMIT 1)
+              FROM tickets t
+             WHERE t.status IN ('resolved', 'closed')
+             ORDER BY t.id""")
+        rows = cur.fetchall()
+    finally:
+        conn.close()
+    chunks = []
+    for number, title, description, notes, reply in rows:
+        answer = (notes or reply or "").strip()
+        if not answer:
+            continue
+        text = f"Previously asked question (ticket {number}): {title}. {description}\nAccepted answer: {answer}"
+        chunks.append(_chunk(f"{TICKETS_SOURCE}::{number}", text, TICKETS_SOURCE, len(chunks), "internal",
+                             record_id=make_record_id(table="tickets", key=number), kind="faq"))
+    return chunks, hashlib.sha256("\n".join(c["text"] for c in chunks).encode()).hexdigest()
+
+
+def _sync_tickets(known: set[str], log) -> int:
+    from src.vectorstore import delete_source_chunks
+    try:
+        chunks, digest = ticket_faq_chunks()
+    except Exception as e:
+        log(f"[INGEST] Ticket FAQ skipped: {e}")
+        return 0
+    if digest in known:
+        return 0
+    delete_source_chunks(TICKETS_SOURCE)
+    stored = _embed_and_store(chunks, digest) if chunks else 0
+    log(f"[INGEST] Indexed {stored} answered ticket(s) as staff-only FAQ.")
+    return stored
+
+
+def sync_documents(documents_dir: Path | None = None, rebuild: bool = False, log=print) -> dict:
+    """Bring the vector index and records DB in line with documents/.
+
+    Unchanged files are skipped (their hash is in the index and, for tables, in the records DB),
+    so a re-run with no changes does nothing. Visibility set by an officer is kept across
+    re-indexing and rebuilds; files never seen before get default_visibility().
+    """
+    from src import records
+    from src.config import DOCUMENTS_DIR
+    from src.vectorstore import ingested_hashes, stats, delete_source, delete_source_chunks
+    documents_dir = Path(documents_dir or DOCUMENTS_DIR)
+    summary = {"indexed": 0, "skipped": 0, "removed": 0, "chunks": 0, "failed": 0}
+
+    previous = {d["name"]: d["visibility"] for d in stats().get("source_details", [])}
+    if rebuild:
+        for source in previous:
+            delete_source_chunks(source)
+        records.drop_all()
+        known, tables = set(), {}
+    else:
+        known, tables = ingested_hashes(min_chunker_version=CHUNKER_VERSION), records.stored_hashes()
+
+    files = sorted(p for p in documents_dir.iterdir() if p.is_file() and not p.name.startswith(".")) \
+        if documents_dir.exists() else []
+    for path in files:
+        try:
+            digest = file_hash(path)
+            if digest in known and (not records.is_tabular(path.name) or tables.get(path.name) == digest):
+                summary["skipped"] += 1
+                continue
+            visibility = previous.get(path.name) or default_visibility(path.name)
+            stored = index_file(path, visibility, digest)
+            summary["indexed"] += 1
+            summary["chunks"] += stored
+            known.add(digest)
+            log(f"[INGEST] Indexed {stored} chunks from '{path.name}' ({visibility}).")
+        except Exception as e:
+            summary["failed"] += 1
+            log(f"[INGEST] Could not index '{path.name}': {e}")
+
+    summary["chunks"] += _sync_tickets(known, log)
+
+    # Drop index entries and tables whose file left documents/ outside the app.
+    on_disk = {p.name for p in files} | VIRTUAL_SOURCES
+    for source in (set(previous) | set(records.stored_hashes())) - on_disk:
+        delete_source(source)
+        records.drop_source(source)
+        summary["removed"] += 1
+        log(f"[INGEST] Removed index entries for missing file '{source}'.")
+    return summary
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    import time
+    parser = argparse.ArgumentParser(prog="python -m src.ingest",
+                                     description="Index documents/ into the vector index and records DB.")
+    parser.add_argument("--rebuild", action="store_true",
+                        help="drop the vector index and records DB contents and rebuild them from documents/")
+    args = parser.parse_args(argv)
+    started = time.perf_counter()
+    summary = sync_documents(rebuild=args.rebuild)
+    from src import records
+    from src.vectorstore import stats
+    tables = records.catalog()
+    print(f"[INGEST] Done in {time.perf_counter() - started:.1f}s: {summary['indexed']} file(s) indexed, "
+          f"{summary['skipped']} unchanged, {summary['removed']} removed, {summary['failed']} failed; "
+          f"{stats().get('total_chunks', 0)} chunks in the index, {len(tables)} table(s) in the records DB.")
+    return 1 if summary["failed"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

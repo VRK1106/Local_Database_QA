@@ -24,6 +24,7 @@ import sys
 import json
 import time
 import re
+import sqlite3
 from pathlib import Path
 import concurrent.futures
 
@@ -38,8 +39,8 @@ from src.config import DOCUMENTS_DIR
 from src.structured_query import (
     is_aggregate_query,
     execute_universal_structured_query,
-    build_universal_sqlite_db
 )
+from src import records
 from src.embeddings import embed_query
 from src.vectorstore import search
 from src.ollama_client import (
@@ -105,7 +106,13 @@ def run_tabular_eval(eval_data: list[dict], model_name: str, ollama_online: bool
     }
 
     # Pre-build SQLite DB connection for fast evaluation
-    tmp_path, db_conn, schemas = build_universal_sqlite_db(Path(DOCUMENTS_DIR), None)
+    # Work on a copy of the records DB (built by `python -m src.ingest`), so the views below
+    # never touch the real one.
+    import shutil, tempfile
+    tmp_path = tempfile.NamedTemporaryFile(suffix=".db", delete=False).name
+    shutil.copyfile(records.RECORDS_DB_PATH, tmp_path)
+    db_conn = sqlite3.connect(tmp_path)
+    schemas = {e["table"]: e for e in records.catalog()}
     cur_init = db_conn.cursor()
     for tname in list(schemas.keys()):
         cur_init.execute(f"CREATE VIEW IF NOT EXISTS tbl_{tname} AS SELECT * FROM {tname};")

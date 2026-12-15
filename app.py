@@ -10,7 +10,6 @@ import sys
 import json
 import time
 from pathlib import Path
-from io import BytesIO
 from functools import wraps
 
 from flask import (
@@ -48,17 +47,14 @@ from src.config import (
     CHROMA_DB_PATH,
     AUTH_DB_PATH
 )
-from src.ingest import extract_pages, chunk_pages, file_hash
-from src.embeddings import embed_documents
+from src.ingest import file_hash, index_file
 from src.vectorstore import (
-    add_chunks,
     stats,
     delete_source,
     update_source_visibility,
     get_source_chunks,
     reset_collection,
     ingested_hashes,
-    delete_source_chunks
 )
 from src.ollama_client import (
     list_ollama_models,
@@ -160,51 +156,10 @@ def auto_sync_startup():
                 seeded.add(seed_file.name)
             marker.write_text("\n".join(sorted(seeded)), encoding="utf-8")
 
-        # 3. Sync any unindexed documents in DOCUMENTS_DIR into ChromaDB
-        # Files indexed by an older chunker are re-indexed in place, keeping their visibility.
-        from src.vectorstore import get_collection, add_chunks, ingested_hashes, delete_source_chunks
-        from src.ingest import extract_pages, chunk_pages, file_hash, CHUNKER_VERSION
-        from src.embeddings import embed_documents
-        from io import BytesIO
-
-        collection = get_collection()
-        if collection and Path(DOCUMENTS_DIR).exists():
-            known = ingested_hashes(min_chunker_version=CHUNKER_VERSION)
-            for doc_file in Path(DOCUMENTS_DIR).iterdir():
-                if not doc_file.is_file() or doc_file.name.startswith('.'):
-                    continue
-                try:
-                    digest = file_hash(doc_file)
-                    if digest in known:
-                        continue
-                    content = doc_file.read_bytes()
-                    pages = extract_pages(BytesIO(content), doc_file.name)
-                    if not pages:
-                        continue
-                    previous_visibility = delete_source_chunks(doc_file.name)
-                    if previous_visibility:
-                        visibility = previous_visibility
-                    else:
-                        # New files default to internal (fail closed); only obvious notices start public
-                        name_lower = doc_file.name.lower()
-                        visibility = "public" if any(w in name_lower for w in ("public", "circular", "notice")) else "internal"
-                    chunks = chunk_pages(pages, doc_file.name, visibility=visibility)
-                    if not chunks:
-                        continue
-                    embeddings = embed_documents([c["text"] for c in chunks])
-                    add_chunks(chunks, embeddings, digest)
-                    known.add(digest)
-                    print(f"[STARTUP] Indexed {len(chunks)} chunks from '{doc_file.name}' ({visibility}).")
-                except Exception as e:
-                    print(f"[STARTUP] Warning: Could not index '{doc_file.name}': {e}")
-
-            # 4. Drop index entries whose file was removed from DOCUMENTS_DIR outside the app,
-            # so answers never cite a document that no longer exists.
-            on_disk = {p.name for p in Path(DOCUMENTS_DIR).iterdir() if p.is_file()}
-            for src in {d.get("name") for d in (stats().get("source_details") or [])}:
-                if src and src not in on_disk:
-                    delete_source(src)
-                    print(f"[STARTUP] Removed stale index entries for missing file '{src}'.")
+        # 3. Index new or changed documents (tables into the records DB as well) and drop
+        # entries for files removed outside the app. Same code as `python -m src.ingest`.
+        from src.ingest import sync_documents
+        sync_documents(Path(DOCUMENTS_DIR), log=lambda msg: print(msg.replace("[INGEST]", "[STARTUP]")))
     except Exception as ex:
         print(f"[STARTUP] Notice: auto_sync_startup skipped: {ex}")
 
@@ -1047,30 +1002,18 @@ def api_upload():
                     continue
 
                 if is_ajax:
-                    yield json.dumps({"status": "progress", "message": f"Extracting pages from {filename}..."}) + "\n"
-                pages = extract_pages(BytesIO(content), filename)
-                if not pages:
-                    if is_ajax:
-                        yield json.dumps({"status": "error", "message": f"Extraction failed for {filename}. The file might be empty or unsupported."}) + "\n"
-                    continue
-
-                if is_ajax:
-                    yield json.dumps({"status": "progress", "message": f"Chunking {filename} with '{clean_visibility}' visibility..."}) + "\n"
-                chunks = chunk_pages(pages, filename, visibility=clean_visibility)
-                
-                if is_ajax:
-                    yield json.dumps({"status": "progress", "message": f"Embedding {len(chunks)} chunks for {filename}..."}) + "\n"
-                embeddings = embed_documents([c["text"] for c in chunks])
-                
-                if is_ajax:
-                    yield json.dumps({"status": "progress", "message": f"Saving {filename} to database..."}) + "\n"
-                # Replacing a same-named file: drop its old chunks so none outlive the new version
-                delete_source_chunks(filename)
-                add_chunks(chunks, embeddings, digest)
-
+                    yield json.dumps({"status": "progress", "message": f"Indexing {filename} with '{clean_visibility}' visibility..."}) + "\n"
                 save_path = Path(DOCUMENTS_DIR) / filename
                 save_path.parent.mkdir(parents=True, exist_ok=True)
                 save_path.write_bytes(content)
+                # Same path as startup and `python -m src.ingest`: tables go to the records DB and are
+                # indexed as record cards; replacing a same-named file drops its old chunks and tables.
+                stored = index_file(save_path, clean_visibility, digest)
+                if not stored:
+                    delete_source(filename)
+                    if is_ajax:
+                        yield json.dumps({"status": "error", "message": f"Extraction failed for {filename}. The file might be empty or unsupported."}) + "\n"
+                    continue
 
                 known.add(digest)
                 counts["indexed"] += 1
@@ -1081,7 +1024,7 @@ def api_upload():
                     effective_role=current_user.role,
                     action="document_upload",
                     endpoint="/api/upload",
-                    detail=f"File: {filename}, Scope: {clean_visibility}, Chunks: {len(chunks)}",
+                    detail=f"File: {filename}, Scope: {clean_visibility}, Chunks: {stored}",
                     sources=filename,
                     status="success",
                     ip_address=request.remote_addr
