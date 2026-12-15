@@ -9,7 +9,7 @@ try:
 except ImportError:
     pass
 DOCUMENTS_DIR = BASE_DIR / 'documents' 
-VECTOR_DB_DIR = BASE_DIR / 'vector_db' 
+VECTOR_DB_DIR = Path(os.environ.get('VECTOR_DB_DIR') or BASE_DIR / 'vector_db')
 
 DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True) 
 VECTOR_DB_DIR.mkdir(parents=True, exist_ok=True) 
@@ -47,7 +47,7 @@ CHROMA_COLLECTION = os.environ.get('CHROMA_COLLECTION', 'local_qa_collection')
 # Relational Database Configuration (PostgreSQL with SQLite fallback)
 DATABASE_URL = os.environ.get('DATABASE_URL', '').strip()
 USE_POSTGRES = bool(DATABASE_URL and DATABASE_URL.startswith(('postgresql://', 'postgres://')))
-AUTH_DB_PATH = BASE_DIR / 'auth.db'
+AUTH_DB_PATH = Path(os.environ.get('AUTH_DB_PATH') or BASE_DIR / 'auth.db')
 
 # LLM & Embedding Settings
 OLLAMA_BASE_URL = os.environ.get('OLLAMA_BASE_URL', 'http://localhost:11434') 

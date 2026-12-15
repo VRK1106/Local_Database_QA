@@ -3,7 +3,7 @@
 Offline regression tests for student query routing (no server, database or LLM required).
 
 Usage:
-    python -m unittest test_resources/test_student_query_routing.py
+    python -m pytest tests/test_student_query_routing.py
 """
 
 import sys
