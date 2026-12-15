@@ -16,6 +16,7 @@ How a claim is checked:
      ("Therefore you are eligible") are "conclusion". None of these affect the score.
 """
 import re
+import threading
 
 import nltk
 import numpy as np
@@ -55,12 +56,16 @@ also just more most other into per via based according yes
 """.split())
 
 _verifier_model = None
+_verifier_lock = threading.Lock()
 
 
 def get_verifier():
+    """The NLI cross-encoder, loaded once under a lock (concurrent loads break torch)."""
     global _verifier_model
     if _verifier_model is None:
-        _verifier_model = CrossEncoder(VERIFIER_MODEL_NAME)
+        with _verifier_lock:
+            if _verifier_model is None:
+                _verifier_model = CrossEncoder(VERIFIER_MODEL_NAME)
     return _verifier_model
 
 

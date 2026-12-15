@@ -1,6 +1,8 @@
 """Local Embedding Engine using SentenceTransformers with strict memory constraints."""
 
 from __future__ import annotations
+import threading
+
 import torch
 from sentence_transformers import SentenceTransformer
 from src.config import EMBEDDING_MODEL_NAME
@@ -13,15 +15,21 @@ except Exception:
     pass
 
 _model_instance = None
+_model_lock = threading.Lock()
 
 
 def get_embedding_model() -> SentenceTransformer:
-    """Return a singleton instance of the local SentenceTransformer model."""
+    """Return a singleton instance of the local SentenceTransformer model.
+
+    Loaded under a lock: two threads loading at once (the start-up warm-up and a first
+    request) make torch fail with 'Cannot copy out of meta tensor'."""
     global _model_instance
     if _model_instance is None:
-        _model_instance = SentenceTransformer(EMBEDDING_MODEL_NAME)
-        # Ensure eval mode to turn off dropout/training buffers
-        _model_instance.eval()
+        with _model_lock:
+            if _model_instance is None:
+                model = SentenceTransformer(EMBEDDING_MODEL_NAME)
+                model.eval()  # turn off dropout/training buffers
+                _model_instance = model
     return _model_instance
 
 
