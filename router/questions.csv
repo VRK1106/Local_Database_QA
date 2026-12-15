@@ -1,0 +1,406 @@
+question,label,split
+Average total marks of students in AMY102?,sql,train
+How many companies are visiting in December?,sql,train
+Highest attendance in AMY301?,sql,train
+List the companies hiring in Bengaluru,sql,train
+How many applied to Zenith Cloud Labs?,sql,train
+Which company pays the highest salary?,sql,train
+Mean marks in AMY301,sql,train
+Mean marks in AMY202,sql,train
+Show all drives with minimum CGPA of 7 or less.,sql,train
+How many students scored an O grade in AMY201?,sql,train
+Students with CGPA below 8.5?,sql,train
+Median CGPA of the batch?,sql,train
+Which courses carry 4 credits?,sql,train
+Count the students who are placed.,sql,train
+How many modules does AMY302 have?,sql,train
+Number of female students in the batch?,sql,train
+List students with attendance below 75 percent.,sql,train
+What is the average attendance in AMY304?,sql,train
+How many students have a CGPA above 7?,sql,train
+Average total marks of students in AMY304?,sql,train
+Lowest package among all drives?,sql,train
+Which student has the highest CGPA?,sql,train
+Which course has the lowest average marks?,sql,train
+What is the average CTC across all drives?,sql,train
+Which students have zero backlogs and CGPA over 7?,sql,train
+What is the average attendance in AMY301?,sql,train
+How many students are in Civil?,sql,train
+Students with CGPA below 7.5?,sql,train
+How many elective courses are offered?,sql,train
+Total students in the placement tracker,sql,train
+What percentage of students have internships?,sql,train
+How many modules does AMY301 have?,sql,train
+Highest attendance in AMY102?,sql,train
+Sum of credits across all courses,sql,train
+How many modules does AMY303 have?,sql,train
+Top 5 students by CGPA,sql,train
+What is the maximum CTC offered by a Core tier company?,sql,train
+Give me the count of students per department,sql,train
+Total number of drives,sql,train
+How many students are in Mechanical?,sql,train
+What is the average attendance in AMY303?,sql,train
+How many students know Java?,sql,train
+Count of registrations for Nimbus,sql,train
+Average total marks of students in AMY303?,sql,train
+How many students know AutoCAD?,sql,train
+What is the total number of credits for core courses?,sql,train
+Students with CGPA below 7?,sql,train
+List students with attendance below 70 percent.,sql,train
+Which branch has the most students?,sql,train
+Average package for Dream companies,sql,train
+Proportion of students with backlogs,sql,train
+How many students registered for Cobalt Consulting?,sql,train
+Which students have zero backlogs and CGPA over 8.5?,sql,train
+Students with CGPA below 8?,sql,train
+What is the average CGPA of Information Technology students?,sql,train
+How many students have more than one internship?,sql,train
+Highest attendance in AMY304?,sql,train
+What is the average CGPA of Civil students?,sql,train
+List all students with more than 0 backlogs.,sql,train
+What is the average CGPA of Electronics students?,sql,train
+What is the minimum attendance recorded in AMY302?,sql,train
+Show all drives with minimum CGPA of 7.5 or less.,sql,train
+Which company offers the highest package?,sql,train
+Mean marks in AMY302,sql,train
+Average total marks of students in AMY202?,sql,train
+How many applied to Vertex Fintech?,sql,train
+How many sessions are scheduled on Wednesday?,sql,train
+Which students have zero backlogs and CGPA over 7.5?,sql,train
+How many students have a CGPA above 7.5?,sql,train
+Number of students in the Electronics stream,sql,train
+Which skills does Neha Desai have?,record_lookup,train
+Which semester is AMY302 taught in?,record_lookup,train
+STU028 marks in AMY201,record_lookup,train
+Stream of STU002?,record_lookup,train
+Internships done by Priya Sharma?,record_lookup,train
+What did STU010 score in AMY303?,record_lookup,train
+Where is the Terra drive held?,record_lookup,train
+How many backlogs does Karan Mehta have?,record_lookup,train
+Timing of AMY101 class,record_lookup,train
+What is STU022's 12th percentage?,record_lookup,train
+Pay package at Orion?,record_lookup,train
+What is the placement status of STU024?,record_lookup,train
+Which skills does Riya Bhatia have?,record_lookup,train
+Which round did Neha Desai reach at Orion?,record_lookup,train
+What does module M303-2 cover?,record_lookup,train
+Is the Quasar drive virtual?,record_lookup,train
+Neha Desai's department?,record_lookup,train
+Max backlogs allowed by Orion Systems?,record_lookup,train
+Where is the Zenith drive held?,record_lookup,train
+Instructor of Data Analytics with SQL,record_lookup,train
+What is the placement status of STU028?,record_lookup,train
+Internships done by Neha Desai?,record_lookup,train
+How many backlogs does Rahul Verma have?,record_lookup,train
+How many backlogs does Amit Kumar have?,record_lookup,train
+What is the CTC offered by Nimbus Analytics?,record_lookup,train
+Mode of the Apex drive?,record_lookup,train
+When does the Data Analytics with SQL class meet?,record_lookup,train
+Max backlogs allowed by Helix Robotics?,record_lookup,train
+Mode of the Vertex drive?,record_lookup,train
+What is the attendance of STU016 in AMY302?,record_lookup,train
+Details of course AMY201,record_lookup,train
+Which skills does Priya Sharma have?,record_lookup,train
+Which skills does Vikram Reddy have?,record_lookup,train
+When does the Programming in Python class meet?,record_lookup,train
+STU014 marks in AMY301,record_lookup,train
+Is the Vertex drive virtual?,record_lookup,train
+How many credits is Programming in Python?,record_lookup,train
+Who teaches AMY101?,record_lookup,train
+How many credits is Data Analytics with SQL?,record_lookup,train
+What room is AMY301 in?,record_lookup,train
+Instructor of Full Stack Web Development,record_lookup,train
+What role is Quasar Semiconductors hiring for?,record_lookup,train
+Is the BlueRiver drive virtual?,record_lookup,train
+Which skills does Pooja Joshi have?,record_lookup,train
+Who teaches AMY302?,record_lookup,train
+What room is AMY201 in?,record_lookup,train
+What is the attendance of STU018 in AMY301?,record_lookup,train
+What grade did Neha Desai get in AMY102?,record_lookup,train
+Priya Sharma CGPA,record_lookup,train
+What is STU013's 12th percentage?,record_lookup,train
+Timing of AMY202 class,record_lookup,train
+Salary offered by Helix Robotics,record_lookup,train
+Show the profile of STU012.,record_lookup,train
+Which department is Riya Bhatia in?,record_lookup,train
+What is the attendance of STU019 in AMY102?,record_lookup,train
+Which round did Neha Desai reach at BlueRiver?,record_lookup,train
+Tell me about Zenith Cloud Labs,record_lookup,train
+Which department is Aarav Patel in?,record_lookup,train
+Internships done by Sneha Iyer?,record_lookup,train
+What is Ananya Singh's CGPA?,record_lookup,train
+Which semester is AMY202 taught in?,record_lookup,train
+What is STU027's 12th percentage?,record_lookup,train
+Show the profile of STU020.,record_lookup,train
+Credits of AMY304?,record_lookup,train
+Where is the Vertex drive held?,record_lookup,train
+Which department is Rahul Verma in?,record_lookup,train
+What is the minimum CGPA for Vertex Fintech?,record_lookup,train
+Salary offered by Terra Infra Projects,record_lookup,train
+How many backlogs does Ananya Singh have?,record_lookup,train
+STU008 marks in AMY304,record_lookup,train
+Where do I raise a complaint?,doc,train
+What is the minimum attendance required for placements?,doc,train
+What happens if I miss a registered drive?,doc,train
+Can I reappear for a course I failed?,doc,train
+How long does a grade correction take?,doc,train
+Procedure for supplementary exams,doc,train
+Can I change my elective course?,doc,train
+Is formal dress mandatory?,doc,train
+What documents are needed for verification?,doc,train
+How are students informed about new drives?,doc,train
+What is the refund policy for exam fees?,doc,train
+Is there a penalty for skipping a drive?,doc,train
+Whom should I contact about an attendance error?,doc,train
+What is the policy on accepting a second offer?,doc,train
+How do I get my course completion certificate?,doc,train
+What is the code of conduct during drives?,doc,train
+What does the latest placement circular say?,doc,train
+Rules for students with backlogs in placements,doc,train
+What are the attendance rules for training sessions?,doc,train
+How early should I reach the drive venue?,doc,train
+Can I skip a drive after registering?,doc,train
+Are medical leave days counted in attendance?,doc,train
+Tips from seniors for the Zenith interview,doc,train
+What does the handbook say about internships?,doc,train
+What was the interview process at Vertex last year?,doc,train
+How do I report a problem with my registration?,doc,train
+Do Dream offers have special rules?,doc,train
+What is the reappear fee?,doc,train
+What is the dress code for interviews?,doc,train
+What is the procedure to raise a ticket?,doc,train
+"My marks are entered wrongly, what should I do?",doc,train
+What are the rules in the placement handbook?,doc,train
+How are interview slots allotted?,doc,train
+What happens after I accept an offer?,doc,train
+What is the placement policy for backlogs?,doc,train
+Explain the placement training rules,doc,train
+Who do I contact for a wrong grade entry?,doc,train
+Tips from seniors for the Vertex interview,doc,train
+What is the policy if I reject an offer?,doc,train
+What is the grading scale?,doc,train
+Tips from seniors for the Helix interview,doc,train
+What was the interview process at BlueRiver last year?,doc,train
+What was the interview process at Zenith last year?,doc,train
+What is the one student one offer policy?,doc,train
+Tips from seniors for the Orion interview,doc,train
+Is a laptop required for the placement training?,doc,train
+How do I register for a placement drive?,doc,train
+When do registrations close before a drive?,doc,train
+What does the strategy memo say about the placement season?,doc,train
+Tips from seniors for the BlueRiver interview,doc,train
+Tips from seniors for the Quasar interview,doc,train
+How is CGPA calculated?,doc,train
+What should I bring to an on-campus drive?,doc,train
+What was the interview process at Cobalt last year?,doc,train
+What was the interview process at Orion last year?,doc,train
+Can I attend two drives on the same day?,doc,train
+Tips from seniors for the Nimbus interview,doc,train
+Are mock interviews available?,doc,train
+What is the process for document verification?,doc,train
+What was the interview process at Terra last year?,doc,train
+What was the interview process at Nimbus last year?,doc,train
+What was the interview process at Apex last year?,doc,train
+Tips from seniors for the Terra interview,doc,train
+Tips from seniors for the Apex interview,doc,train
+Tips from seniors for the Cobalt interview,doc,train
+What was the interview process at Helix last year?,doc,train
+What was the interview process at Quasar last year?,doc,train
+Skill gap of Rohan Gupta for BlueRiver,match,train
+Which drives can STU013 apply to?,match,train
+What is STU011 missing to qualify for Orion?,match,train
+Which companies match Amit Kumar's profile?,match,train
+Recommend students for the BlueRiver role,match,train
+Does Sneha Iyer meet the Orion cutoff?,match,train
+Is Sneha Iyer a fit for Nimbus?,match,train
+Skill gap of Aarav Patel for Terra,match,train
+Recommend students for the Orion role,match,train
+Does STU025 meet the criteria for Terra?,match,train
+Gap analysis for STU010 against Terra Infra Projects,match,train
+Who should we shortlist for Terra?,match,train
+What skills does Sneha Iyer need for Nimbus Analytics?,match,train
+Can Riya Bhatia apply to Cobalt Consulting with their backlogs?,match,train
+Which Information Technology students qualify for Terra?,match,train
+Can STU024 register for Quasar?,match,train
+Am I eligible for Nimbus Analytics?,match,train
+Recommend students for the Zenith role,match,train
+Rank the best candidates for Apex.,match,train
+What must Vikram Reddy improve to get into BlueRiver?,match,train
+Which modules should STU006 take to become eligible for Cobalt?,match,train
+Candidates suitable for Terra Infra Projects,match,train
+Top candidates for Apex Global Technologies,match,train
+Can STU030 register for Terra?,match,train
+Can STU010 register for Nimbus?,match,train
+Rank the best candidates for Quasar.,match,train
+Can Pooja Joshi apply to Quasar Semiconductors with their backlogs?,match,train
+Does STU002 meet the criteria for Terra?,match,train
+Is Pooja Joshi eligible for the Vertex drive?,match,train
+Is Neha Desai a fit for Terra?,match,train
+Which openings suit Priya Sharma?,match,train
+Does Riya Bhatia meet the Terra cutoff?,match,train
+Which Information Technology students qualify for Apex?,match,train
+Which modules should STU018 take to become eligible for Helix?,match,train
+Which companies match Karan Mehta's profile?,match,train
+Is Pooja Joshi a fit for Nimbus?,match,train
+Is STU023 within the CGPA cutoff for Cobalt Consulting?,match,train
+Is Pooja Joshi a fit for BlueRiver?,match,train
+Rank the best candidates for Nimbus.,match,train
+Does Sneha Iyer meet the Vertex cutoff?,match,train
+Which openings suit Sneha Iyer?,match,train
+Is STU026 within the CGPA cutoff for Terra Infra Projects?,match,train
+Gap analysis for STU016 against Quasar Semiconductors,match,train
+Top candidates for Orion Systems,match,train
+Can STU027 register for Apex?,match,train
+What must Rohan Gupta improve to get into Quasar?,match,train
+What must Vikram Reddy improve to get into Terra?,match,train
+Skill gap of Sneha Iyer for BlueRiver,match,train
+What is STU005 missing to qualify for Quasar?,match,train
+Can STU029 register for Terra?,match,train
+Recommend students for the Apex role,match,train
+Am I eligible for Helix Robotics?,match,train
+Top candidates for Helix Robotics,match,train
+Skill gap of Pooja Joshi for BlueRiver,match,train
+Is Riya Bhatia eligible for the BlueRiver drive?,match,train
+Skill gap of Vikram Reddy for Terra,match,train
+Can STU023 register for Vertex?,match,train
+What is STU025 missing to qualify for Apex?,match,train
+Can Karan Mehta apply to Helix Robotics with their backlogs?,match,train
+Which openings suit Pooja Joshi?,match,train
+Which students fit the Vertex criteria?,match,train
+What must Rahul Verma improve to get into Nimbus?,match,train
+Which drives can STU022 apply to?,match,train
+Is STU011 within the CGPA cutoff for Apex Global Technologies?,match,train
+What is STU009 missing to qualify for Nimbus?,match,train
+Which students are eligible for Apex Global Technologies?,match,train
+Is Karan Mehta a fit for Nimbus?,match,train
+Can Priya Sharma apply to Helix Robotics with their backlogs?,match,train
+Does STU028 meet the criteria for Cobalt?,match,train
+Does Riya Bhatia meet the Vertex cutoff?,match,train
+What is the area of Canada?,out_of_scope,train
+Who won the cricket world cup?,out_of_scope,train
+Order pizza for me,out_of_scope,train
+What is the salary of a Google engineer in the US?,out_of_scope,train
+What is the boiling point of water?,out_of_scope,train
+Recommend a laptop under 50000,out_of_scope,train
+Who is the prime minister of India?,out_of_scope,train
+How do I make a website for free?,out_of_scope,train
+How do vaccines work?,out_of_scope,train
+Who is the coach of the Indian football team?,out_of_scope,train
+Explain quantum computing,out_of_scope,train
+Find me a girlfriend,out_of_scope,train
+How do I fix my wifi?,out_of_scope,train
+Help me with my chemistry homework,out_of_scope,train
+What is machine learning?,out_of_scope,train
+Tell me a joke,out_of_scope,train
+How many planets are in the solar system?,out_of_scope,train
+Who is the richest person in the world?,out_of_scope,train
+Play some music,out_of_scope,train
+What day is it today?,out_of_scope,train
+What is the capital of France?,out_of_scope,train
+Give me a workout plan,out_of_scope,train
+Write Python code for a snake game,out_of_scope,train
+Who won the last Formula 1 race?,out_of_scope,train
+What is the inflation rate in India?,out_of_scope,train
+Who invented the telephone?,out_of_scope,train
+How far is the moon?,out_of_scope,train
+What is the meaning of life?,out_of_scope,train
+Write a tweet about AI,out_of_scope,train
+How many calories in an apple?,out_of_scope,train
+What is the latest iPhone model?,out_of_scope,train
+What is the exchange rate of the euro?,out_of_scope,train
+Recommend a good movie,out_of_scope,train
+What is the population of Tokyo?,out_of_scope,train
+Solve 2x + 3 = 11,out_of_scope,train
+Summarise the news today,out_of_scope,train
+Who is the president of the USA?,out_of_scope,train
+Write a poem about rain,out_of_scope,train
+Is coffee bad for health?,out_of_scope,train
+What's the speed of light?,out_of_scope,train
+What are good places to visit in Goa?,out_of_scope,train
+Who is the CEO of Tesla?,out_of_scope,train
+Which is the tallest building in the world?,out_of_scope,train
+Translate hello into Spanish,out_of_scope,train
+How do I invest in mutual funds?,out_of_scope,train
+Best restaurants near me,out_of_scope,train
+What is the population of China?,out_of_scope,train
+What is the stock price of Infosys?,out_of_scope,train
+Who won the Oscar for best actor?,out_of_scope,train
+How do I renew my driving licence?,out_of_scope,train
+What are the symptoms of flu?,out_of_scope,train
+What is the price of Bitcoin?,out_of_scope,train
+What time is it in London?,out_of_scope,train
+Tell me about the history of Rome,out_of_scope,train
+What is the weather in Chennai today?,out_of_scope,train
+What is the full form of NASA?,out_of_scope,train
+Book a train ticket to Delhi,out_of_scope,train
+What are the rules of chess?,out_of_scope,train
+How do I cook biryani?,out_of_scope,train
+Convert 50 euros to dollars,out_of_scope,train
+What's the best programming language in general?,out_of_scope,train
+Where can I watch the football match?,out_of_scope,train
+Generate an image of a cat,out_of_scope,train
+How do I start a podcast?,out_of_scope,train
+What is your favourite colour?,out_of_scope,train
+Write an essay on pollution,out_of_scope,train
+How do I apply for a passport?,out_of_scope,train
+Recommend a novel to read,out_of_scope,train
+Count how many students belong to Civil.,sql,test
+Mean CGPA for the Information Technology branch?,sql,test
+Which drive pays the most?,sql,test
+How many people know Power BI?,sql,test
+Number of students with CGPA greater than 9,sql,test
+Lowest attendance percentage in AMY301?,sql,test
+How many drives are On-campus?,sql,test
+Average marks scored in AMY301,sql,test
+Which three companies have the highest CTC?,sql,test
+How many students are not placed yet?,sql,test
+Total registrations for Orion Systems?,sql,test
+How many students got RA in AMY304?,sql,test
+Give me STU009's CGPA.,record_lookup,test
+Faculty for AMY303?,record_lookup,test
+Package offered by Terra Infra Projects?,record_lookup,test
+Date of the Terra drive?,record_lookup,test
+Ananya Singh grade in AMY303,record_lookup,test
+Attendance of Vikram Reddy in AMY303,record_lookup,test
+Location of the Terra drive,record_lookup,test
+What does M302-1 teach?,record_lookup,test
+Branch of Ananya Singh?,record_lookup,test
+Credits for Data Analytics with SQL,record_lookup,test
+Status of Priya Sharma's Vertex application,record_lookup,test
+Room for AMY304,record_lookup,test
+Required attendance to sit for placements?,doc,test
+What should I wear to an interview?,doc,test
+Steps to register for a drive,doc,test
+What if I skip a drive I registered for?,doc,test
+Rules on multiple offers,doc,test
+Can I switch electives?,doc,test
+Do you run mock interviews?,doc,test
+"Certificate missing, what do I do?",doc,test
+Is medical leave excluded from attendance?,doc,test
+"Grade sheet wrong, who fixes it?",doc,test
+Explain the reappear process,doc,test
+Deadline to register before a drive?,doc,test
+Eligible candidates for Cobalt?,match,test
+Can STU001 sit for Terra Infra Projects?,match,test
+Drives open to Amit Kumar?,match,test
+Shortlist students for Helix Robotics,match,test
+Gaps Sneha Iyer must close for BlueRiver,match,test
+Is STU021 qualified for Terra?,match,test
+Best matches for the Orion opening,match,test
+What should Ananya Singh learn for Nimbus?,match,test
+Which Information Technology students can apply to Quasar Semiconductors?,match,test
+Companies STU027 qualifies for,match,test
+Does Sneha Iyer clear the Nimbus cutoff?,match,test
+Recommend courses for STU010 to qualify for Quasar,match,test
+Is it going to rain tomorrow?,out_of_scope,test
+Who scored the most runs in IPL?,out_of_scope,test
+Write me a love letter,out_of_scope,test
+What is the GDP of Japan?,out_of_scope,test
+Give me a pasta recipe,out_of_scope,test
+Best phone under 20000?,out_of_scope,test
+How old is the universe?,out_of_scope,test
+Convert 100 USD to INR,out_of_scope,test
+Who wrote Hamlet?,out_of_scope,test
+Teach me guitar chords,out_of_scope,test
+What's trending on Twitter?,out_of_scope,test
+How do I lose weight?,out_of_scope,test
