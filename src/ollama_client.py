@@ -49,7 +49,7 @@ def list_ollama_models() -> list[str]:
         resp = client.get(url, timeout=1.0)
         if resp.status_code == 200:
             data = resp.json()
-            models = [m.get("name") for m in data.get("models", []) if m.get("name")]
+            models = [m.get("name") for m in data.get("models", []) if is_local_generator(m)]
             if models:
                 sorted_models = sorted(models)
                 pref_matches = [m for m in sorted_models if DEFAULT_OLLAMA_MODEL in m or "qwen2.5-coder" in m]
@@ -60,10 +60,27 @@ def list_ollama_models() -> list[str]:
     except Exception:
         pass
 
-    fallback = [DEFAULT_OLLAMA_MODEL, "qwen2.5-coder:latest", "llama3:latest", "mistral:latest", "gemma:7b", "phi3:latest"]
+    fallback = [m for m in dict.fromkeys([DEFAULT_OLLAMA_MODEL, "qwen2.5-coder:latest", "llama3:latest",
+                                           "mistral:latest", "gemma:7b", "phi3:latest"])
+                if is_local_generator({"name": m})]
     _models_cache = fallback
     _models_cache_time = now
     return fallback
+
+
+def is_local_generator(model: dict) -> bool:
+    """True for a model that runs on this machine and generates text. Ollama ':cloud' models
+    send the prompt to ollama.com (a third-party API, forbidden by the brief), and embedding
+    models cannot answer, so neither may ever be offered or picked as the default."""
+    name = str(model.get("name") or "")
+    if not name or model.get("remote_host") or model.get("remote_model"):
+        return False
+    if name.endswith(":cloud") or "-cloud" in name.split(":")[-1]:
+        return False
+    capabilities = model.get("capabilities")
+    if capabilities is not None and "completion" not in capabilities:
+        return False
+    return "embed" not in name.lower()
 
 
 def check_ollama_health() -> bool:
