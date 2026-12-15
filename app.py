@@ -67,6 +67,7 @@ from src.ollama_client import (
 )
 from src.structured_query import get_student_record
 from src import pipeline
+from src.api_v1 import bp as api_v1_bp
 from src.auth import (
     init_auth_db,
     get_user_by_id,
@@ -111,6 +112,9 @@ app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
 
 # Register CLI commands
 app.cli.add_command(create_developer_cmd)
+
+# Integration API from the brief (/api/v1/ask, /api/v1/health): no session login
+app.register_blueprint(api_v1_bp)
 
 # Initialize SQLite tables & default seed
 init_auth_db()
