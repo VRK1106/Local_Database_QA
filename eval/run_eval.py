@@ -117,8 +117,8 @@ def percentile(values: list[float], p: float) -> float:
     return ordered[min(len(ordered) - 1, int(round(p * (len(ordered) - 1))))]
 
 
-def run(url: str, split: str, api_key: str | None, limit: int | None = None) -> list[dict]:
-    questions = [q for q in json.loads(BENCH.read_text(encoding="utf-8")) if split in ("all", q["split"])]
+def run(url: str, split: str, api_key: str | None, limit: int | None = None, bench: Path = BENCH) -> list[dict]:
+    questions = [q for q in json.loads(Path(bench).read_text(encoding="utf-8")) if split in ("all", q["split"])]
     questions = questions[:limit] if limit else questions
     headers = {"Content-Type": "application/json"}
     if api_key:
@@ -228,6 +228,7 @@ def main() -> int:
     parser.add_argument("--api-key", default=os.environ.get("EVAL_API_KEY"))
     parser.add_argument("--split", default="dev", choices=["dev", "test", "all", "both"])
     parser.add_argument("--limit", type=int)
+    parser.add_argument("--bench", default=str(BENCH), help="question file (default eval/benchmark.json)")
     parser.add_argument("--report", action="store_true", help="write eval/EVALUATION_REPORT.md")
     parser.add_argument("--json", help="also save per-question rows to this file")
     args = parser.parse_args()
@@ -235,7 +236,7 @@ def main() -> int:
     splits = ["dev", "test"] if args.split == "both" else [args.split]
     rows_by_split, summaries = {}, {}
     for split in splits:
-        rows_by_split[split] = run(args.url, split, args.api_key, args.limit)
+        rows_by_split[split] = run(args.url, split, args.api_key, args.limit, Path(args.bench))
         summaries[split] = summarize(rows_by_split[split])
         print(json.dumps({split: summaries[split]}, indent=2))
     if args.json:
