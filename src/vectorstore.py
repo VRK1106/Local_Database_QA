@@ -235,6 +235,7 @@ def search(
                         "chunk_index": meta.get("chunk_index", 0),
                         "visibility": chunk_visibility,
                         "score": round(score, 4),
+                        "record_id": meta.get("record_id"),  # set on record cards and FAQ entries
                     })
 
             hits.sort(key=lambda x: x["score"], reverse=True)
@@ -256,6 +257,9 @@ def delete_source(source_name: str) -> bool:
             if ids:
                 collection.delete(ids=ids)
             
+            from src import records
+            records.drop_source(source_name)
+
             # Remove file from documents directory if it exists
             doc_file = Path(DOCUMENTS_DIR) / source_name
             if doc_file.exists():
@@ -409,6 +413,9 @@ def reset_collection() -> None:
             metadata={"hnsw:space": "cosine"}
         )
         
+        from src import records
+        records.drop_all()
+
         # Remove documents from directory
         doc_dir = Path(DOCUMENTS_DIR)
         if doc_dir.exists():

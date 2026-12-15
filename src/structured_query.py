@@ -1,17 +1,7 @@
-import os
 import re
-import sqlite3
-import tempfile
 from pathlib import Path
-import pandas as pd
 
 from src.ollama_client import generate_ollama_answer
-
-def sanitize_table_name(name: str) -> str:
-    cleaned = re.sub(r'[^a-zA-Z0-9_]', '_', name).strip('_')
-    if not cleaned or cleaned[0].isdigit():
-        cleaned = "tbl_" + cleaned
-    return cleaned.lower()
 
 def is_aggregate_query(query: str) -> bool:
     """
@@ -180,201 +170,6 @@ def _clean_record_for_display(rec: dict) -> dict:
     hidden = {"id", "updated_at", "CGPA", "Branch", "Department", "Backlogs", "Placed_Company"}
     return {k: v for k, v in rec.items() if k not in hidden and v not in (None, "")}
 
-def prepare_dataframe_for_sql(df: pd.DataFrame) -> pd.DataFrame:
-    if df.empty:
-        return df
-    
-    # 1. Sanitize column names
-    new_cols = []
-    seen = set()
-    for c in df.columns:
-        cl = re.sub(r'[^a-zA-Z0-9_]', '_', str(c)).strip('_')
-        cl = re.sub(r'_+', '_', cl).lower()
-        if not cl:
-            cl = 'unnamed'
-        elif cl[0].isdigit():
-            cl = 'col_' + cl
-        
-        orig = cl
-        i = 1
-        while cl in seen:
-            cl = f"{orig}_{i}"
-            i += 1
-        seen.add(cl)
-        new_cols.append(cl)
-        
-    df.columns = new_cols
-    
-    # 2. Infer types (cast strings to numeric if possible)
-    for col in df.columns:
-        try:
-            df[col] = pd.to_numeric(df[col])
-        except Exception:
-            pass
-    
-    return df
-
-
-def build_universal_sqlite_db(documents_dir: Path, selected_sources: list[str] = None) -> tuple[str, sqlite3.Connection, dict]:
-    """
-    Scans documents_dir (filtered by selected_sources if provided),
-    loads ALL structured data formats (Excel, CSV, TSV, JSON, SQLite, SQL)
-    into a single temporary SQLite database connection and returns (tmp_db_path, conn, table_schemas).
-    """
-    tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
-    tmp_path = tmp.name
-    tmp.close()
-    
-    conn = sqlite3.connect(tmp_path)
-    
-    target_files = []
-    if documents_dir.exists():
-        for p in documents_dir.glob("**/*"):
-            if p.is_file():
-                if selected_sources:
-                    if p.name in selected_sources or str(p.relative_to(documents_dir)) in selected_sources:
-                        target_files.append(p)
-                else:
-                    target_files.append(p)
-
-    table_schemas = {}
-
-    for p in target_files:
-        ext = p.suffix.lower()
-        base_name = sanitize_table_name(p.stem)
-        
-        try:
-            if ext in [".xlsx", ".xls", ".xlsm"]:
-                excel_file = pd.ExcelFile(p)
-                for sheet in excel_file.sheet_names:
-                    # Read without headers to detect the actual header row
-                    df = pd.read_excel(excel_file, sheet_name=sheet, header=None).dropna(how='all')
-                    if not df.empty:
-                        # Find the label index of the row with the most non-null values (usually the header)
-                        header_label = df.notna().sum(axis=1).idxmax()
-                        header_pos = df.index.get_loc(header_label)
-                        
-                        # Set the columns and keep only data rows
-                        df.columns = df.iloc[header_pos].astype(str).str.strip()
-                        df = df.iloc[header_pos + 1:].reset_index(drop=True)
-                        df = df.dropna(how='all', axis=1)
-                        
-                        if df.empty:
-                            continue
-                            
-                        df = prepare_dataframe_for_sql(df)
-                        t_name = base_name if len(excel_file.sheet_names) == 1 else sanitize_table_name(f"{base_name}_{sheet}")
-                        df.to_sql(t_name, conn, index=False, if_exists="replace")
-                        
-                        samples = {}
-                        for col in df.columns:
-                            unique_vals = [str(v).strip() for v in df[col].dropna().unique()[:3] if str(v).strip()]
-                            samples[str(col)] = unique_vals
-                            
-                        table_schemas[t_name] = {
-                            "source_file": p.name,
-                            "columns": list(df.columns),
-                            "samples": samples,
-                            "row_count": len(df)
-                        }
-            elif ext in [".csv", ".tsv", ".txt"]:
-                sep = '\t' if ext == ".tsv" else ','
-                try:
-                    df = pd.read_csv(p, sep=sep).dropna(how='all')
-                    if not df.empty and len(df.columns) > 1:
-                        df = prepare_dataframe_for_sql(df)
-                        t_name = base_name
-                        df.to_sql(t_name, conn, index=False, if_exists="replace")
-                        
-                        samples = {}
-                        for col in df.columns:
-                            unique_vals = [str(v).strip() for v in df[col].dropna().unique()[:3] if str(v).strip()]
-                            samples[str(col)] = unique_vals
-                            
-                        table_schemas[t_name] = {
-                            "source_file": p.name,
-                            "columns": list(df.columns),
-                            "samples": samples,
-                            "row_count": len(df)
-                        }
-                except Exception:
-                    pass
-            elif ext in [".json", ".jsonl"]:
-                try:
-                    df = pd.read_json(p, lines=(ext == ".jsonl"))
-                    if not df.empty:
-                        df = prepare_dataframe_for_sql(df)
-                        t_name = base_name
-                        df.to_sql(t_name, conn, index=False, if_exists="replace")
-                        
-                        samples = {}
-                        for col in df.columns:
-                            unique_vals = [str(v).strip() for v in df[col].dropna().unique()[:3] if str(v).strip()]
-                            samples[str(col)] = unique_vals
-                            
-                        table_schemas[t_name] = {
-                            "source_file": p.name,
-                            "columns": list(df.columns),
-                            "samples": samples,
-                            "row_count": len(df)
-                        }
-                except Exception:
-                    pass
-            elif ext in [".db", ".sqlite", ".sqlite3"]:
-                try:
-                    src_conn = sqlite3.connect(p)
-                    cursor = src_conn.cursor()
-                    cursor.execute("SELECT name FROM sqlite_master WHERE type='table';")
-                    tables = [row[0] for row in cursor.fetchall() if not row[0].startswith('sqlite_')]
-                    for t in tables:
-                        df = pd.read_sql_query(f"SELECT * FROM `{t}`", src_conn)
-                        df = prepare_dataframe_for_sql(df)
-                        t_name = sanitize_table_name(f"{base_name}_{t}")
-                        df.to_sql(t_name, conn, index=False, if_exists="replace")
-                        
-                        samples = {}
-                        for col in df.columns:
-                            unique_vals = [str(v).strip() for v in df[col].dropna().unique()[:3] if str(v).strip()]
-                            samples[str(col)] = unique_vals
-                            
-                        table_schemas[t_name] = {
-                            "source_file": p.name,
-                            "columns": list(df.columns),
-                            "samples": samples,
-                            "row_count": len(df)
-                        }
-                    src_conn.close()
-                except Exception:
-                    pass
-            elif ext == ".sql":
-                try:
-                    sql_text = p.read_text(encoding='utf-8', errors='ignore')
-                    conn.executescript(sql_text)
-                    cursor = conn.cursor()
-                    cursor.execute("SELECT name FROM sqlite_master WHERE type='table';")
-                    tables = [row[0] for row in cursor.fetchall() if not row[0].startswith('sqlite_')]
-                    for t in tables:
-                        if t not in table_schemas:
-                            df = pd.read_sql_query(f"SELECT * FROM `{t}`", conn)
-                            df = prepare_dataframe_for_sql(df)
-                            samples = {}
-                            for col in df.columns:
-                                unique_vals = [str(v).strip() for v in df[col].dropna().unique()[:3] if str(v).strip()]
-                                samples[str(col)] = unique_vals
-                                
-                            table_schemas[t] = {
-                                "source_file": p.name,
-                                "columns": list(df.columns),
-                                "samples": samples,
-                                "row_count": len(df)
-                            }
-                except Exception:
-                    pass
-        except Exception as e:
-            print(f"Error loading {p.name} into universal SQL engine: {e}")
-
-    return tmp_path, conn, table_schemas
-
 _SQL_FORBIDDEN = re.compile(
     r"\b(insert|update|delete|drop|alter|create|attach|detach|pragma|vacuum|reindex)\b",
     re.IGNORECASE,
@@ -412,98 +207,73 @@ def rows_to_evidence(question: str, col_names: list, rows: list) -> str:
     return "\n".join(lines)
 
 
-def execute_universal_structured_query(query: str, documents_dir: Path, selected_sources: list[str], model_name: str):
+def execute_universal_structured_query(query: str, documents_dir: Path, selected_sources: list[str] | None, model_name: str):
     """
-    Executes a structured SQL calculation across all target structured files.
-    Returns (final_prompt_for_prose, sql_query, sql_result, citations) or (None, None, None, []) if failed/not applicable.
+    Text-to-SQL over the records DB (src/records.py), limited to tables loaded from selected_sources
+    (all tables when None). The model sees only those tables' catalog, and the connection can
+    read only those tables, so a guessed table name outside the scope fails closed.
+    Returns (final_prompt_for_prose, sql_query, sql_result, citations) or (None, None, None, []).
     """
-    tmp_path, conn, table_schemas = build_universal_sqlite_db(documents_dir, selected_sources)
-    
-    if not table_schemas:
-        if conn:
-            conn.close()
-        try:
-            os.remove(tmp_path)
-        except:
-            pass
+    from src import records
+    entries = records.catalog(selected_sources)
+    if not entries:
         return None, None, None, []
+    by_table = {e["table"]: e for e in entries}
 
-    schema_descriptions = []
-    for t_name, info in table_schemas.items():
-        cols_desc = []
-        for c, samples in info["samples"].items():
-            sample_str = f" (e.g. {', '.join([repr(s) for s in samples])})" if samples else ""
-            cols_desc.append(f"{c}{sample_str}")
-            
-        schema_descriptions.append(
-            f"Table Name: '{t_name}' (Source File: {info['source_file']}, Total Rows: {info['row_count']})\n"
-            f"Columns with sample data:\n" + "\n".join(f"  - {cd}" for cd in cols_desc)
-        )
-        
-    schema_prompt = "\n\n".join(schema_descriptions)
-    
     sql_prompt = (
-        f"You are a SQL expert. Given the following SQLite database tables and column schemas (with sample data):\n\n"
-        f"{schema_prompt}\n\n"
+        f"You are a SQL expert. Given the following SQLite tables (column types and sample values):\n\n"
+        f"{records.schema_prompt(entries)}\n\n"
         f"User Question: '{query}'\n\n"
         f"Write a valid SQLite SELECT query to accurately answer the question. "
         f"Guidelines:\n"
         f"- Use exact column and table names from the schema provided above. Do NOT invent or guess column names.\n"
         f"- Compare numeric columns mathematically (e.g. >, <, =).\n"
         f"- Use case-insensitive matching (e.g. LIKE '%term%' or LOWER(column) = 'term') for string comparisons.\n"
+        f"- When listing rows, also select the table's primary key columns.\n"
         f"- ONLY return the raw SQL query without markdown formatting, code blocks, or explanations."
     )
 
     sql_query = generate_ollama_answer(sql_prompt, model_name).strip()
     sql_query = sql_query.replace("```sql", "").replace("```", "").strip().rstrip(";").strip()
 
+    conn = None
     try:
         if not is_safe_select(sql_query):
             raise ValueError(f"Rejected non-SELECT SQL from model: {sql_query!r}")
-        conn.execute("PRAGMA query_only = ON")
+        conn = records.query_connection(set(by_table))
         cur = conn.cursor()
         cur.execute(sql_query)
         sql_result = cur.fetchmany(MAX_SQL_ROWS)
         col_names = [description[0] for description in cur.description] if cur.description else []
-        conn.close()
-        try:
-            os.remove(tmp_path)
-        except:
-            pass
-            
-        unique_sources = ", ".join(list(set(info["source_file"] for info in table_schemas.values())))
-        used_tables = [t for t in table_schemas if re.search(rf'\b{re.escape(t)}\b', sql_query, re.IGNORECASE)]
-        citations = [{
-            "source": unique_sources,
-            "page": 1,
-            "score": 1.0,
-            "kind": "sql",
-            "sql": sql_query,
-            "text": rows_to_evidence(query, col_names, sql_result),
-            # Raw result, so each cited row can be named by table and key (see src/pipeline.py).
-            "tables": used_tables or list(table_schemas),
-            "columns": col_names,
-            "rows": [list(r) for r in sql_result],
-        }]
-        
-        final_prompt = (
-            f"The user asked: '{query}'.\n"
-            f"The database execution result for query [{sql_query}] is:\n"
-            f"Result Rows: {sql_result}\n\n"
-            f"Formulate a clear, direct, concise, and natural language response answering the user's question based strictly on this database result."
-        )
-        
-        return final_prompt, sql_query, sql_result, citations
-        
     except Exception as e:
         print(f"Universal SQL execution error: {e}")
+        return None, None, None, []
+    finally:
         if conn:
             conn.close()
-        try:
-            os.remove(tmp_path)
-        except:
-            pass
-        return None, None, None, []
+
+    used_tables = [t for t in by_table if re.search(rf'\b{re.escape(t)}\b', sql_query, re.IGNORECASE)] or list(by_table)
+    citations = [{
+        "source": ", ".join(sorted({by_table[t]["source"] for t in used_tables})),
+        "page": 1,
+        "score": 1.0,
+        "kind": "sql",
+        "sql": sql_query,
+        "text": rows_to_evidence(query, col_names, sql_result),
+        # Raw result, so each cited row can be named by table and primary key (see src/pipeline.py).
+        "tables": used_tables,
+        "key_columns": by_table[used_tables[0]]["primary_key"],
+        "columns": col_names,
+        "rows": [list(r) for r in sql_result],
+    }]
+
+    final_prompt = (
+        f"The user asked: '{query}'.\n"
+        f"The database execution result for query [{sql_query}] is:\n"
+        f"Result Rows: {sql_result}\n\n"
+        f"Formulate a clear, direct, concise, and natural language response answering the user's question based strictly on this database result."
+    )
+    return final_prompt, sql_query, sql_result, citations
 
 
 def execute_student_scoped_query(query: str, student_id: str, documents_dir: Path, model_name: str):
@@ -619,6 +389,7 @@ def execute_student_scoped_query(query: str, student_id: str, documents_dir: Pat
                     "source": c.get("source", "Public Placement Circular"),
                     "page": c.get("page", 1),
                     "chunk_index": c.get("chunk_index", 0),
+                    "record_id": c.get("record_id"),
                     "score": c.get("score", 1.0),
                     "text": c.get("text", "")
                 })
@@ -661,46 +432,24 @@ def get_student_record(student_id: str, documents_dir: Path) -> dict | None:
     except Exception:
         pass
 
-    # Step 2: Fallback to scanning uploaded documents
-    tmp_path, conn, table_schemas = build_universal_sqlite_db(documents_dir, None)
-    if not table_schemas:
-        if conn:
-            conn.close()
-        try:
-            os.remove(tmp_path)
-        except:
-            pass
+    # Step 2: Fallback to the roster tables in the records DB (a table with a student id and a CGPA)
+    from src import records
+    roster = next((e for e in records.catalog()
+                   if {c["name"] for c in e["columns"]} & {"student_id", "usn", "roll_number", "roll_no", "reg_no"}
+                   and "cgpa" in {c["name"] for c in e["columns"]}), None)
+    if not roster:
         return None
-
-    target_table = None
-    id_column = None
-    for t_name, info in table_schemas.items():
-        for col in info["samples"].keys():
-            if col.lower() in ["student_id", "usn", "roll_number", "roll_no", "id", "reg_no"]:
-                target_table = t_name
-                id_column = col
-                break
-        if target_table:
-            break
-
-    if not target_table or not id_column:
-        conn.close()
-        try:
-            os.remove(tmp_path)
-        except:
-            pass
-        return None
-
-    safe_sql = f"SELECT * FROM \"{target_table}\" WHERE LOWER(TRIM(\"{id_column}\")) = ? LIMIT 1;"
-    cur = conn.cursor()
-    cur.execute(safe_sql, (student_id.strip().lower(),))
-    row = cur.fetchone()
-    col_names = [description[0] for description in cur.description] if cur.description else []
-    conn.close()
+    names = {c["name"] for c in roster["columns"]}
+    id_column = next(c for c in ("student_id", "usn", "roll_number", "roll_no", "reg_no") if c in names)
+    conn = records.query_connection({roster["table"]})
     try:
-        os.remove(tmp_path)
-    except:
-        pass
+        cur = conn.cursor()
+        cur.execute(f'SELECT * FROM "{roster["table"]}" WHERE LOWER(TRIM("{id_column}")) = ? LIMIT 1',
+                    (student_id.strip().lower(),))
+        row = cur.fetchone()
+        col_names = [d[0] for d in cur.description] if cur.description else []
+    finally:
+        conn.close()
 
     if not row:
         return None
@@ -713,4 +462,3 @@ def get_student_record(student_id: str, documents_dir: Path) -> dict | None:
     rec["Backlogs"] = rec.get("backlogs") or rec.get("Backlogs") or 0
     rec["Placed_Company"] = rec.get("placement_status") or rec.get("placed_company") or rec.get("Placed_Company") or "Eligible"
     return rec
-

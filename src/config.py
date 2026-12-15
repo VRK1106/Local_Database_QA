@@ -8,11 +8,15 @@ try:
     load_dotenv(BASE_DIR / '.env')  # real env vars win over .env
 except ImportError:
     pass
-DOCUMENTS_DIR = BASE_DIR / 'documents' 
+DOCUMENTS_DIR = Path(os.environ.get('DOCUMENTS_DIR') or BASE_DIR / 'documents')
 VECTOR_DB_DIR = Path(os.environ.get('VECTOR_DB_DIR') or BASE_DIR / 'vector_db')
 
 DOCUMENTS_DIR.mkdir(parents=True, exist_ok=True) 
 VECTOR_DB_DIR.mkdir(parents=True, exist_ok=True) 
+
+# Structured records (every CSV/Excel/SQLite table in documents/) live in one SQLite file next to
+# the vector index: both are derived from documents/ and rebuilt by `python -m src.ingest --rebuild`.
+RECORDS_DB_PATH = Path(os.environ.get('RECORDS_DB_PATH') or VECTOR_DB_DIR / 'records.db')
 
 from urllib.parse import urlparse
 
@@ -58,6 +62,8 @@ DEFAULT_OLLAMA_MODEL = os.environ.get('DEFAULT_OLLAMA_MODEL', 'qwen2.5-coder:lat
 # a document chunk is "<file>#p<page>#c<chunk>". A SQL aggregate with no key column cites "<table>:*".
 RECORD_ID_ROW_FORMAT = "{table}:{key}"
 RECORD_ID_TEXT_FORMAT = "{file}#p{page}#c{chunk}"
+# Joins the columns of a composite key, e.g. grades:STU001|CS201.
+RECORD_KEY_SEPARATOR = "|"
 
 # Optional shared key for /api/v1/*: when set, callers must send it in the X-API-Key header.
 # Unset (the default) leaves the API open, as the brief's contract has no authentication.

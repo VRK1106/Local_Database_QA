@@ -11,7 +11,8 @@ import re
 import time
 from dataclasses import dataclass, field
 
-from src.config import DOCUMENTS_DIR, DEFAULT_OLLAMA_MODEL, RECORD_ID_ROW_FORMAT, RECORD_ID_TEXT_FORMAT
+from src.config import (DOCUMENTS_DIR, DEFAULT_OLLAMA_MODEL, RECORD_ID_ROW_FORMAT, RECORD_ID_TEXT_FORMAT,
+                        RECORD_KEY_SEPARATOR)
 from src.embeddings import embed_query
 from src.vectorstore import search, stats
 from src.ollama_client import build_rag_prompt, generate_ollama_answer, list_ollama_models
@@ -85,23 +86,29 @@ def _chunk_citation(hit: dict) -> dict:
         "page": hit["page"],
         "score": hit["score"],
         "text": hit["text"],
-        "record_id": make_record_id(file=hit["source"], page=hit.get("page"), chunk=hit.get("chunk_index")),
+        "record_id": hit.get("record_id") or make_record_id(file=hit["source"], page=hit.get("page"),
+                                                             chunk=hit.get("chunk_index")),
     }
 
 
 def _sql_row_ids(citation: dict) -> list[tuple[str, str]]:
-    """(record_id, snippet) for each row an SQL answer used; the whole table when rows have no key."""
+    """(record_id, snippet) for each row an SQL answer used; the whole table when the rows
+    do not carry the table's primary key (counts, averages)."""
     tables = citation.get("tables") or []
     table = tables[0] if tables else "query"
-    columns = citation.get("columns") or []
+    columns = [str(c) for c in citation.get("columns") or []]
     rows = citation.get("rows") or []
-    key_col = next((i for i, c in enumerate(columns) if _KEY_COLUMN.match(str(c))), None)
-    if key_col is None or not rows:
+    key_cols = citation.get("key_columns")
+    if key_cols is None:  # older citations: guess an id-like column
+        key_cols = [next((c for c in columns if _KEY_COLUMN.match(c)), None)]
+    idx = [columns.index(c) for c in key_cols if c in columns]
+    if not rows or not key_cols or len(idx) != len(key_cols):
         return [(make_record_id(table=t, key="*"), citation["text"]) for t in (tables or [table])]
     out = []
     for row in rows[:MAX_ROW_SOURCES]:
         snippet = "; ".join(f"{c}: {v}" for c, v in zip(columns, row))
-        out.append((make_record_id(table=table, key=row[key_col]), snippet))
+        key = RECORD_KEY_SEPARATOR.join(str(row[i]) for i in idx)
+        out.append((make_record_id(table=table, key=key), snippet))
     return out
 
 
@@ -110,7 +117,9 @@ def _with_record_ids(citations: list[dict]) -> list[dict]:
     out = []
     for c in citations:
         c = dict(c)
-        if c.get("kind") == "sql":
+        if c.get("record_id"):
+            pass  # a record card or FAQ entry already names its row
+        elif c.get("kind") == "sql":
             c["record_id"] = _sql_row_ids(c)[0][0]
         elif c.get("table"):
             c["record_id"] = make_record_id(table=c["table"], key=c.get("key"))
