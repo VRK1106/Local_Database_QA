@@ -1,4 +1,4 @@
-"""One answering pipeline for every client (web UI stream, REST API, eval).
+"""One answering pipeline for every client (web UI stream and REST API).
 
 prepare() decides the route and gathers the evidence; answer() runs the model and
 returns the API-shaped result. The streaming route calls prepare() and streams the
