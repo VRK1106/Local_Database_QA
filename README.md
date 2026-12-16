@@ -1,275 +1,276 @@
-# Local Database QA — Offline Placement Assistant with a Trust Layer
+# AMYPO Local Database QA
 
-> Ask questions about your institution's records and documents — by typing or by voice — and get
-> answers that **never leave the machine** and are **fact-checked sentence by sentence** before you rely on them.
+A self-hosted question-answering module over AMYPO's course material, policies and academic
+records. It answers in plain English, cites the record behind every answer, and abstains when the
+data does not support an answer. Every model, index and database runs on this machine. No paid or
+third-party API is called.
 
-[![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
-[![Flask](https://img.shields.io/badge/framework-Flask-black.svg)](https://flask.palletsprojects.com/)
-[![Offline](https://img.shields.io/badge/runs-100%25%20offline-brightgreen.svg)](#what-runs-where-offline-guarantee)
-[![License](https://img.shields.io/badge/license-MIT-purple.svg)](LICENSE)
+Built for HackWithAMYPO 2026, Problem Statement 7 ([PS7_Database_Answering.pdf](PS7_Database_Answering.pdf)).
 
-**Problem statements addressed**
+- One-page summary for judges: [SUMMARY.md](SUMMARY.md)
+- Models, licences, evaluation, known failures: [MODEL_CARD.md](MODEL_CARD.md)
+- Full evaluation report: [eval/EVALUATION_REPORT.md](eval/EVALUATION_REPORT.md)
+- API spec: [openapi.yaml](openapi.yaml) (Swagger UI at `/docs`, served offline)
 
-1. **Offline database retrieval** — a hybrid engine: questions about numbers and lists run as SQL over
-   spreadsheets/CSVs; questions about policies run as retrieval-augmented generation (RAG) over documents.
-   The LLM, embeddings, vector store, speech-to-text and the UI assets all run locally.
-2. **Reducing false information from hallucinations** — an NLI *trust layer* checks every sentence of
-   every answer against the exact text it was given and shows the matching source sentence. A
-   **Fact-Check mode** lets anyone paste a claim or rumour and check it against the documents.
-
-![Q&A with the trust layer](docs/img/qa_trust_layer.png)
-
-| Student fact-check | Knowledge base |
-|---|---|
-| ![Student fact-check](docs/img/student_fact_check.png) | ![Knowledge base](docs/img/knowledge_base.png) |
-
----
+![Architecture](docs/architecture.png)
 
 ## Contents
 
 - [How it works](#how-it-works)
-- [Features](#features)
-- [What runs where (offline guarantee)](#what-runs-where-offline-guarantee)
-- [Demo accounts](#demo-accounts)
-- [Quick start — Docker (recommended)](#quick-start--docker-recommended)
-- [Quick start — local Python](#quick-start--local-python)
-- [Loading your own data](#loading-your-own-data)
+- [Quick start: local Python](#quick-start-local-python)
+- [Quick start: Docker](#quick-start-docker)
+- [API](#api)
+- [Accounts and roles](#accounts-and-roles)
+- [Loading data](#loading-data)
 - [Configuration](#configuration)
-- [Testing](#testing)
-- [Evaluation results](#evaluation-results)
-- [Repository structure](#repository-structure)
+- [Tests](#tests)
+- [Evaluation](#evaluation)
+- [Repository layout](#repository-layout)
 - [Troubleshooting](#troubleshooting)
-- [Team](#team)
-
----
 
 ## How it works
 
 ```
- Browser (vanilla JS, all assets local)
-   │  type or speak ──► /api/transcribe ──► faster-whisper (local)
-   ▼
- Flask app  ── role scope (student / placement officer / developer), audit log
-   │
-   ├─ Router ── "how many / average / highest / list…" ──► Text-to-SQL
-   │                                                     LLM writes ONE read-only SELECT
-   │                                                     → guard → temp SQLite (query_only)
-   │                                                     → rows rendered as evidence
-   │
-   └─ otherwise ──► RAG: bge-small embeddings → ChromaDB (visibility-filtered)
-                    → top-6 titled chunks → Ollama (qwen2.5-coder, temperature 0)
-   │
-   ▼  answer streams to the browser (Server-Sent Events)
- Trust layer  /api/verify_trust
-   split answer into sentences → pick on-topic evidence sentences → NLI cross-encoder
-   (nli-deberta-v3-small) + exact number check for SQL results
-   → Verified / Not found / Contradicts source, with the matching source sentence
+question
+  │
+  ▼
+Router (TF-IDF + logistic regression)
+  ├─ sql            counts, averages, top-N   → LLM writes ONE read-only SELECT → guard
+  │                                             → SQLite records DB (query_only)
+  ├─ record_lookup  one fact about one row     ┐ bge-small embeddings → embedded Chroma
+  ├─ doc            policies, FAQs, circulars  ┘ → top chunks → Ollama (Qwen 2.5, temp 0)
+  ├─ match          eligibility, skill gaps    → rule engine (no model)
+  └─ out_of_scope                              → abstain
+  │
+  ▼
+Grounding: NLI (nli-deberta-v3-small) checks each sentence against its evidence, plus an exact
+number check for SQL; unsupported sentences dropped; confidence < 0.45 → abstain
+  │
+  ▼
+{ answer, sources: [{record_id, snippet}], confidence }
 ```
 
-Students are additionally isolated at row level: questions about their own record are answered from
-their verified registry row with parameterised SQL (no LLM-written SQL), and questions about other
-students are refused.
+Storage is local files only: an SQLite records DB and an embedded Chroma index (both rebuilt
+from `documents/`), and an SQLite auth DB for users, tickets and the audit log.
 
-## Features
+The web UI (Flask, vanilla JS, all assets in `static/vendor`) adds a chat view with streamed
+answers, per-sentence fact-check badges, a fact-check mode for pasted claims, a placement matcher
+page, document management, support tickets and optional offline voice input.
 
-| Area | What you get |
-|---|---|
-| **Hybrid retrieval** | SQL over every `.xlsx/.csv/.json/.sqlite` in `documents/`; RAG over `.pdf/.docx/.txt/.md`. The SQL that ran is shown under the answer. |
-| **Trust layer** | Per-sentence verdicts with the quoted source sentence; score = share of facts confirmed, any contradiction caps it at 30 % and raises a red alert. Answers that say "not in the documents" get a *no guess* badge. |
-| **Fact-Check mode** | Paste a statement ("students with 3 backlogs can sit for Apex") → contradiction shown with the official line it contradicts. |
-| **Offline voice** | Mic → local Whisper → question box → auto-ask (toggle in Settings). Real level meter, auto-stop on silence, clear errors (blocked/missing mic). |
-| **Roles (RBAC)** | Student · Placement officer · Developer. Public/internal document visibility, row-level student isolation, developer *View-As*, audit log. |
-| **Tickets** | Students raise issues (e.g. CGPA mismatch) to the placement cell; staff can add internal notes students never see. |
-| **Admin** | Upload/index documents, set visibility, manage students and users, guarded database reset. |
-| **Read aloud** | Answers can be spoken with the computer's built-in voices (Settings → voice, speed). |
+## Quick start: local Python
 
-## What runs where (offline guarantee)
-
-| Component | Where it runs | Internet needed? |
-|---|---|---|
-| LLM (Ollama, `qwen2.5-coder`) | local container / local Ollama | No (model pulled once) |
-| Embeddings (`BAAI/bge-small-en-v1.5`) | backend | No (baked into image) |
-| Trust layer (`cross-encoder/nli-deberta-v3-small`) | backend | No (baked into image) |
-| Speech-to-text (`faster-whisper base.en`) | backend | No (baked into image) |
-| Vector store (ChromaDB) | local container | No |
-| Users, records, tickets, audit (PostgreSQL / SQLite fallback) | local | No |
-| Fonts, icons, Markdown, sanitiser (UI) | served from `static/vendor` | No |
-
-The Docker image sets `HF_HUB_OFFLINE=1`. Verified in the browser network panel: a full session makes
-requests to `localhost` only.
-
-## Demo accounts
-
-Seeded on first start. `admin` must set a new password at first login (the app blocks
-everything else until then; API calls get `403 {"error": "password_change_required"}`).
-Change the others before any real use:
-
-| Role | Username | Password |
-|---|---|---|
-| Student (STU001) | `stu001` | `Password@123` |
-| Placement officer | `admin` | `admin123` |
-| Developer | `dev_admin` | `DeveloperPass@1234` |
-
-## Quick start — Docker (recommended)
-
-Needs Docker Desktop (and an NVIDIA GPU for fast answers; CPU works, slower).
-
-```bash
-cp .env.example .env            # optional: WHISPER_MODEL etc. (secrets are generated)
-docker compose up -d --build
-docker exec amypo_ollama ollama pull qwen2.5-coder:latest   # first time only
-```
-
-Open <http://localhost:5000>. Sample documents in `documents/` are copied in and indexed on first start.
-
-> Tip for demos: stop any other Ollama instance on the same GPU first, or the model is split
-> between CPU and GPU and answers slow down several times.
-
-## Quick start — local Python
+Needs Python 3.10+ and [Ollama](https://ollama.com) running locally.
 
 ```bash
 python -m venv .venv
-.venv\Scripts\activate           # Linux/macOS: source .venv/bin/activate
+.venv\Scripts\activate             # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
-ollama pull qwen2.5-coder:latest
-python app.py                    # dev server on http://127.0.0.1:5000
-python run_production.py         # or: Waitress production server
+ollama pull qwen2.5-coder:latest   # the model used for the evaluation
+python app.py                      # http://127.0.0.1:5000
 ```
 
-Without `DATABASE_URL` / `CHROMA_SERVER_URL` the app uses a local SQLite file (`auth.db`) and an
-embedded ChromaDB in `vector_db/`. Windows users can run `setup.bat` then `run.bat`.
+On Windows, `setup.bat` then `run.bat` does the same. `run.sh` is the Linux/macOS launcher.
+`python run_production.py` starts the Waitress server instead of the Flask dev server.
 
-The microphone works on `http://localhost` or over HTTPS (a browser rule for secure pages). Opening
-the app from another device by plain-HTTP IP address will block the mic.
+On first start the app builds the index from `documents/` (about 40 s on a laptop CPU for the
+sample data) and generates its secrets into `instance/secrets.json` (git-ignored).
 
-## Loading your own data
-
-Put files in `documents/` and run one command:
+## Quick start: Docker
 
 ```bash
-python -m src.ingest            # index new or changed files; a re-run with no changes does nothing
-python -m src.ingest --rebuild  # drop the vector index and records DB and rebuild both from documents/
+docker compose up -d --build
 ```
 
-The app runs the same sync on every start, and uploads from the Documents page go through it too.
+Open <http://localhost:5000>. This starts Ollama, a one-shot `ollama-init` that loads the model,
+and the backend. The model comes from a bundled GGUF in [models/](models/README.md) if there is one;
+otherwise it is pulled once. The embedder and NLI models are baked into the image
+(`HF_HUB_OFFLINE=1`).
 
-- **Tables** (`.csv`, `.tsv`, `.xlsx`/`.xls` sheets, `.db`/`.sqlite` tables) are loaded into one SQLite
-  records DB (`vector_db/records.db`). The loader skips title or summary rows above the table, finds
-  the primary key (an id column, an id pair such as student + course, or the first unique column)
-  and the column types. The catalog (table, typed columns, 3 sample values, row count, key) is what
-  the text-to-SQL prompt sees.
-- **Every row becomes a record card** such as `courses AMY303: course name Embedded Systems and IoT;
-  faculty Dr. Venkatesh Iyer`, indexed for retrieval and cited as `<table>:<key>`
-  (`courses:AMY303`, `grades:STU001|AMY101` for a two-column key). Tables with a question and an
-  answer column (such as logged queries) are indexed as "previously asked" FAQ entries.
-- **Prose** (`.pdf`, `.docx`, `.txt`, `.md`) is chunked and cited as `<file>#p<page>#c<chunk>`.
-- **Answered support tickets** are indexed as a staff-only FAQ (`tickets:<ticket number>`).
-- **Visibility:** a new file is `internal` unless its name contains `public`, `circular` or `notice`;
-  officers can change it on the Documents page and re-indexing keeps their choice. The table name
-  drops a `sample_public_` / `sample_internal_` prefix (`sample_public_courses.csv` -> `courses`).
-  API calls without a `user_id` can only search, and run SQL over, public files.
+- Default model in Docker: `qwen2.5:3b-instruct`. It fits the memory caps (Ollama 3.5 GB +
+  backend 2.5 GB). The benchmark was run with `qwen2.5-coder:latest` (7B). To use it, set
+  `DEFAULT_OLLAMA_MODEL=qwen2.5-coder:latest` and raise `OLLAMA_MEM_LIMIT` in `.env`.
+  The 3B model's licence is the Qwen Research Licence (see [MODEL_CARD.md](MODEL_CARD.md)).
+- NVIDIA GPU: `docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d`
+- Offline proof (no internet route, no published port):
+  `docker compose -f docker-compose.yml -f docker-compose.offline.yml up -d`, then query from
+  inside the network as shown in [docker-compose.offline.yml](docker-compose.offline.yml).
+- Voice input is off in Docker. Build with `--build-arg WHISPER_MODEL=base.en` and run with
+  `VOICE_ENABLED=1` to turn it on.
 
-On the sample data a full rebuild takes about 40 s on a laptop CPU (545 chunks, 10 tables).
+## API
+
+| Method and path | Auth | Purpose |
+|---|---|---|
+| `POST /api/v1/ask` | none, or `X-API-Key` when `API_KEY` is set | Answer a question with cited sources |
+| `GET /api/v1/health` | none | Status, model, index size |
+| `GET /api/v1/match/company/{name}` | `X-API-Key`, or a signed-in officer / developer | Eligible students for a drive, ranked, with skill gaps |
+| `GET /api/v1/match/student/{student_id}` | `X-API-Key`, or a signed-in officer / developer | Drives a student is eligible for |
+| `GET /openapi.yaml`, `GET /docs` | none | OpenAPI spec and offline Swagger UI |
+
+```bash
+curl -s -X POST http://127.0.0.1:5000/api/v1/ask \
+  -H "Content-Type: application/json" \
+  -d '{"question": "How many elective courses are offered?"}'
+```
+
+```json
+{ "answer": "There are 4 elective courses offered.",
+  "sources": [ { "record_id": "courses:*", "snippet": "..." } ],
+  "confidence": 0.98 }
+```
+
+- `user_id` (optional): a student ID or student username. The answer is then limited to that
+  student's own record and public documents.
+- Without `user_id`: with `API_KEY` set and sent, the caller sees all data; with no key
+  configured, answers come from public data only.
+- An abstention returns *"I could not find this in AMYPO's records."* with `confidence` ≤ 0.45
+  and the closest sources.
+- **Set `API_KEY` on any shared deployment.** Without it, `user_id` is an unverified claim.
+
+`record_id` format:
+
+| Source | Format | Example |
+|---|---|---|
+| Table row | `<table>:<primary key>` | `courses:AMY303` |
+| Row with a two-column key | `<table>:<key1>\|<key2>` | `grades:STU001\|AMY101` |
+| SQL aggregate (count, average) | `<table>:*` | `courses:*` |
+| Document chunk | `<file>#p<page>#c<chunk>` | `sample_public_faq.md#p1#c0` |
+| Answered support ticket | `tickets:<number>` | `tickets:TCK-0825` |
+
+The web UI's own endpoints (`/api/upload`, `/api/transcribe`, streaming chat) need a signed-in
+session. `openapi.yaml` documents the upload and voice endpoints too.
+
+## Accounts and roles
+
+| Role | Can see and do |
+|---|---|
+| Student | Own record only (parameterised SQL, no LLM-written SQL), public documents, raise tickets |
+| Placement officer | All records and documents, matcher, upload documents and set visibility, manage students, answer tickets, audit log |
+| Developer | Everything above, plus user roles, config, logs, *View As* another role, guarded DB reset |
+
+Three demo accounts (`stu001`, `admin`, `dev_admin`) are seeded on first start, and the
+server console shows their starting passwords. `admin` must set a new password before anything
+else works. **Change all three before any real use.** Developer accounts can only be created
+from the terminal: `flask --app app create-developer <username>`.
+
+## Loading data
+
+Put files in `documents/` and run:
+
+```bash
+python -m src.ingest            # index new or changed files; does nothing if nothing changed
+python -m src.ingest --rebuild  # drop the index and records DB, rebuild both from documents/
+```
+
+The app runs the same sync on every start, and uploads from the Documents page use it too.
+
+- **Tables** (`.csv`, `.tsv`, `.xlsx`/`.xls` sheets, `.db`/`.sqlite` tables) load into one SQLite
+  records DB (`vector_db/records.db`). The loader skips title rows and finds each table's
+  primary key and column types. Every row also becomes a short "record card" indexed for retrieval.
+- **Prose** (`.pdf`, `.docx`, `.txt`, `.md`) is split into chunks.
+- **Answered support tickets** are indexed as a staff-only FAQ.
+- **Visibility:** a file is `internal` unless its name contains `public`, `circular` or
+  `notice`. Officers can change this on the Documents page. A `sample_public_` /
+  `sample_internal_` name prefix is dropped from table names.
+
+Sample data: 545 chunks from 10 tables and the policy, FAQ and circular files in `documents/`.
 
 ## Configuration
 
-All settings are environment variables; `.env` is loaded automatically (see `.env.example`).
+Environment variables; `.env` is loaded automatically. Template: [.env.example](.env.example).
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `HOST` / `PORT` | `127.0.0.1` / `5000` | Bind address (`0.0.0.0` to serve the LAN) |
-| `FLASK_DEBUG` | `0` | Never enable on a shared network (interactive debugger) |
-| `APP_SECRET_KEY` / `ADMIN_TOKEN` | generated | Empty → random values created on first start and kept in `instance/secrets.json` (git-ignored); `ADMIN_TOKEN` is printed once |
-| `DATABASE_URL` | empty → SQLite | PostgreSQL connection string |
-| `CHROMA_SERVER_URL` | empty → embedded | ChromaDB server |
-| `OLLAMA_BASE_URL` / `DEFAULT_OLLAMA_MODEL` | `http://localhost:11434` / `qwen2.5-coder:latest` | LLM |
-| `EMBEDDING_MODEL_NAME` | `BAAI/bge-small-en-v1.5` | Embeddings |
-| `WHISPER_MODEL` | `base.en` | Speech model (`tiny.en` for slower laptops) |
-| `DOCUMENTS_DIR` / `VECTOR_DB_DIR` / `RECORDS_DB_PATH` | `documents/` / `vector_db/` / `vector_db/records.db` | Source files, vector index, records DB |
-| `API_KEY` | empty (off) | When set, `/api/v1/ask` requires the `X-API-Key` header |
+| `HOST` / `PORT` | `127.0.0.1` / `5000` | Bind address (`0.0.0.0` serves the LAN) |
+| `FLASK_DEBUG` | `0` | Keep `0` on any shared network |
+| `APP_SECRET_KEY` / `ADMIN_TOKEN` | generated | Empty → random values kept in `instance/secrets.json` |
+| `API_KEY` | empty (off) | When set, `/api/v1/*` (except `/health`) needs the `X-API-Key` header |
+| `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama server |
+| `DEFAULT_OLLAMA_MODEL` | `qwen2.5-coder:latest` (Docker: `qwen2.5:3b-instruct`) | Generator |
+| `EMBEDDING_MODEL_NAME` | `BAAI/bge-small-en-v1.5` | Embedder |
+| `DOCUMENTS_DIR` / `VECTOR_DB_DIR` / `RECORDS_DB_PATH` | `documents/` / `vector_db/` / `vector_db/records.db` | Source files, index, records DB |
+| `AUTH_DB_PATH` | `auth.db` | Users, tickets, audit log |
+| `WHISPER_MODEL` / `VOICE_ENABLED` | `base.en` / on locally, off in Docker | Optional voice input |
 
-## Testing
+## Tests
 
 ```bash
-# Full offline suite (no server needed; models download once if not cached).
-# Uses a throwaway auth DB and vector index, so local data is never touched.
 python -m pytest -q
-
-# Live tests (app running on :5000)
-python tests/test_e2e_audit.py                       # 19 end-to-end checks incl. voice
-python test_resources/e2e_live_workflow.py           # 52 workflow checks
-python test_resources/verify_all_features.py         # 32 feature checks
-
-# Evaluation (app running; set API_KEY on the server and pass the same key here)
-python eval/run_eval.py --url http://127.0.0.1:5000 --api-key "$API_KEY" --split both --report
-python eval/retrieval_check.py                       # retrieval only (dev split), no LLM
-python router/train.py                               # query router held-out accuracy
 ```
 
-## Evaluation results
+Runs offline with no server. It uses a throwaway auth DB and index, so local data is never touched.
+It covers the API contract, RBAC and broken-function-level-authorisation checks, ingest and
+record ids, the SQL guard, routing, grounding and the matcher. The embedder and NLI models
+download once if they are not cached.
 
-From `python eval/run_eval.py --split both --report` (full per-question table in
-[eval/EVALUATION_REPORT.md](eval/EVALUATION_REPORT.md)). Every question goes over HTTP to
-`POST /api/v1/ask`; the benchmark (`eval/benchmark.json`, 100 questions: 25 SQL, 30 document,
-15 single-record, 15 matching, 15 unanswerable) has gold answers computed from `documents/`
-with pandas, independently of the app. Thresholds were tuned on the 60 dev questions only; the
-40 test questions were run once.
+Router accuracy on its 60 held-out questions: `python router/train.py`.
+
+## Evaluation
+
+With the app running:
+
+```bash
+python eval/run_eval.py --url http://127.0.0.1:5000 --api-key "$API_KEY" --split both --report
+python eval/retrieval_check.py    # retrieval only, no LLM
+```
+
+`--report` rewrites [eval/EVALUATION_REPORT.md](eval/EVALUATION_REPORT.md). The benchmark
+([eval/benchmark.json](eval/benchmark.json)) has 100 questions with gold answers computed from
+`documents/` apart from the app. To score AMYPO's own question set, see
+[eval/amypo/README.md](eval/amypo/README.md).
+
+Last run (2026-12-16, `qwen2.5-coder:latest`, laptop CPU):
 
 | Metric | dev (60) | test (40) |
 |---|---|---|
-| Accuracy | 0.93 | **0.75** |
-| P@1 / P@3 / P@5 (gold record id in first k sources) | 0.75 / 0.82 / 0.84 | 0.59 / 0.65 / 0.65 |
-| Hallucination rate (answered but wrong) | 0.05 | 0.15 |
-| Unanswerable questions abstained | 8/9 | 6/6 |
-| Abstain rate (all questions) | 0.15 | 0.25 |
+| Accuracy | 0.93 | 0.75 |
+| Precision@3 | 0.82 | 0.65 |
+| Hallucination rate | 0.05 | 0.15 |
+| Unanswerable abstained | 8/9 | 6/6 |
 | Latency p50 / p95 | 2.5 s / 5.4 s | 3.2 s / 8.0 s |
 
-Accuracy by type on test: SQL 7/10, documents 7/12, single record 4/6, matching 6/6,
-unanswerable 6/6. Run on 2026-12-16, commit `66e9ffd`, generator `qwen2.5-coder:latest`, on a
-laptop CPU. The dev/test gap is the honest generalisation estimate; several test misses are the
-strict scorer (a correct answer phrased differently from the gold text), listed in the report.
+Failure analysis: [MODEL_CARD.md](MODEL_CARD.md#known-failures).
 
-## Repository structure
+## Repository layout
 
 ```
-app.py                     Flask routes: auth, RBAC, streaming Q&A, trust, voice, documents, tickets
-run_production.py          Waitress server (used by Docker)
+app.py                  Flask app: web UI routes, auth, RBAC, chat stream, trust check, voice, tickets
+run_production.py       Waitress server (used by Docker)
 src/
-  pipeline.py              one answer pipeline (routing, scope, citations) for the UI stream and /api/v1
-  api_v1.py                POST /api/v1/ask, GET /api/v1/health
-  records.py               records DB: table loading, header/key/type detection, catalog, record cards
-  structured_query.py      router, text-to-SQL + SELECT-only guard, student-scoped lookups
-  vectorstore.py           ChromaDB access with visibility filters
-  ingest.py                parsing, chunking and the one sync (`python -m src.ingest`)
-  embeddings.py            bge-small embeddings
-  ollama_client.py         RAG prompt + streaming client
-  trust_layer.py           NLI fact-checking (sentence windows, numeric check, scoring)
-  stt.py                   offline speech-to-text (faster-whisper)
-  auth.py  scopes.py       users, permissions, audit log, per-role data scope
-  tickets.py               issue tickets
-templates/  static/        UI (Jinja + vanilla JS); static/vendor holds offline fonts/icons/DOMPurify
-documents/                 sample data (public circulars/handbook, internal memo, CSV/XLSX records)
-eval/                      benchmark (100 Qs), HTTP evaluator, report, AMYPO adapter
-router/                    router training questions and train script
-tests/                     pytest suite (unit, RBAC/BFLA, API)
-test_resources/            live-server scripts, fixtures, sample upload documents
-docs/                      demo script, pitch script, research notes, reports, screenshots (docs/img)
+  api_v1.py             /api/v1/ask, /api/v1/health, /api/v1/match/*
+  pipeline.py           one answer pipeline: routing, scope, citations, grounding, abstain
+  router.py             TF-IDF query router
+  structured_query.py   text-to-SQL, SELECT-only guard, student-scoped lookups
+  matcher.py            placement eligibility, ranking, skill gaps (rule engine)
+  records.py            records DB: table loading, key and type detection, record cards
+  ingest.py             parsing, chunking, the one sync (python -m src.ingest)
+  vectorstore.py        embedded Chroma access with visibility filters
+  embeddings.py         bge-small embeddings
+  ollama_client.py      prompts and Ollama client
+  trust_layer.py        NLI sentence checks, number checks, scoring
+  auth.py scopes.py     users, permissions, audit log, per-role data scope
+  tickets.py stt.py     support tickets; offline speech-to-text
+templates/ static/      UI; static/vendor holds offline fonts, icons, DOMPurify, Swagger UI
+documents/              sample AMYPO-style data (CSV/XLSX records, policy, FAQ, circulars)
+eval/                   benchmark, HTTP evaluator, report, AMYPO adapter
+router/                 router training questions and train script
+models/                 optional bundled GGUF for a fully offline first start
+tests/                  pytest suite
+test_resources/         live-server scripts and fixtures
+docs/                   architecture diagram, demo and pitch scripts, screenshots, reports
 ```
 
 ## Troubleshooting
 
 | Symptom | Fix |
 |---|---|
-| "No answer was produced" / Ollama offline | `docker compose ps` (or `ollama serve`), then pull the model. |
-| Answers take 30 s+ | The model is split CPU/GPU: close other GPU apps / other Ollama instances. Check `docker exec amypo_ollama ollama ps`. |
-| Mic button shows "Microphone blocked" | Allow the microphone for the site in the browser address bar; use `http://localhost`. |
-| "No speech detected" | Speak closer to the mic; the level bar should move while you talk. |
-| Port 5000 busy | Set `PORT` (local) or `HOST_PORT` (Docker) in `.env`. |
-| Create a developer from the terminal | `flask --app app create-developer` |
+| "No answer was produced" / Ollama offline | Start Ollama (`ollama serve` or `docker compose ps`) and pull the model |
+| Answers take 30 s or more | The model is split between CPU and GPU: close other GPU apps and other Ollama instances (`ollama ps`) |
+| `401 invalid_api_key` from `/api/v1` | The server has `API_KEY` set: send it as `X-API-Key` |
+| Microphone blocked | Allow the mic for the site; use `http://localhost` or HTTPS |
+| Port 5000 busy | Set `PORT` (local) or `HOST_PORT` (Docker) in `.env` |
 
 ## Team
 
-See [CONTRIBUTIONS.md](CONTRIBUTIONS.md) — **Sanjai M S** (Team Lead) and **Reshekumar V**.
-Demo walkthrough: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) · Pitch: [docs/PITCH_SCRIPT.md](docs/PITCH_SCRIPT.md).
-
-MIT licensed — see [LICENSE](LICENSE).
+See [CONTRIBUTIONS.md](CONTRIBUTIONS.md). Demo walkthrough: [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md).
+Pitch: [docs/PITCH_SCRIPT.md](docs/PITCH_SCRIPT.md). MIT licence: [LICENSE](LICENSE).
