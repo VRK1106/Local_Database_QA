@@ -103,6 +103,7 @@ echo  Default Persona Accounts Ready:
 echo    - Student:               stu001 / Password@123 (Student ID: STU001)
 echo    - Placement Coordinator: admin / admin123
 echo    - Developer:             dev_admin / DeveloperPass@1234
+echo    Each account must set a new password at its first login.
 echo.
 echo  To start the application:
 echo    Option A (One-Click):    Double-click 'run.bat'

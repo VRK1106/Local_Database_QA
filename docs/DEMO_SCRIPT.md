@@ -11,7 +11,9 @@ at once if something is off.
 3. `docker compose up -d` and wait until `docker compose ps` shows all four containers `healthy`.
 4. Warm the model (first answer after a restart takes ~30 s): log in as `admin` and ask
    *"What is the policy on dream offers?"* once.
-5. Open three browser tabs, already logged in, zoom 110 %:
+5. First login on each account asks for a new password (all three demo accounts are seeded with
+   a forced change). Do this once before the demo and use the new passwords below.
+   Open three browser tabs, already logged in, zoom 110 %:
    - Tab 1: `stu001` / `Password@123` (student)
    - Tab 2: `admin` / `admin123` (placement officer) — use a private window
    - Tab 3: `dev_admin` / `DeveloperPass@1234` (developer) — another browser or profile

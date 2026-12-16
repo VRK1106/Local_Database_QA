@@ -8,6 +8,12 @@ from src.tickets import CATEGORIES_STUDENT
 
 @pytest.fixture
 def student():
+    from src.auth import get_db_connection, init_auth_db
+    init_auth_db()
+    conn = get_db_connection()  # the seeded student starts with a forced password change
+    conn.execute("UPDATE users SET must_change_password = 0 WHERE username = 'stu001'")
+    conn.commit()
+    conn.close()
     client = app.test_client()
     client.post("/login", data={"username": "stu001", "password": "Password@123"})
     return client

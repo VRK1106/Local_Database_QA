@@ -53,6 +53,8 @@ def run_tests():
     conn = get_db_connection()
     conn.execute("UPDATE users SET role = 'developer', active = 1 WHERE username = 'dev_admin'")
     conn.execute("DELETE FROM users WHERE username = 'test_dev_cli'")
+    # Seeded accounts start with a forced password change; this suite covers RBAC, not that gate
+    conn.execute("UPDATE users SET must_change_password = 0 WHERE username IN ('stu001', 'dev_admin')")
     conn.commit()
     conn.close()
 

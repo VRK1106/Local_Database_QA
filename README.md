@@ -155,8 +155,10 @@ session. `openapi.yaml` documents the upload and voice endpoints too.
 | Developer | Everything above, plus user roles, config, logs, *View As* another role, guarded DB reset |
 
 Three demo accounts (`stu001`, `admin`, `dev_admin`) are seeded on first start, and the
-server console shows their starting passwords. `admin` must set a new password before anything
-else works. **Change all three before any real use.** Developer accounts can only be created
+server console shows their starting passwords. Each of the three must set a new password at its
+first login: the starting password signs in once, and the app then allows nothing but the
+change-password page (API calls get `403 password_change_required`). On an older install where an
+account still has its starting password, the next start flags it the same way. Developer accounts can only be created
 from the terminal: `flask --app app create-developer <username>`.
 
 ## Loading data

@@ -13,6 +13,14 @@ from src.config import AUTH_DB_PATH, DATABASE_URL, USE_POSTGRES
 
 DEFAULT_ADMIN_PASSWORD = "admin123"  # bootstrap only; must_change_password forces a new one
 
+# Demo accounts created on first start: (username, starting password, role, student_id).
+# The passwords are public, so each account must set a new one at first login.
+SEEDED_ACCOUNTS = (
+    ("admin", DEFAULT_ADMIN_PASSWORD, "placement", None),
+    ("stu001", "Password@123", "student", "STU001"),
+    ("dev_admin", "DeveloperPass@1234", "developer", None),
+)
+
 try:
     import psycopg2
     import psycopg2.extras
@@ -464,43 +472,24 @@ def init_auth_db():
                 pass
     conn.commit()
 
-    # Seed default persona accounts if not present
-    # Bootstrap admin uses a known password, so it must be changed on first login.
-    cur.execute("SELECT id, password_hash, must_change_password FROM users WHERE username = 'admin';")
-    admin_row = cur.fetchone()
-    if not admin_row:
-        admin_pass_hash = generate_password_hash(DEFAULT_ADMIN_PASSWORD)
-        cur.execute("""
-            INSERT INTO users (username, password_hash, role, student_id, must_change_password, active)
-            VALUES (?, ?, 'placement', NULL, 1, 1)
-        """, ("admin", admin_pass_hash))
-        conn.commit()
-        print("[AUTH] Seeded bootstrap placement coordinator 'admin' (password change required on first login)")
-    elif not admin_row[2] and check_password_hash(admin_row[1], DEFAULT_ADMIN_PASSWORD):
-        # Older installs seeded admin without the flag; still on the default password -> force change.
-        cur.execute("UPDATE users SET must_change_password = 1 WHERE id = ?", (admin_row[0],))
-        conn.commit()
-        print("[AUTH] 'admin' still uses the default password: password change required on next login")
-
-    cur.execute("SELECT id FROM users WHERE username = 'stu001';")
-    if not cur.fetchone():
-        stu_pass_hash = generate_password_hash("Password@123")
-        cur.execute("""
-            INSERT INTO users (username, password_hash, role, student_id, must_change_password, active)
-            VALUES (?, ?, 'student', 'STU001', 0, 1)
-        """, ("stu001", stu_pass_hash))
-        conn.commit()
-        print("[AUTH] Seeded default student: username='stu001', password='Password@123', student_id='STU001'")
-
-    cur.execute("SELECT id FROM users WHERE username = 'dev_admin';")
-    if not cur.fetchone():
-        dev_pass_hash = generate_password_hash("DeveloperPass@1234")
-        cur.execute("""
-            INSERT INTO users (username, password_hash, role, student_id, must_change_password, active)
-            VALUES (?, ?, 'developer', NULL, 0, 1)
-        """, ("dev_admin", dev_pass_hash))
-        conn.commit()
-        print("[AUTH] Seeded default developer: username='dev_admin', password='DeveloperPass@1234'")
+    # Seed the demo accounts if not present. Their passwords are public, so every seeded account
+    # must set its own password at first login (the app blocks everything else until then).
+    for username, password, role, student_id in SEEDED_ACCOUNTS:
+        cur.execute("SELECT id, password_hash, must_change_password FROM users WHERE username = ?;", (username,))
+        row = cur.fetchone()
+        if not row:
+            cur.execute("""
+                INSERT INTO users (username, password_hash, role, student_id, must_change_password, active)
+                VALUES (?, ?, ?, ?, 1, 1)
+            """, (username, generate_password_hash(password), role, student_id))
+            conn.commit()
+            print(f"[AUTH] Seeded demo {role} account '{username}' (password change required on first login)")
+        elif not row[2] and check_password_hash(row[1], password):
+            # Older installs seeded these without the flag; still on the public password -> force change.
+            # The old password keeps working for that one login, so nobody is locked out.
+            cur.execute("UPDATE users SET must_change_password = 1 WHERE id = ?", (row[0],))
+            conn.commit()
+            print(f"[AUTH] '{username}' still uses its default password: password change required on next login")
 
     conn.close()
 
