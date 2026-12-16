@@ -100,7 +100,8 @@
             <form method="POST" action="{{ url_for('start_view_as') }}">
                 <input type="hidden" name="role" value="student">
                 <div style="display: flex; gap: 8px;">
-                    <input type="text" name="student_id" class="form-control" placeholder="Target Student ID (e.g. STU001)" value="STU001" required style="font-size: 13px; padding: 8px 12px;">
+                    <input type="hidden" name="student_id" value="STU001">
+                    <span style="font-size: 12px; color: var(--text-muted); align-self: center;">Demo student <code>stu001</code> only</span>
                     <button type="submit" class="btn btn-primary" style="background: linear-gradient(135deg, #8b5cf6, #3b82f6); white-space: nowrap;">
                         View as Student
                     </button>

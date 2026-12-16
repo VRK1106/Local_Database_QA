@@ -572,19 +572,25 @@
                 <i class="fa-solid fa-sliders"></i> Preferences
             </a>
             {% endif %}
-            {% if current_user.is_authenticated and (current_user.is_placement or current_user.is_developer) %}
+            {% if current_user.is_authenticated and current_user.has_permission('docs.inspect') %}
             <a href="{{ url_for('documents_page') }}" class="nav-link {% if active_page == 'documents' %}active{% endif %}">
                 <i class="fa-solid fa-folder-open"></i> Document Manager
             </a>
+            {% endif %}
+            {% if current_user.is_authenticated and current_user.has_permission('students.manage') %}
             <a href="/admin/students" class="nav-link {% if active_page == 'students' %}active{% endif %}">
                 <i class="fa-solid fa-user-graduate" style="color: var(--accent-cyan);"></i> Student Records
             </a>
             <a href="{{ url_for('matcher_page') }}" class="nav-link {% if active_page == 'matcher' %}active{% endif %}">
                 <i class="fa-solid fa-scale-balanced"></i> Placement Matcher
             </a>
+            {% endif %}
+            {% if current_user.is_authenticated and current_user.has_permission('users.import_students') %}
             <a href="{{ url_for('admin_users_page') }}" class="nav-link {% if active_page == 'users' %}active{% endif %}">
                 <i class="fa-solid fa-users-gear"></i> User Accounts
             </a>
+            {% endif %}
+            {% if current_user.is_authenticated and current_user.has_permission('audit.view_own_portal') %}
             <a href="{{ url_for('audit_logs_page') }}" class="nav-link {% if active_page == 'audit' %}active{% endif %}">
                 <i class="fa-solid fa-clipboard-list"></i> Audit Logs
             </a>
@@ -596,9 +602,6 @@
             </div>
             <a href="{{ url_for('dev_dashboard') }}" class="nav-link {% if active_page == 'dev_dashboard' %}active{% endif %}" style="border: 1px dashed rgba(244, 63, 94, 0.4);">
                 <i class="fa-solid fa-code" style="color: var(--accent-rose);"></i> Control Center
-            </a>
-            <a href="{{ url_for('documents_page') }}" class="nav-link {% if active_page == 'documents' %}active{% endif %}">
-                <i class="fa-solid fa-database" style="color: var(--accent-cyan);"></i> All Documents Explorer
             </a>
             <a href="{{ url_for('system_info_page') }}" class="nav-link {% if active_page == 'system' %}active{% endif %}">
                 <i class="fa-solid fa-server" style="color: var(--accent-purple);"></i> System Diagnostics

@@ -78,6 +78,7 @@ from src.auth import (
     get_db_connection,
     has_permission,
     PERMISSIONS,
+    VIEW_AS_STUDENT_ID,
     set_user_role,
     set_user_active_status,
     seed_student_records_from_documents,
@@ -658,13 +659,46 @@ def dev_dashboard():
 @app.route('/dev/users', methods=['GET'])
 @permission_required('users.set_role')
 def dev_users_page():
-    """Developer user & role authority view."""
+    """Developer user & role authority view: username, role, active and last login only."""
     conn = get_db_connection()
     cur = conn.cursor()
-    cur.execute("SELECT id, username, role, student_id, must_change_password, active, created_at FROM users ORDER BY id DESC")
+    cur.execute("""
+        SELECT u.id, u.username, u.role, u.active,
+               (SELECT MAX(a.timestamp) FROM audit_logs a
+                 WHERE a.action = 'login' AND a.actor_user_id = u.id) AS last_login
+        FROM users u ORDER BY u.id DESC
+    """)
     users = [dict(r) for r in cur.fetchall()]
     conn.close()
     return render_template('dev/users.html', users=users, active_page='dev_users')
+
+
+@app.route('/dev/users/create_placement', methods=['POST'])
+@permission_required('users.create_placement')
+def dev_create_placement():
+    """Create a placement officer account. The only account type the developer creates here."""
+    username = request.form.get('username', '').strip()
+    password = request.form.get('password', '')
+    if not username or len(password) < 6:
+        flash("Username and a password of at least 6 characters are required.", "danger")
+        return redirect(url_for('dev_users_page'))
+    try:
+        create_user(username, password, "placement", must_change_password=True)
+    except Exception as e:
+        flash(f"Failed to create user: {e}", "danger")
+        return redirect(url_for('dev_users_page'))
+    log_audit_event(
+        actor_user_id=current_user.id,
+        actor_username=current_user.username,
+        effective_role=current_user.role,
+        action="user_created",
+        endpoint="/dev/users/create_placement",
+        detail=f"User: {username} (placement)",
+        status="success",
+        ip_address=request.remote_addr
+    )
+    flash(f"Placement officer account '{username}' created. Password change required at first login.", "success")
+    return redirect(url_for('dev_users_page'))
 
 
 @app.route('/dev/update_user_role', methods=['POST'])
@@ -830,7 +864,10 @@ def start_view_as():
     target_stu_id = (request.form.get('student_id') or json_data.get('student_id', '')).strip()
 
     if target_role == "student":
-        session["view_as"] = {"role": "student", "student_id": target_stu_id or "STU001"}
+        # Only the seeded demo student: view-as must never open a real student's record.
+        if target_stu_id and target_stu_id.upper() != VIEW_AS_STUDENT_ID:
+            abort(400)
+        session["view_as"] = {"role": "student", "student_id": VIEW_AS_STUDENT_ID}
     elif target_role == "placement":
         session["view_as"] = {"role": "placement", "student_id": None}
     else:
@@ -899,10 +936,7 @@ def index():
             student_record = None
 
     all_docs = db_stats.get('source_details') or []
-    if scope.name == "student":
-        accessible_documents = [d for d in all_docs if d.get('visibility') == 'public']
-    else:
-        accessible_documents = all_docs
+    accessible_documents = [d for d in all_docs if scope.can_access_document(d.get('visibility'))]
     public_docs = [d for d in all_docs if d.get('visibility') == 'public']
 
     return render_template(
@@ -1360,8 +1394,8 @@ def tickets_list():
         available_categories = CATEGORIES_PLACEMENT
         default_target = "developer"
     else:
-        available_categories = CATEGORIES_DEVELOPER + CATEGORIES_PLACEMENT
-        default_target = "placement"
+        available_categories = CATEGORIES_DEVELOPER
+        default_target = "developer"
 
     return render_template(
         'tickets/list.html',
@@ -1460,7 +1494,8 @@ def view_ticket_route(ticket_id: int):
 
     # Optional: fetch student record snapshot if ticket has a student_id
     student_record = None
-    if ticket.get("student_id"):
+    # The record snapshot is student data: never shown to a developer, even in view-as.
+    if ticket.get("student_id") and not current_user.is_developer:
         try:
             student_record = get_student_record(ticket["student_id"], DOCUMENTS_DIR)
         except Exception:

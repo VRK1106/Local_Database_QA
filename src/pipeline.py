@@ -273,7 +273,7 @@ def prepare(question: str, scope: QueryScope, *, mode: str = "rag", top_k: int =
             return Plan(route="eligibility", citations=citations,
                         context_texts=[c["text"] for c in citations], prompt=final_prompt)
 
-    elif mode == "rag" and not skip_sql and (label == "sql" or (certainty < CONFIDENT and is_aggregate_query(question))):
+    elif mode == "rag" and not skip_sql and scope.sql_mode() != "none" and (label == "sql" or (certainty < CONFIDENT and is_aggregate_query(question))):
         # Public scope may only aggregate over structured files that are themselves public.
         selected = sources
         if isinstance(scope, PublicScope):

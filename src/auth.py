@@ -60,8 +60,12 @@ PERMISSIONS = {
     },
 }
 
-PERMISSIONS["developer"] = PERMISSIONS["placement"] | {
-    "query.own_record",
+# The developer runs the system, not the placement cell: no student records, no document
+# contents, no queries over internal data. Every developer page shows counts, names and
+# masked values only.
+PERMISSIONS["developer"] = {
+    "query.public",
+    "account.change_password",
     "users.create_placement",
     "users.set_role",
     "system.config",
@@ -69,11 +73,25 @@ PERMISSIONS["developer"] = PERMISSIONS["placement"] | {
     "audit.view_all",
     "db.reindex",
     "db.reset",
+    "db.backup",
     "impersonate.student",
     "impersonate.placement",
+    "tickets.create",
+    "tickets.view_own",
     "tickets.manage_developer",
-    "tickets.view_all",
 }
+
+# What a developer keeps while viewing the app as the demo placement officer: the officer's
+# pages that hold no student data. Records, documents, the matcher and exports stay closed.
+VIEW_AS_PLACEMENT_PERMISSIONS = {
+    "query.public",
+    "account.change_password",
+    "tickets.create",
+    "tickets.view_own",
+}
+
+# View-as is limited to the seeded demo student.
+VIEW_AS_STUDENT_ID = "STU001"
 
 
 def has_permission(user, perm: str) -> bool:
@@ -92,6 +110,8 @@ def has_permission(user, perm: str) -> bool:
     if has_request_context():
         view_as = session.get("view_as")
         if role == "developer" and view_as:
+            if view_as.get("role") == "placement":
+                return perm in VIEW_AS_PLACEMENT_PERMISSIONS
             role = view_as.get("role", role)
 
     return perm in PERMISSIONS.get(role, set())

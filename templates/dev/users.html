@@ -21,6 +21,14 @@
         </div>
     </div>
 
+    <form method="POST" action="{{ url_for('dev_create_placement') }}" style="display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap;">
+        <input type="text" name="username" class="form-control" placeholder="New placement officer username" required style="font-size: 13px; padding: 8px 12px; max-width: 260px;">
+        <input type="password" name="password" class="form-control" placeholder="Temporary password (min 6)" minlength="6" required style="font-size: 13px; padding: 8px 12px; max-width: 240px;">
+        <button type="submit" class="btn btn-primary" style="font-size: 12px; padding: 8px 14px;">
+            <i class="fa-solid fa-user-plus"></i> Create Placement Officer
+        </button>
+    </form>
+
     <div style="overflow-x: auto;">
         <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
             <thead>
@@ -28,8 +36,8 @@
                     <th style="padding: 10px;">ID</th>
                     <th style="padding: 10px;">Username</th>
                     <th style="padding: 10px;">Role</th>
-                    <th style="padding: 10px;">Bound Student ID</th>
                     <th style="padding: 10px;">Account Status</th>
+                    <th style="padding: 10px;">Last Login</th>
                     <th style="padding: 10px;">Actions (Developer Authority)</th>
                 </tr>
             </thead>
@@ -48,7 +56,6 @@
                             {{ u.role|capitalize }}
                         </span>
                     </td>
-                    <td style="padding: 10px; color: var(--accent-cyan); font-family: monospace;">{{ u.student_id or '—' }}</td>
                     <td style="padding: 10px;">
                         {% if u.active %}
                             <span class="status-badge online"><span class="status-dot"></span> Active</span>
@@ -56,6 +63,7 @@
                             <span class="status-badge offline"><span class="status-dot"></span> Disabled</span>
                         {% endif %}
                     </td>
+                    <td style="padding: 10px; color: var(--text-muted); font-size: 12px;">{{ u.last_login or 'Never' }}</td>
                     <td style="padding: 10px;">
                         <div style="display: flex; gap: 8px; align-items: center;">
                             <!-- Change Role Dropdown Form -->

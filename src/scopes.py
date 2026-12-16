@@ -72,9 +72,13 @@ class PublicScope(QueryScope):
         return "full"
 
 
-class DeveloperScope(PlacementScope):
-    """Developer scope: full system and data reach with administrative overrides."""
+class DeveloperScope(PublicScope):
+    """Developer scope: public documents only and no SQL. The developer runs the system but
+    never reads student records; /dev/debug tests real scopes with row values masked."""
     name = "developer"
+
+    def sql_mode(self) -> str:
+        return "none"
 
 
 def scope_for(user) -> QueryScope:
@@ -93,10 +97,10 @@ def scope_for(user) -> QueryScope:
         if user.role == "developer" and view_as:
             target_role = view_as.get("role")
             if target_role == "student":
-                target_id = view_as.get("student_id") or "STU001"
-                return StudentScope(target_id)
-            if target_role == "placement":
-                return PlacementScope()
+                from src.auth import VIEW_AS_STUDENT_ID
+                return StudentScope(VIEW_AS_STUDENT_ID)
+            # Viewing as the officer shows the officer's screens, never the officer's data.
+            return DeveloperScope()
 
     if user.role == "student":
         return StudentScope(user.student_id or user.username)

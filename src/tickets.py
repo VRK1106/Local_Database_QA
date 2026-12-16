@@ -67,8 +67,32 @@ CATEGORIES_DEVELOPER = [
     ("system_maintenance", "Scheduled Maintenance Notice / Task"),
 ]
 
+# Categories a developer may see: bugs and system work only. Student record disputes
+# (personal info, CGPA, backlogs, eligibility) carry student data and stay with the placement cell.
+DEVELOPER_VISIBLE_CATEGORIES = (
+    {"technical_issue"}
+    | {key for key, _ in CATEGORIES_PLACEMENT}
+    | {key for key, _ in CATEGORIES_DEVELOPER}
+)
+
 VALID_STATUSES = {"open", "in_progress", "resolved", "closed"}
 VALID_PRIORITIES = {"low", "medium", "high", "urgent"}
+
+
+def _ticket_role(user) -> str:
+    """The role whose ticket rules apply. A developer viewing as the officer keeps the
+    developer's rules, so view-as never opens the placement cell's student tickets."""
+    from flask import session, has_request_context
+    if has_request_context() and session.get("view_as") and user.is_developer:
+        if session["view_as"].get("role") == "student":
+            return "student"
+        return "developer"
+    return user.role
+
+
+def developer_can_see(ticket: dict, user_id: int) -> bool:
+    return ticket.get("creator_id") == user_id or (
+        ticket.get("target_role") == "developer" and ticket.get("category") in DEVELOPER_VISIBLE_CATEGORIES)
 
 
 def generate_ticket_number() -> str:
@@ -135,20 +159,16 @@ def can_user_access_ticket(user, ticket: dict) -> bool:
     Enforce Zero-Trust boundaries for ticket access:
     - Students can ONLY see tickets they created.
     - Placement Coordinators can see tickets targeted to placement or created by themselves.
-    - Developers can see all tickets (global engineering transparency).
+    - Developers see bug/system tickets sent to engineering, and their own.
     """
     if not user or not user.is_authenticated:
         return False
 
-    from flask import session, has_request_context
-    effective_role = user.role
-    if has_request_context() and session.get("view_as") and user.is_developer:
-        effective_role = session["view_as"].get("role", effective_role)
-
-    if effective_role == "developer":
-        return True
-    
+    effective_role = _ticket_role(user)
     user_id = int(user.id)
+    if effective_role == "developer":
+        return developer_can_see(ticket, user_id)
+
     if effective_role == "student":
         return ticket.get("creator_id") == user_id
     
@@ -170,10 +190,7 @@ def get_tickets_for_user(
     if not user or not user.is_authenticated:
         return []
 
-    from flask import session, has_request_context
-    effective_role = user.role
-    if has_request_context() and session.get("view_as") and user.is_developer:
-        effective_role = session["view_as"].get("role", effective_role)
+    effective_role = _ticket_role(user)
 
     conn = get_db_connection()
     cur = conn.cursor()
@@ -189,8 +206,11 @@ def get_tickets_for_user(
         conditions.append("(target_role = 'placement' OR creator_id = ?)")
         params.append(int(user.id))
     elif effective_role == "developer":
-        # Developers have global oversight over all tickets
-        pass
+        # Bug and system tickets sent to engineering, plus the developer's own
+        cats = sorted(DEVELOPER_VISIBLE_CATEGORIES)
+        conditions.append(f"(creator_id = ? OR (target_role = 'developer' AND category IN ({', '.join('?' * len(cats))})))")
+        params.append(int(user.id))
+        params.extend(cats)
 
     # Optional Filters
     if status_filter and status_filter in VALID_STATUSES:
