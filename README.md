@@ -65,11 +65,17 @@ Needs Python 3.10+ and [Ollama](https://ollama.com) running locally.
 python -m venv .venv
 .venv\Scripts\activate             # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
+python -m src.fetch_models         # one time: embedder, NLI model, tokenizer (add --whisper for voice)
 ollama pull qwen2.5-coder:latest   # the model used for the evaluation
 python app.py                      # http://127.0.0.1:5000
 ```
 
-On Windows, `setup.bat` then `run.bat` does the same. `run.sh` is the Linux/macOS launcher.
+The two download steps are the only ones that need the internet. The app itself runs offline:
+importing `src` sets `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1` before any model library
+loads, so models come from the local cache only and nothing contacts the Hugging Face Hub at
+runtime. A value you set yourself wins.
+
+On Windows, `setup.bat` (which also runs `fetch_models`) then `run.bat` does the same. `run.sh` is the Linux/macOS launcher.
 `python run_production.py` starts the Waitress server instead of the Flask dev server.
 
 On first start the app builds the index from `documents/` (about 40 s on a laptop CPU for the

@@ -65,7 +65,15 @@ if %ERRORLEVEL% neq 0 (
     exit /b 1
 )
 
-:: 6. Initialize Database & Seed Demo Accounts
+:: 6. Download the local models once (the app itself never downloads at runtime)
+echo.
+echo [*] Downloading embedding, NLI and tokenizer models (one time)...
+python -m src.fetch_models
+if %ERRORLEVEL% neq 0 (
+    echo [WARNING] Model download failed. Run "python -m src.fetch_models" again when online.
+)
+
+:: 6b. Initialize Database & Seed Demo Accounts
 echo.
 echo [*] Initializing database and default persona accounts...
 python -c "from src.auth import init_auth_db; init_auth_db()"

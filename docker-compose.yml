@@ -86,6 +86,9 @@ services:
       - VECTOR_DB_DIR=/app/instance/vector_db
       - RECORDS_DB_PATH=/app/instance/vector_db/records.db
       - ANONYMIZED_TELEMETRY=False
+      # Models are baked into the image: never contact the Hugging Face Hub at runtime
+      - HF_HUB_OFFLINE=1
+      - TRANSFORMERS_OFFLINE=1
       - PORT=5000
       - WAITRESS_THREADS=4
       # Empty -> generated on first start and kept in the instance volume

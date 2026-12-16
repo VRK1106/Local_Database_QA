@@ -38,7 +38,11 @@ echo "[*] Installing dependencies from requirements.txt..."
 python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 
-# 6. Initialize Database
+# 6. Download the local models once (the app itself never downloads at runtime)
+echo "[*] Downloading embedding, NLI and tokenizer models (one time)..."
+python -m src.fetch_models
+
+# 7. Initialize Database
 echo "[*] Initializing database and default demo accounts..."
 python -c "from src.auth import init_auth_db; init_auth_db()"
 

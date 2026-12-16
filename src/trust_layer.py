@@ -22,17 +22,21 @@ import nltk
 import numpy as np
 from sentence_transformers import CrossEncoder
 
-# The punkt_tab tokenizer is baked into the Docker image at build time. Outside the image, try a
-# quiet one-off download; if that is impossible (air-gapped host) fall back to a regex splitter
-# instead of failing every verification request.
+from src import offline_mode
+
+# The punkt_tab tokenizer is baked into the Docker image at build time and fetched locally by
+# `python -m src.fetch_models`. If it is missing, fall back to a regex splitter: the app never
+# downloads at runtime unless offline mode was explicitly turned off.
 _PUNKT_AVAILABLE = True
 try:
     nltk.data.find('tokenizers/punkt_tab')
 except LookupError:
-    try:
-        _PUNKT_AVAILABLE = bool(nltk.download('punkt_tab', quiet=True, raise_on_error=True))
-    except Exception:
-        _PUNKT_AVAILABLE = False
+    _PUNKT_AVAILABLE = False
+    if not offline_mode():
+        try:
+            _PUNKT_AVAILABLE = bool(nltk.download('punkt_tab', quiet=True, raise_on_error=True))
+        except Exception:
+            _PUNKT_AVAILABLE = False
 
 # Local, offline NLI model. Label order: 0 = contradiction, 1 = entailment, 2 = neutral.
 VERIFIER_MODEL_NAME = 'cross-encoder/nli-deberta-v3-small'
