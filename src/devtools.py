@@ -286,6 +286,12 @@ def reindex(progress, documents_dir: Path, who: str = "system") -> dict:
 # -------------------------------------------------------------------------
 
 DEBUG_ROLES = ("student", "placement")
+ROW_ROUTES = {"sql", "match", "registry", "eligibility"}  # answers built from table rows
+
+
+def _is_row(citation: dict) -> bool:
+    """A table row (record id 'table:key'), as opposed to a prose chunk ('file#p1#c0')."""
+    return ":" in str(citation.get("record_id") or "") or citation.get("kind") == "sql"
 
 
 def _scope_for_debug(role: str):
@@ -301,7 +307,11 @@ def _scope_for_debug(role: str):
 def debug_question(question: str, role: str, top_k: int = 6, generate: bool = True) -> dict:
     """Run one question through pipeline.prepare/ground as the demo student or officer and report
     each step: router pick, SQL, top chunks with BM25 and dense scores, fact-check verdict,
-    abstain reason and timings. Row values and chunk text are masked."""
+    abstain reason and timings.
+
+    Table rows are never shown: a row chunk shows only its masked record id, and when the
+    evidence holds rows the answer and claim texts are hidden (only verdicts are kept). Prose
+    chunks and answers are shown with names, roll numbers, contacts and grades masked."""
     from src import pipeline
     from src.router import route
     from src.ollama_client import generate_ollama_answer
@@ -327,9 +337,12 @@ def debug_question(question: str, role: str, top_k: int = 6, generate: bool = Tr
             sql_columns = c.get("columns") or []
             sql_rows = len(c.get("rows") or [])
         else:
+            row = _is_row(c)
             chunks.append({"source": c.get("source"), "page": c.get("page"),
                            "dense": c.get("dense", c.get("score")), "bm25": c.get("bm25"),
-                           "text": mask_pii((c.get("text") or "")[:240], names)})
+                           "text": f"[table row {mask_pii(c.get('record_id'), names)}: values hidden]" if row
+                           else mask_pii((c.get("text") or "")[:240], names)})
+    rows_in_evidence = plan.route in ROW_ROUTES or any(_is_row(c) for c in plan.citations)
     answer_text, model_error = None, None
     t = time.perf_counter()
     if plan.instant_answer is not None:
@@ -347,8 +360,10 @@ def debug_question(question: str, role: str, top_k: int = 6, generate: bool = Tr
         grounded = pipeline.ground(plan, answer_text)
         timings["fact_check_ms"] = int((time.perf_counter() - t) * 1000)
 
-    claims = [{"text": mask_pii(c.get("text"), names), "status": c.get("status")}
+    hidden = "[hidden: built from table rows]"
+    claims = [{"text": hidden if rows_in_evidence else mask_pii(c.get("text"), names), "status": c.get("status")}
               for c in ((grounded.claims if grounded else None) or [])]
+    shown = grounded.text if grounded else (answer_text or "")
     return {
         "question": mask_pii(question, names),
         "role": role,
@@ -358,7 +373,9 @@ def debug_question(question: str, role: str, top_k: int = 6, generate: bool = Tr
         "sql_columns": sql_columns,
         "sql_rows": sql_rows,
         "chunks": chunks,
-        "answer": mask_pii(grounded.text if grounded else (answer_text or ""), names),
+        "answer": (f"{hidden} ({len(shown)} characters)" if rows_in_evidence and shown
+                   else mask_pii(shown, names)),
+        "rows_in_evidence": rows_in_evidence,
         "confidence": grounded.confidence if grounded else None,
         "abstained": grounded.abstained if grounded else None,
         "abstain_reason": grounded.reason if grounded else (model_error and "model unavailable"),

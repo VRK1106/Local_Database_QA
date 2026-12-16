@@ -192,6 +192,24 @@ class TestRestore:
         with pytest.raises(backup.BackupError):
             backup.restore(zip_path, "dev", "x", targets=targets, directory=out)
 
+    def test_failed_swap_names_safety_backup_and_index_goes_first(self, data, monkeypatch):
+        targets, out = data
+        good = backup.create_backup("good", "dev", targets=targets, directory=out)
+        calls = []
+        real_swap = backup._swap_dir
+
+        def flaky(live, staged):
+            calls.append(live.name)
+            if live.name == "documents":
+                raise PermissionError("file in use")
+            return real_swap(live, staged)
+
+        monkeypatch.setattr(backup, "_swap_dir", flaky)
+        with pytest.raises(backup.BackupError) as err:
+            backup.restore(out / good["name"], "dev", "swap failure test", targets=targets, directory=out)
+        assert calls[0] == "vector_db"
+        assert "pre-restore" in str(err.value) and "restore that backup to undo" in str(err.value)
+
     def test_find_backup_rejects_paths(self, data):
         _, out = data
         out.mkdir()

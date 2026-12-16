@@ -313,19 +313,25 @@ def restore(zip_path: Path, who: str, reason: str, *, targets: dict[str, Path] |
                 if name.startswith(("/", "\\")) or ".." in Path(name).parts or ":" in name:
                     raise BackupError(f"Unsafe path in backup: {name}")
             zf.extractall(staging)
-        for arc, live in targets.items():
-            staged = staging / arc
-            if live.suffix.lower() in SQLITE_SUFFIXES and not live.is_dir():
-                if staged.is_file():
-                    _restore_sqlite(staged, live)
-            elif arc == "vector_db":
-                from src import vectorstore
-                with vectorstore._chroma_lock:
-                    _release_index()
+        # The index goes first: it is the part most likely to be held open (Windows), and if it
+        # fails nothing else has changed yet. Each folder swap puts its own files back on failure.
+        try:
+            for arc, live in sorted(targets.items(), key=lambda t: t[0] != "vector_db"):
+                staged = staging / arc
+                if live.suffix.lower() in SQLITE_SUFFIXES and not live.is_dir():
+                    if staged.is_file():
+                        _restore_sqlite(staged, live)
+                elif arc == "vector_db":
+                    from src import vectorstore
+                    with vectorstore._chroma_lock:
+                        _release_index()
+                        _swap_dir(live, staged)
+                        vectorstore.invalidate_stats_cache()
+                else:
                     _swap_dir(live, staged)
-                    vectorstore.invalidate_stats_cache()
-            else:
-                _swap_dir(live, staged)
+        except Exception as e:
+            raise BackupError(f"Restore stopped at '{arc}' ({type(e).__name__}: {e}). The state before the "
+                              f"restore is saved as {safety['name']}; restore that backup to undo.") from e
     return {"restored": zip_path.name, "safety_backup": safety["name"]}
 
 

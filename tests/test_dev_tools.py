@@ -215,6 +215,28 @@ class TestDebug:
         for c in out["chunks"]:
             assert "dense" in c and "bm25" in c
 
+    def test_table_rows_never_shown(self, monkeypatch):
+        """Row chunks show only a masked record id; an answer built from rows is hidden."""
+        from src import ollama_client, pipeline
+        row_text = "students STU004: name Neha Rao; location Coimbatore; tenth percent 91.4; gender Female"
+        plan = pipeline.Plan(route="rag", prompt="p", context_texts=[row_text], citations=[
+            {"source": "Mock_Placement.xlsx", "page": 1, "score": 0.71, "dense": 0.71, "bm25": 3.2,
+             "text": row_text, "record_id": "students:STU004"},
+            {"source": "sample_public_faq.md", "page": 1, "score": 0.6, "dense": 0.6, "bm25": None,
+             "text": "Attendance below 75% bars a student from drives.", "record_id": "sample_public_faq.md#p1#c0"},
+        ])
+        monkeypatch.setattr(pipeline, "prepare", lambda *a, **k: plan)
+        monkeypatch.setattr(ollama_client, "generate_ollama_answer",
+                            lambda prompt, model, strict=True: "STU004 lives in Coimbatore and scored 91.4 in 10th.")
+        out = devtools.debug_question("Where does STU004 live?", "placement")
+        blob = json.dumps(out)
+        for value in ("Coimbatore", "91.4", "Female", "Neha"):
+            assert value not in blob, value
+        assert out["rows_in_evidence"] and "values hidden" in out["chunks"][0]["text"]
+        assert "STU***4" in out["chunks"][0]["text"]
+        assert "Attendance below 75%" in out["chunks"][1]["text"]  # prose stays readable
+        assert out["answer"].startswith("[hidden")
+
     def test_only_demo_roles(self, client):
         login(client, DEV)
         page = client.post("/dev/debug", data={"question": "anything", "role": "developer"}).get_data(as_text=True)
