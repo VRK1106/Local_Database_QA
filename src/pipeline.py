@@ -93,6 +93,8 @@ def _chunk_citation(hit: dict) -> dict:
         "text": hit["text"],
         "record_id": hit.get("record_id") or make_record_id(file=hit["source"], page=hit.get("page"),
                                                              chunk=hit.get("chunk_index")),
+        "dense": hit.get("dense"),  # the two rankings hybrid search fused (shown on /dev/debug)
+        "bm25": hit.get("bm25"),
     }
 
 
@@ -334,6 +336,7 @@ class Grounded:
     claims: list | None = None
     dropped: int = 0          # sentences removed because the evidence did not support them
     abstained: bool = False
+    reason: str = ""          # why it abstained (shown on /dev/debug)
 
 
 def ground(plan: Plan, text: str) -> Grounded:
@@ -345,15 +348,16 @@ def ground(plan: Plan, text: str) -> Grounded:
                + 0.2 * router certainty for the route taken
     """
     if plan.route == "out_of_scope":
-        return Grounded(NOT_FOUND, 0.0, abstained=True)
+        return Grounded(NOT_FOUND, 0.0, abstained=True, reason="router: out of scope")
     if plan.route == "no_data":
-        return Grounded(text or NOT_FOUND, 0.0, abstained=True)  # the plan's own "data missing" wording
+        return Grounded(text or NOT_FOUND, 0.0, abstained=True,
+                        reason="no data for that period or record")  # the plan's own "data missing" wording
     if plan.registry_verified or plan.route == "blocked":
         return Grounded(text, 1.0)  # fixed text, not model output
     if plan.instant_answer is not None:
         return Grounded(text, round(plan.top_relevance, 3))  # search results / fact-check echo
     if not plan.context_texts or not text.strip():
-        return Grounded(NOT_FOUND, 0.0, abstained=True)
+        return Grounded(NOT_FOUND, 0.0, abstained=True, reason="no evidence or empty answer")
 
     if plan.route == "sql":
         return _ground_sql(plan, text)
@@ -361,10 +365,11 @@ def ground(plan: Plan, text: str) -> Grounded:
         result = verify_claims(text, plan.context_texts)
     except Exception as e:
         print(f"[PIPELINE] Trust layer unavailable: {e}")
-        return Grounded(NOT_FOUND, 0.0, abstained=True)
+        return Grounded(NOT_FOUND, 0.0, abstained=True, reason="fact-check model unavailable")
     claims = result.get("claims") or []
     if result.get("reason") == "abstain":
-        return Grounded(NOT_FOUND, 0.0, claims, abstained=True)  # the model said it does not know
+        return Grounded(NOT_FOUND, 0.0, claims, abstained=True,
+                        reason="model said it does not know")
 
     counts = result.get("counts") or {}
     checked = sum(counts.get(k, 0) for k in ("entailment", "contradiction", "neutral"))
@@ -377,7 +382,10 @@ def ground(plan: Plan, text: str) -> Grounded:
     nothing_supported = not any(c["status"] in ("entailment", "conclusion") for c in kept)
     off_topic = plan.route == "rag" and relevance < RELEVANCE_FLOOR
     if nothing_supported or off_topic or confidence < ABSTAIN_BELOW:
-        return Grounded(NOT_FOUND, min(confidence, ABSTAIN_BELOW), claims, dropped, abstained=True)
+        reason = ("no sentence supported by the evidence" if nothing_supported else
+                  f"best chunk relevance {relevance:.2f} < {RELEVANCE_FLOOR}" if off_topic else
+                  f"confidence {confidence:.2f} < {ABSTAIN_BELOW}")
+        return Grounded(NOT_FOUND, min(confidence, ABSTAIN_BELOW), claims, dropped, abstained=True, reason=reason)
     final = _join_claims([c["text"] for c in kept]) if dropped else text
     return Grounded(final, confidence, claims, dropped)
 
@@ -426,7 +434,8 @@ def _ground_sql(plan: Plan, text: str) -> Grounded:
     confidence = round(0.5 * supported + 0.3 * 1.0 + 0.2 * plan.route_confidence, 3)
     dropped = len(claims) - len(kept)
     if not kept or confidence < ABSTAIN_BELOW:
-        return Grounded(NOT_FOUND, min(confidence, ABSTAIN_BELOW), claims, dropped, abstained=True)
+        reason = "no sentence matches the SQL rows" if not kept else f"confidence {confidence:.2f} < {ABSTAIN_BELOW}"
+        return Grounded(NOT_FOUND, min(confidence, ABSTAIN_BELOW), claims, dropped, abstained=True, reason=reason)
     return Grounded(_join_claims(kept) if dropped else text, confidence, claims, dropped)
 
 

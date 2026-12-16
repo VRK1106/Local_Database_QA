@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+
+{% block title %}Question Debugger | Developer Portal{% endblock %}
+{% block header_title %}Question Debugger{% endblock %}
+
+{% block content %}
+<div class="glass-card">
+    <form method="POST" action="{{ url_for('dev_debug_page') }}" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
+        <input type="text" name="question" class="form-control" value="{{ question }}" placeholder="Question to trace" required style="flex: 1; min-width: 280px;">
+        <select name="role" class="form-select" style="width: auto;">
+            <option value="student" {% if role == 'student' %}selected{% endif %}>Test as demo student (stu001)</option>
+            <option value="placement" {% if role == 'placement' %}selected{% endif %}>Test as demo officer</option>
+        </select>
+        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-play"></i> Trace</button>
+    </form>
+    <p style="font-size: 12px; color: var(--text-muted); margin-top: 10px;">Runs the real pipeline. Row values, names and roll numbers are masked.</p>
+    {% if error %}<p style="color: #fca5a5; margin-top: 10px;">{{ error }}</p>{% endif %}
+</div>
+
+{% if result %}
+<div class="glass-card">
+    <h3 style="font-size: 16px; color: #fff; margin-bottom: 10px;">Route</h3>
+    <p style="font-size: 13px;">Router pick: <code>{{ result.router.label }}</code> ({{ result.router.certainty }}) · Route taken: <code>{{ result.route }}</code></p>
+    <p style="font-size: 13px;">Timing:
+        {% for step, ms in result.timings.items() %}<code>{{ step }} {{ ms }}</code>{% if not loop.last %} · {% endif %}{% endfor %}
+    </p>
+    {% if result.sql %}
+    <h4 style="font-size: 14px; color: #fff; margin-top: 12px;">SQL</h4>
+    <pre style="background: rgba(0,0,0,0.3); padding: 10px; border-radius: 8px; font-size: 12px; white-space: pre-wrap;">{{ result.sql }}</pre>
+    <p style="font-size: 12px; color: var(--text-muted);">Columns: {{ result.sql_columns|join(', ') }} · {{ result.sql_rows }} row(s), values hidden</p>
+    {% endif %}
+</div>
+
+{% if result.chunks %}
+<div class="glass-card">
+    <h3 style="font-size: 16px; color: #fff; margin-bottom: 10px;">Top chunks</h3>
+    <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+        <thead><tr style="text-align: left; color: var(--text-muted);"><th style="padding: 6px;">Source</th><th style="padding: 6px;">Page</th><th style="padding: 6px;">Dense</th><th style="padding: 6px;">BM25</th><th style="padding: 6px;">Text (masked)</th></tr></thead>
+        <tbody>
+        {% for c in result.chunks %}
+        <tr style="border-top: 1px solid rgba(255,255,255,0.05);">
+            <td style="padding: 6px;">{{ c.source }}</td><td style="padding: 6px;">{{ c.page }}</td>
+            <td style="padding: 6px;">{{ '%.3f'|format(c.dense) if c.dense is not none else '—' }}</td>
+            <td style="padding: 6px;">{{ '%.3f'|format(c.bm25) if c.bm25 is not none else '—' }}</td>
+            <td style="padding: 6px; color: var(--text-muted);">{{ c.text }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+
+<div class="glass-card">
+    <h3 style="font-size: 16px; color: #fff; margin-bottom: 10px;">Answer & fact-check</h3>
+    {% if result.model_error %}<p style="color: #fca5a5;">Model: {{ result.model_error }}</p>{% endif %}
+    <pre style="background: rgba(0,0,0,0.3); padding: 10px; border-radius: 8px; font-size: 12.5px; white-space: pre-wrap;">{{ result.answer }}</pre>
+    <p style="font-size: 13px;">Confidence: {{ result.confidence }} · Abstained: {{ result.abstained }}{% if result.abstain_reason %} · Reason: {{ result.abstain_reason }}{% endif %}</p>
+    {% for c in result.claims %}
+    <p style="font-size: 12px; color: var(--text-muted);"><code>{{ c.status }}</code> {{ c.text }}</p>
+    {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

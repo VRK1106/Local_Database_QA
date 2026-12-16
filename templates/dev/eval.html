@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}Gold-Set Eval | Developer Portal{% endblock %}
+{% block header_title %}Gold-Set Evaluation{% endblock %}
+
+{% block content %}
+<div class="glass-card">
+    <form method="POST" action="{{ url_for('dev_eval_page') }}" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+        <select name="split" class="form-select" style="width: auto;">
+            <option value="dev">dev split</option><option value="test">test split</option><option value="all">all</option>
+        </select>
+        <input type="number" name="limit" min="1" class="form-control" placeholder="Limit (optional)" style="width: 160px;">
+        <button type="submit" class="btn btn-primary" {% if job.state == 'running' %}disabled{% endif %}><i class="fa-solid fa-play"></i> Run eval</button>
+    </form>
+    <p style="font-size: 12px; color: var(--text-muted); margin-top: 10px;">
+        Status: <strong>{{ job.state }}</strong>{% if job.progress %} · {{ job.progress }}{% endif %}{% if job.error %} · <span style="color: #fca5a5;">{{ job.error }}</span>{% endif %}
+        · Runs every question through the pipeline in this process; a full split takes minutes.
+    </p>
+</div>
+
+{% if last %}
+<div class="glass-card">
+    <h3 style="font-size: 16px; color: #fff; margin-bottom: 10px;">Last run: {{ last.at }} ({{ last.split }})</h3>
+    {% set s = last.summary %}
+    <p style="font-size: 13px;">
+        Accuracy {{ '%.2f'|format(s.accuracy or 0) }} · P@3 {{ '%.2f'|format(s['P@3'] or 0) }} ·
+        Hallucination {{ '%.2f'|format(s.hallucination_rate or 0) }} · Abstain {{ '%.2f'|format(s.abstain_rate or 0) }} ·
+        p50 {{ '%.1f'|format(s.latency_p50_s or 0) }} s
+    </p>
+    {% if last.diff %}
+    <p style="font-size: 12.5px; color: var(--text-muted);">vs {{ last.diff.previous_at }}:
+        {% for k, v in last.diff.metrics.items() %}{{ k }} {{ '%+.3f'|format(v) }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
+    <p style="font-size: 12.5px;">Newly passing: {{ last.diff.newly_passing|join(', ') or '—' }} · Newly failing: <span style="color: #fca5a5;">{{ last.diff.newly_failing|join(', ') or '—' }}</span></p>
+    {% endif %}
+    <table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px;">
+        <thead><tr style="text-align: left; color: var(--text-muted);"><th style="padding: 6px;">ID</th><th style="padding: 6px;">Type</th><th style="padding: 6px;">Result</th><th style="padding: 6px;">How</th><th style="padding: 6px;">Route</th><th style="padding: 6px;">Seconds</th></tr></thead>
+        <tbody>
+        {% for q in last.questions %}
+        <tr style="border-top: 1px solid rgba(255,255,255,0.05);">
+            <td style="padding: 6px;">{{ q.id }}</td><td style="padding: 6px;">{{ q.type }}</td>
+            <td style="padding: 6px; color: {% if q.correct %}var(--accent-emerald){% else %}#fca5a5{% endif %};">{{ 'pass' if q.correct else 'fail' }}</td>
+            <td style="padding: 6px;">{{ q.how }}</td><td style="padding: 6px;">{{ q.route }}</td><td style="padding: 6px;">{{ q.latency_s }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endif %}
+{% endblock %}

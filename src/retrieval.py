@@ -167,13 +167,15 @@ def hybrid_search(question: str, top_k: int = 5, source_filters: list[str] | Non
     fused: dict[str, dict] = {}
     for rank, hit in enumerate(dense):
         key = _hit_key(hit)
-        fused[key] = {**hit, "rrf": 1.0 / (RRF_K + rank + 1)}
-    for rank, (i, _) in enumerate(keyword):
+        fused[key] = {**hit, "rrf": 1.0 / (RRF_K + rank + 1), "dense": hit.get("score"), "bm25": None}
+    for rank, (i, bm25_score) in enumerate(keyword):
         c = chunks[i]
         key = _hit_key(c)
         entry = fused.setdefault(key, {**{k: c[k] for k in ("text", "source", "page", "chunk_index",
-                                                              "visibility", "record_id")}, "score": 0.0, "rrf": 0.0})
+                                                              "visibility", "record_id")}, "score": 0.0, "rrf": 0.0,
+                                         "dense": None})
         entry["rrf"] += keyword_weight / (RRF_K + rank + 1)
+        entry["bm25"] = bm25_score
     wanted = PREFER.get(prefer)
     if wanted:
         for key, hit in fused.items():

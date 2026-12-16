@@ -603,6 +603,18 @@
             <a href="{{ url_for('dev_dashboard') }}" class="nav-link {% if active_page == 'dev_dashboard' %}active{% endif %}" style="border: 1px dashed rgba(244, 63, 94, 0.4);">
                 <i class="fa-solid fa-code" style="color: var(--accent-rose);"></i> Control Center
             </a>
+            <a href="{{ url_for('dev_debug_page') }}" class="nav-link {% if active_page == 'dev_debug' %}active{% endif %}">
+                <i class="fa-solid fa-bug" style="color: var(--accent-cyan);"></i> Question Debugger
+            </a>
+            <a href="{{ url_for('dev_eval_page') }}" class="nav-link {% if active_page == 'dev_eval' %}active{% endif %}">
+                <i class="fa-solid fa-flask" style="color: var(--accent-emerald);"></i> Gold-Set Eval
+            </a>
+            <a href="{{ url_for('dev_index_page') }}" class="nav-link {% if active_page == 'dev_index' %}active{% endif %}">
+                <i class="fa-solid fa-database" style="color: var(--accent-cyan);"></i> Index
+            </a>
+            <a href="{{ url_for('dev_logs_page') }}" class="nav-link {% if active_page == 'dev_logs' %}active{% endif %}">
+                <i class="fa-solid fa-file-waveform"></i> Logs (masked)
+            </a>
             <a href="{{ url_for('system_info_page') }}" class="nav-link {% if active_page == 'system' %}active{% endif %}">
                 <i class="fa-solid fa-server" style="color: var(--accent-purple);"></i> System Diagnostics
             </a>

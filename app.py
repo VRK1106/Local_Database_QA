@@ -88,6 +88,7 @@ from src.auth import (
 )
 from src.scopes import scope_for
 from src.cli import create_developer_cmd
+from src import devtools
 from src.tickets import (
     disputable_fields,
     create_ticket,
@@ -638,21 +639,12 @@ def audit_logs_page():
 @app.route('/dev/dashboard', methods=['GET'])
 @permission_required('system.config')
 def dev_dashboard():
-    """Developer operations dashboard."""
-    scope = scope_for(current_user)
-    conn = get_db_connection()
-    cur = conn.cursor()
-    cur.execute("SELECT COUNT(*) FROM users")
-    total_users = cur.fetchone()[0]
-    conn.close()
-
+    """Developer operations dashboard: service status, RAM, uptime, last error, counts only."""
     return render_template(
         'dev/dashboard.html',
         active_page='dev_dashboard',
-        active_scope_name=scope.name,
-        chroma_filter=scope.chroma_where(),
-        sql_mode=scope.sql_mode(),
-        total_users=total_users
+        status=devtools.service_status(),
+        counts=devtools.counts(),
     )
 
 
@@ -753,15 +745,11 @@ def dev_toggle_user_status():
 @app.route('/dev/config', methods=['GET'])
 @permission_required('system.config')
 def dev_config_page():
-    """Runtime engine parameters inspection."""
+    """Runtime settings, read-only; secrets show only whether they are set."""
     return render_template(
         'dev/config.html',
         active_page='dev_config',
-        default_model=DEFAULT_OLLAMA_MODEL,
-        embedding_model=EMBEDDING_MODEL_NAME,
-        ollama_url=OLLAMA_BASE_URL,
-        chroma_path=CHROMA_DB_PATH,
-        auth_db_path=str(AUTH_DB_PATH),
+        settings=devtools.config_view(),
         permissions_map=PERMISSIONS
     )
 
@@ -769,9 +757,104 @@ def dev_config_page():
 @app.route('/dev/logs', methods=['GET'])
 @permission_required('audit.view_all')
 def dev_logs_page():
-    """Global audit trail including developer actions."""
-    logs = get_audit_logs(300, include_developer_actions=True)
-    return render_template('audit_logs.html', logs=logs, active_page='dev_logs')
+    """Audit trail and server log tails with roll numbers, names, emails and phones masked."""
+    names = devtools.name_pattern()
+    logs = []
+    for row in get_audit_logs(300, include_developer_actions=True):
+        logs.append({
+            "id": row["id"], "timestamp": row["timestamp"], "action": row["action"],
+            "role": row["effective_role"], "status": row["status"],
+            "user": devtools.mask_pii(row["actor_username"], names),
+            "endpoint": devtools.mask_pii(row["endpoint"], names),
+            "detail": devtools.mask_pii(row["detail"], names),
+        })
+    return render_template('dev/logs.html', logs=logs, log_files=devtools.tail_logs(),
+                           active_page='dev_logs')
+
+
+@app.route('/dev/debug', methods=['GET', 'POST'])
+@permission_required('system.config')
+def dev_debug_page():
+    """Trace one question as the demo student or demo officer; values masked."""
+    result, error = None, None
+    question = (request.form.get('question') or '').strip()
+    role = request.form.get('role', 'student')
+    if request.method == 'POST':
+        if not question:
+            error = "Type a question."
+        elif role not in devtools.DEBUG_ROLES:
+            error = "Test-as must be the demo student or the demo officer."
+        else:
+            try:
+                result = devtools.debug_question(question, role)
+            except Exception as e:
+                devtools.record_error(e, "/dev/debug")
+                error = f"Debug run failed: {type(e).__name__}"
+            log_audit_event(
+                actor_user_id=current_user.id,
+                actor_username=current_user.username,
+                effective_role=current_user.role,
+                action="dev.debug",
+                endpoint="/dev/debug",
+                detail=f"Test-as {role}",
+                status="success" if result else "error",
+                ip_address=request.remote_addr
+            )
+    return render_template('dev/debug.html', result=result, error=error, question=question, role=role,
+                           active_page='dev_debug')
+
+
+@app.route('/dev/eval', methods=['GET', 'POST'])
+@permission_required('system.config')
+def dev_eval_page():
+    """Run the gold question set in the background and compare with the last run."""
+    if request.method == 'POST':
+        split = request.form.get('split', 'dev')
+        if split not in ('dev', 'test', 'all'):
+            split = 'dev'
+        limit = request.form.get('limit', type=int) or None
+        if devtools.start_job('eval', devtools.run_eval, split, limit):
+            log_audit_event(actor_user_id=current_user.id, actor_username=current_user.username,
+                            effective_role=current_user.role, action="dev.eval_start", endpoint="/dev/eval",
+                            detail=f"split={split} limit={limit}", status="success",
+                            ip_address=request.remote_addr)
+            flash("Evaluation started. Refresh to follow progress.", "info")
+        else:
+            flash("An evaluation is already running.", "warning")
+        return redirect(url_for('dev_eval_page'))
+    return render_template('dev/eval.html', job=devtools.job_status('eval'), last=devtools.last_eval(),
+                           active_page='dev_eval')
+
+
+@app.route('/dev/index', methods=['GET'])
+@permission_required('db.reindex')
+def dev_index_page():
+    """Index overview: file names, sizes, chunk counts, table columns and row counts. No rows."""
+    conn = get_db_connection()
+    try:
+        last_reindex = conn.execute("SELECT MAX(timestamp) FROM audit_logs WHERE action = 'db.reindex'").fetchone()[0]
+    finally:
+        conn.close()
+    index_file = Path(CHROMA_DB_PATH) / "chroma.sqlite3"
+    index_changed = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(index_file.stat().st_mtime)) \
+        if index_file.exists() else None
+    return render_template('dev/index.html', overview=devtools.index_overview(DOCUMENTS_DIR),
+                           job=devtools.job_status('reindex'), last_reindex=last_reindex,
+                           index_changed=index_changed, active_page='dev_index')
+
+
+@app.route('/dev/index/reindex', methods=['POST'])
+@permission_required('db.reindex')
+def dev_reindex():
+    """Rebuild the vector index and records DB from documents/ in the background."""
+    if devtools.start_job('reindex', devtools.reindex, DOCUMENTS_DIR):
+        log_audit_event(actor_user_id=current_user.id, actor_username=current_user.username,
+                        effective_role=current_user.role, action="db.reindex", endpoint="/dev/index/reindex",
+                        detail="Rebuild started", status="success", ip_address=request.remote_addr)
+        flash("Re-index started. Refresh to follow progress.", "info")
+    else:
+        flash("A re-index is already running.", "warning")
+    return redirect(url_for('dev_index_page'))
 
 
 @app.route('/dev/danger', methods=['GET'])
@@ -1626,6 +1709,7 @@ def not_found_error(e):
 
 @app.errorhandler(500)
 def internal_error(e):
+    devtools.record_error(getattr(e, "original_exception", None) or e, request.path)
     return render_template('errors/500.html'), 500
 
 
