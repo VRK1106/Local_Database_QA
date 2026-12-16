@@ -12,6 +12,7 @@ from src.auth import get_db_connection
 
 # Standard Ticket Categories
 CATEGORIES_STUDENT = [
+    ("personal_info", "Personal Information Discrepancy"),
     ("academic_record", "Academic Record / CGPA Discrepancy"),
     ("placement_eligibility", "Placement Drive Eligibility Inquiry"),
     ("backlog_correction", "Backlog Status Record Correction"),
