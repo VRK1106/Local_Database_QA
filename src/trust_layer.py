@@ -152,10 +152,10 @@ def _premise_windows(evidence: list[str]) -> list[tuple[int, str, set[str]]]:
         prefix = f"{title}: " if title else ""
         for k, s in enumerate(sents):
             text = prefix + s
-            windows.append((j, text, _content_words(text)))
+            windows.append((j, text, _content_words(text), s))
             if k + 1 < len(sents):
                 pair = f"{prefix}{s} {sents[k + 1]}"
-                windows.append((j, pair, _content_words(pair)))
+                windows.append((j, pair, _content_words(pair), pair[len(prefix):]))
     return windows
 
 
@@ -192,6 +192,45 @@ def _numeric_check(claim: str, evidence: list[str]):
         return "entailment"
     if claim_numbers or (value != 0 and _ZERO_WORDS.search(claim)):
         return "contradiction"
+    return None
+
+
+# A verified student record (structured_query) reads "Verified student record for X: field: value; ...".
+_RECORD_EVIDENCE = re.compile(r"^Verified student record for [^:]+:\s*(?P<fields>.*)$", re.DOTALL)
+
+
+def _record_fields(evidence: list[str]) -> list[tuple[int, str, float]]:
+    """(evidence index, field name, numeric value) for every numeric field of a student record."""
+    out = []
+    for j, ev in enumerate(evidence):
+        m = _RECORD_EVIDENCE.match(ev)
+        if not m:
+            continue
+        for part in m.group("fields").split(";"):
+            name, _, value = part.partition(":")
+            number = _to_float(value.strip())
+            if name.strip() and number is not None:
+                out.append((j, name.strip().lower().replace("_", " "), number))
+    return out
+
+
+def _stem(word: str) -> str:
+    return word[:-1] if word.endswith("s") else word
+
+
+def _record_check(claim: str, evidence: list[str]):
+    """(status, evidence index) for a claim stating a record field's value ("Your CGPA is 8.2"),
+    checked exactly against the record; None when the claim names no numeric record field."""
+    words = {_stem(w) for w in re.findall(r"[a-z]+", claim.lower())}
+    numbers = {_to_float(n) for n in _NUMBER.findall(claim)} - {None}
+    if not numbers:
+        return None
+    for j, name, value in _record_fields(evidence):
+        if not {_stem(w) for w in name.split()} <= words:
+            continue
+        if any(abs(n - value) < 1e-6 for n in numbers):
+            return "entailment", j
+        return "contradiction", j
     return None
 
 
@@ -277,7 +316,7 @@ def verify_claims(draft_answer, context_texts):
         if not words:
             continue
         ranked = sorted(
-            ((w, len(words & win_words) / len(words)) for w, (_, _, win_words) in enumerate(windows)),
+            ((w, len(words & win_words) / len(words)) for w, (_, _, win_words, _) in enumerate(windows)),
             key=lambda t: t[1], reverse=True,
         )
         chosen = [(w, ov) for w, ov in ranked[:WINDOWS_PER_CLAIM] if ov > 0]
@@ -305,7 +344,10 @@ def verify_claims(draft_answer, context_texts):
 
         status, ev_idx, conf, ev_text = "neutral", None, 0.0, None
         numeric = _numeric_check(_clean(claim), evidence)
-        if numeric is not None:
+        record = _record_check(_clean(claim), evidence)
+        if record is not None:
+            status, ev_idx, conf, ev_text = record[0], record[1], 1.0, evidence[record[1]]
+        elif numeric is not None:
             status, ev_idx, conf, ev_text = numeric, 0, 1.0, evidence[0]
         elif verbatim is not None:
             status, ev_idx, conf = "entailment", verbatim, 1.0
@@ -315,10 +357,14 @@ def verify_claims(draft_answer, context_texts):
             if entail_rows.size:
                 best = int(entail_rows[p[entail_rows, ENTAILMENT].argmax()])
                 status, conf = "entailment", float(p[best, ENTAILMENT])
-                ev_idx, _, _ = windows[chosen[best][0]]
+                ev_idx = windows[chosen[best][0]][0]
                 ev_text = windows[chosen[best][0]][1]
             else:
-                on_topic = [r for r, (_, ov) in enumerate(chosen) if ov >= CONTRADICTION_MIN_OVERLAP]
+                # A claim stating a quantity ("0 backlogs") can only be contradicted by a premise that
+                # gives a quantity; a rule without numbers ("cleared backlogs do not count") cannot.
+                needs_number = bool(_NUMBER.search(plain))
+                on_topic = [r for r, (w, ov) in enumerate(chosen) if ov >= CONTRADICTION_MIN_OVERLAP
+                            and (not needs_number or _NUMBER.search(windows[w][3]))]
                 if on_topic:
                     best = max(on_topic, key=lambda r: p[r, CONTRADICTION])
                     if p[best, CONTRADICTION] >= CONTRADICTION_THRESHOLD:

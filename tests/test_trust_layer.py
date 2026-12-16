@@ -86,3 +86,31 @@ class TrustLayerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# The eligibility answer RK saw for STU001: record facts were "not found" or "contradicted".
+RECORD = ("Verified student record for STU001: student_id: STU001; name: Aarav Patel; specialization: "
+          "Computer Science; cgpa: 8.2; backlogs: 0; internships: 1; placement_status: Not Placed")
+HANDBOOK = ("[TRAINING & PLACEMENT CELL - STUDENT PLACEMENT POLICY HANDBOOK 2025-2026]\n"
+            "Students with more active backlogs than a company allows are not eligible for its drive. "
+            "Cleared backlogs do not count against the backlog limit.")
+
+
+class RecordFactTests(unittest.TestCase):
+    def statuses(self, answer):
+        res = verify_claims(answer, [RECORD, HANDBOOK])
+        return [c["status"] for c in res["claims"] if c["status"] != "skipped"]
+
+    def test_record_value_is_verified(self):
+        self.assertEqual(self.statuses("Your CGPA is 8.2."), ["entailment"])
+        self.assertEqual(self.statuses("You have 1 internship."), ["entailment"])
+
+    def test_wrong_record_value_is_contradicted(self):
+        self.assertEqual(self.statuses("Your CGPA is 9.1."), ["contradiction"])
+
+    def test_zero_backlogs_is_not_contradicted_by_a_policy_without_numbers(self):
+        self.assertEqual(self.statuses("You have 0 backlogs, which is within the limit."), ["entailment"])
+
+    def test_numeric_claim_needs_a_numeric_premise_to_be_contradicted(self):
+        res = verify_claims("You have 0 backlogs.", [HANDBOOK])
+        self.assertNotEqual(res["claims"][0]["status"], "contradiction")
