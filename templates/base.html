@@ -750,6 +750,12 @@
     </div>
 
     <script>
+        // A page restored from the back/forward cache (e.g. Back after logout) is stale:
+        // reload it, so the server decides (signed out -> /login).
+        window.addEventListener('pageshow', function (event) {
+            if (event.persisted) window.location.reload();
+        });
+
         let sidebarTimer = null;
 
         function showSidebar() {

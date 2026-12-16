@@ -285,6 +285,17 @@ def _invalidate_status_cache(response):
     return response
 
 
+@app.after_request
+def _no_store_pages(response):
+    """Pages carry the signed-in user's data: never keep them, so Back after logout asks the
+    server again and lands on /login instead of a stale page. Static assets stay cacheable."""
+    if request.endpoint != 'static' and response.mimetype != 'text/event-stream':
+        response.headers['Cache-Control'] = 'no-store, no-cache, must-revalidate, private, max-age=0'
+        response.headers['Pragma'] = 'no-cache'
+        response.headers['Expires'] = '0'
+    return response
+
+
 @app.context_processor
 def inject_global_vars():
     """Inject background system state into all templates."""
