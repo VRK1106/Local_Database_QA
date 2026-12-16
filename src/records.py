@@ -345,6 +345,22 @@ def query_connection(allowed_tables: set[str], db_path: Path | str | None = None
     return conn
 
 
+def contains_text(tables: list[str] | set[str], needle: str, db_path: Path | str | None = None) -> bool:
+    """True when any cell of the given tables contains needle (as text)."""
+    conn = query_connection(set(tables), db_path)
+    try:
+        for table in tables:
+            cols = [d[0] for d in conn.execute(f'SELECT * FROM "{table}" LIMIT 0').description]
+            if not cols:
+                continue
+            where = " OR ".join(f'CAST("{c}" AS TEXT) LIKE ?' for c in cols)
+            if conn.execute(f'SELECT 1 FROM "{table}" WHERE {where} LIMIT 1', [f"%{needle}%"] * len(cols)).fetchone():
+                return True
+        return False
+    finally:
+        conn.close()
+
+
 # -------------------------------------------------------------------------
 # Record cards
 # -------------------------------------------------------------------------

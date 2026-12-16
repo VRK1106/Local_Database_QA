@@ -192,6 +192,13 @@ def is_safe_select(sql: str) -> bool:
 
 MAX_SQL_ROWS = 200
 
+_YEAR = re.compile(r"\b(19\d{2}|20\d{2})\b")
+
+
+def years_in(text: str) -> list[str]:
+    """Calendar years a question is pinned to ("placed in 2019")."""
+    return _YEAR.findall(text or "")
+
 
 def rows_to_evidence(question: str, col_names: list, rows: list) -> str:
     """Render SQL rows as plain sentences so the NLI trust layer can check the prose answer."""
@@ -285,6 +292,13 @@ def execute_universal_structured_query(query: str, documents_dir: Path, selected
             return None, None, None, []
 
     used_tables = [t for t in by_table if re.search(rf'\b{re.escape(t)}\b', sql_query, re.IGNORECASE)] or list(by_table)
+    # A year the queried tables never mention means the data does not cover that period: zero
+    # rows would read as "none", so hand the question on (documents, else abstain).
+    absent = [y for y in years_in(query)
+              if not any(y in t for t in used_tables) and not records.contains_text(used_tables, y)]
+    if absent:
+        print(f"[SQL] Year(s) {', '.join(absent)} not in {', '.join(used_tables)}; no SQL answer.")
+        return None, None, None, []
     citations = [{
         "source": ", ".join(sorted({by_table[t]["source"] for t in used_tables})),
         "page": 1,

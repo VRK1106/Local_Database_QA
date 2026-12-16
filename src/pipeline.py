@@ -25,6 +25,7 @@ from src.structured_query import (
     is_student_restricted_query,
     execute_universal_structured_query,
     execute_student_scoped_query,
+    years_in,
 )
 from src.trust_layer import verify_claims
 
@@ -291,6 +292,11 @@ def prepare(question: str, scope: QueryScope, *, mode: str = "rag", top_k: int =
 
     if mode == "rag":
         hits = retrieve()
+        # A year no retrieved passage mentions: the documents do not cover that period.
+        absent = [y for y in years_in(question) if not any(y in h["text"] or y in h["source"] for h in hits)]
+        if absent:
+            return Plan(route="no_data", citations=[_chunk_citation(h) for h in hits], instant_answer=NOT_FOUND,
+                        route_confidence=certainty, show_citations=not student)
         return Plan(route="rag", citations=[_chunk_citation(h) for h in hits], route_confidence=certainty,
                     top_relevance=max((h.get("score") or 0.0 for h in hits), default=0.0),
                     context_texts=[h["text"] for h in hits], prompt=build_rag_prompt(question, hits),
@@ -328,7 +334,7 @@ def ground(plan: Plan, text: str) -> Grounded:
                + 0.3 * relevance of the best evidence (dense similarity; 1.0 for SQL rows and records)
                + 0.2 * router certainty for the route taken
     """
-    if plan.route == "out_of_scope":
+    if plan.route in ("out_of_scope", "no_data"):
         return Grounded(NOT_FOUND, 0.0, abstained=True)
     if plan.registry_verified or plan.route == "blocked":
         return Grounded(text, 1.0)  # fixed text, not model output
