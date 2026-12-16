@@ -972,6 +972,71 @@ def dev_reset_db():
     return redirect(url_for('dev_dashboard'))
 
 
+@app.route('/dev/backups', methods=['GET'])
+@permission_required('db.backup')
+def dev_backups_page():
+    """Backups: time, size, who, reason and hash check. Zips are never served over HTTP."""
+    return render_template('dev/backups.html', backups=backup.list_backups(), keep=backup.KEEP,
+                           active_page='dev_backups')
+
+
+@app.route('/dev/backups/create', methods=['POST'])
+@permission_required('db.backup')
+def dev_backup_create():
+    reason = (request.form.get('reason') or 'manual').strip()[:80] or 'manual'
+    try:
+        info = backup.create_backup(reason, current_user.username)
+    except backup.BackupError as e:
+        devtools.record_error(e, request.path)
+        log_audit_event(actor_user_id=current_user.id, actor_username=current_user.username,
+                        effective_role=current_user.role, action="backup.create", endpoint=request.path,
+                        detail=f"Failed: {reason}", status="error", ip_address=request.remote_addr)
+        flash("Backup failed. See the dashboard's last error.", "danger")
+        return redirect(url_for('dev_backups_page'))
+    log_audit_event(actor_user_id=current_user.id, actor_username=current_user.username,
+                    effective_role=current_user.role, action="backup.create", endpoint=request.path,
+                    detail=f"{info['name']} ({info['files']} files); reason: {reason}", status="success",
+                    ip_address=request.remote_addr)
+    flash(f"Backup {info['name']} written.", "success")
+    return redirect(url_for('dev_backups_page'))
+
+
+@app.route('/dev/backups/restore', methods=['POST'])
+@permission_required('db.backup')
+def dev_backup_restore():
+    """Restore a backup. Needs the developer's password, typed RESTORE and a reason."""
+    name = request.form.get('name', '')
+    password = request.form.get('password', '')
+    confirm_text = request.form.get('confirm', '')
+    reason = request.form.get('reason', '').strip()
+
+    def refuse(message, detail):
+        log_audit_event(actor_user_id=current_user.id, actor_username=current_user.username,
+                        effective_role=current_user.role, action="backup.restore_rejected", endpoint=request.path,
+                        detail=f"{name}: {detail}", status="forbidden", ip_address=request.remote_addr)
+        flash(message, "danger")
+        return redirect(url_for('dev_backups_page'))
+
+    user_row = get_user_by_username(current_user.username)
+    if not user_row or not check_password_hash(user_row["password_hash"], password):
+        return refuse("Password verification failed. Nothing was restored.", "wrong password")
+    if confirm_text != "RESTORE":
+        return refuse("Type RESTORE exactly to confirm. Nothing was restored.", "confirmation text wrong")
+    if len(reason) < 10:
+        return refuse("Give a reason of at least 10 characters. Nothing was restored.", "reason too short")
+    try:
+        result = backup.restore(backup.find_backup(name), current_user.username, reason)
+    except backup.BackupError as e:
+        devtools.record_error(e, request.path)
+        return refuse(f"Restore refused: {e}", str(e)[:200])
+    log_audit_event(actor_user_id=current_user.id, actor_username=current_user.username,
+                    effective_role=current_user.role, action="backup.restore", endpoint=request.path,
+                    detail=f"Restored {result['restored']}; state before saved as {result['safety_backup']}; "
+                           f"reason: {reason}", status="success", ip_address=request.remote_addr)
+    flash(f"Restored {result['restored']}. The state before was saved as {result['safety_backup']}.", "success")
+    return redirect(url_for('dev_backups_page'))
+
+
 @app.route('/dev/view_as', methods=['POST'])
 @login_required
 def start_view_as():

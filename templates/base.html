@@ -612,6 +612,9 @@
             <a href="{{ url_for('dev_index_page') }}" class="nav-link {% if active_page == 'dev_index' %}active{% endif %}">
                 <i class="fa-solid fa-database" style="color: var(--accent-cyan);"></i> Index
             </a>
+            <a href="{{ url_for('dev_backups_page') }}" class="nav-link {% if active_page == 'dev_backups' %}active{% endif %}">
+                <i class="fa-solid fa-box-archive" style="color: var(--accent-emerald);"></i> Backups
+            </a>
             <a href="{{ url_for('dev_logs_page') }}" class="nav-link {% if active_page == 'dev_logs' %}active{% endif %}">
                 <i class="fa-solid fa-file-waveform"></i> Logs (masked)
             </a>
