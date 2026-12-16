@@ -584,6 +584,9 @@
             <a href="{{ url_for('matcher_page') }}" class="nav-link {% if active_page == 'matcher' %}active{% endif %}">
                 <i class="fa-solid fa-scale-balanced"></i> Placement Matcher
             </a>
+            <a href="{{ url_for('recycle_bin_page') }}" class="nav-link {% if active_page == 'recycle' %}active{% endif %}">
+                <i class="fa-solid fa-trash-can-arrow-up"></i> Recycle Bin
+            </a>
             {% endif %}
             {% if current_user.is_authenticated and current_user.has_permission('users.import_students') %}
             <a href="{{ url_for('admin_users_page') }}" class="nav-link {% if active_page == 'users' %}active{% endif %}">

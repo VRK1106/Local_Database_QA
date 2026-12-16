@@ -158,6 +158,11 @@
                 <h3 style="font-family: 'Outfit', sans-serif; font-size: 18px;">
                     <i class="fa-solid fa-database" style="color: var(--accent-cyan);"></i> Indexed Document Collection
                 </h3>
+                <div style="display: flex; gap: 8px; margin-top: 6px;">
+                    <a href="{{ url_for('documents_export', format='csv') }}" class="action-btn" style="text-decoration: none;"><i class="fa-solid fa-file-csv"></i> Export CSV</a>
+                    <a href="{{ url_for('documents_export', format='xlsx') }}" class="action-btn" style="text-decoration: none;"><i class="fa-solid fa-file-excel"></i> Export Excel</a>
+                    {% if current_user.has_permission('students.manage') %}<a href="{{ url_for('recycle_bin_page') }}" class="action-btn" style="text-decoration: none;"><i class="fa-solid fa-trash-can-arrow-up"></i> Recycle Bin</a>{% endif %}
+                </div>
                 <span class="status-badge online">{{ db_stats.sources }} Documents</span>
             </div>
 
@@ -217,7 +222,7 @@
                                         <a href="{{ url_for('documents_page', inspect=doc.name) }}" class="action-btn" style="background: rgba(6, 182, 212, 0.15); color: var(--accent-cyan);" title="Inspect vector chunks">
                                             <i class="fa-solid fa-eye"></i> Chunks
                                         </a>
-                                        <form action="{{ url_for('api_delete_doc') }}" method="POST" style="display: inline;" onsubmit="return confirm('Delete {{ doc.name }}?')">
+                                        <form action="{{ url_for('api_delete_doc') }}" method="POST" style="display: inline;" onsubmit="return confirm('Move {{ doc.name }} to the recycle bin?')">
                                             <input type="hidden" name="source_name" value="{{ doc.name }}">
                                             <button type="submit" class="action-btn" style="background: rgba(244, 63, 94, 0.15); color: #f87171;" title="Delete Document">
                                                 <i class="fa-solid fa-trash"></i>

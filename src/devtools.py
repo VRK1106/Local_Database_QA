@@ -49,7 +49,7 @@ def student_names() -> list[str]:
     """Every name (and each name part of 4+ letters) in student_records, longest first."""
     try:
         from src.auth import get_all_student_records
-        names = {str(r.get("name") or "").strip() for r in get_all_student_records()}
+        names = {str(r.get("name") or "").strip() for r in get_all_student_records(include_deleted=True)}
     except Exception:
         names = set()
     parts = set()

@@ -182,7 +182,32 @@ def hybrid_search(question: str, top_k: int = 5, source_filters: list[str] | Non
             if kind_of.get(key, None) in wanted:
                 hit["rrf"] *= PREFER_BOOST
     ranked = sorted(fused.values(), key=lambda h: h["rrf"], reverse=True)
+    hidden = _deleted_students()
+    if hidden:
+        ranked = [h for h in ranked if not _names_hidden_student(h, hidden)]
     return ranked[:top_k]
+
+
+def _deleted_students() -> set[str]:
+    try:
+        from src.auth import deleted_student_ids
+        return deleted_student_ids()
+    except Exception:
+        return set()
+
+
+_WORD_ID = re.compile(r"[A-Za-z0-9]+")
+
+
+def _names_hidden_student(hit: dict, hidden: set[str]) -> bool:
+    """A table-row chunk keyed by, or naming, a student in the recycle bin."""
+    record_id = hit.get("record_id") or ""
+    if ":" not in record_id:
+        return False  # prose chunk, not a table row
+    key = record_id.split(":", 1)[1]
+    if any(part.strip().upper() in hidden for part in key.split("|")):
+        return True
+    return any(w.upper() in hidden for w in _WORD_ID.findall(hit.get("text") or ""))
 
 
 def _hit_key(hit: dict) -> str:

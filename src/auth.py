@@ -484,7 +484,8 @@ def init_auth_db():
         cur.execute("PRAGMA table_info(student_records);")
         existing_cols = {row[1].lower() for row in cur.fetchall()}
 
-    for col_name, col_type in [("tenth_percent", "REAL"), ("twelfth_percent", "REAL")]:
+    # deleted_at: soft delete (recycle bin). NULL = live; ISO UTC text = in the bin since then.
+    for col_name, col_type in [("tenth_percent", "REAL"), ("twelfth_percent", "REAL"), ("deleted_at", "TEXT")]:
         if col_name not in existing_cols:
             try:
                 cur.execute(f"ALTER TABLE student_records ADD COLUMN {col_name} {col_type};")
@@ -994,33 +995,58 @@ def seed_student_records_from_documents(documents_dir: Path | str):
         conn.close()
 
 
-def get_all_student_records() -> list[dict]:
-    """Retrieve all student academic records sorted by student_id."""
+RECYCLE_DAYS = 30  # soft-deleted items can be restored for this long, then they are purged
+
+
+def _utcnow_text(now=None) -> str:
+    import datetime as _dt
+    return (now or _dt.datetime.utcnow()).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def get_all_student_records(include_deleted: bool = False) -> list[dict]:
+    """Student records sorted by student_id; records in the recycle bin are left out."""
     conn = get_db_connection()
     cur = conn.cursor()
-    cur.execute("SELECT * FROM student_records ORDER BY student_id ASC;")
+    where = "" if include_deleted else "WHERE deleted_at IS NULL"
+    cur.execute(f"SELECT * FROM student_records {where} ORDER BY student_id ASC;")
     rows = [dict(r) for r in cur.fetchall()]
     conn.close()
     return rows
 
 
 def get_student_record_by_id(student_id: str) -> dict | None:
-    """Retrieve verified student record by student_id (case-insensitive)."""
+    """Retrieve verified student record by student_id (case-insensitive). None when deleted."""
     if not student_id:
         return None
     conn = get_db_connection()
     cur = conn.cursor()
-    cur.execute("SELECT * FROM student_records WHERE LOWER(TRIM(student_id)) = ? LIMIT 1;", (student_id.strip().lower(),))
+    cur.execute("SELECT * FROM student_records WHERE LOWER(TRIM(student_id)) = ? AND deleted_at IS NULL LIMIT 1;",
+                (student_id.strip().lower(),))
     row = cur.fetchone()
     conn.close()
     return dict(row) if row else None
 
 
+def deleted_student_ids() -> set[str]:
+    """Upper-case IDs of students in the recycle bin: hidden from every query and search."""
+    try:
+        conn = get_db_connection()
+        try:
+            cur = conn.cursor()
+            cur.execute("SELECT student_id FROM student_records WHERE deleted_at IS NOT NULL;")
+            return {str(r[0]).strip().upper() for r in cur.fetchall() if r[0]}
+        finally:
+            conn.close()
+    except Exception:
+        return set()
+
+
 def upsert_student_record(data: dict) -> bool:
-    """Insert or update a student record by student_id."""
+    """Insert or update a student record by student_id (saving a deleted one brings it back)."""
     student_id = str(data.get('student_id', '')).strip().upper()
     if not student_id:
         return False
+
     name = str(data.get('name', student_id)).strip()
     specialization = str(data.get('specialization', 'Computer Science')).strip()
     try:
@@ -1048,6 +1074,7 @@ def upsert_student_record(data: dict) -> bool:
             backlogs = excluded.backlogs,
             placement_status = excluded.placement_status,
             placed_company = excluded.placed_company,
+            deleted_at = NULL,
             updated_at = CURRENT_TIMESTAMP;
     """, (student_id, name, specialization, cgpa, backlogs, placement_status, placed_company))
     conn.commit()
@@ -1055,15 +1082,51 @@ def upsert_student_record(data: dict) -> bool:
     return True
 
 
-def delete_student_record(student_id: str) -> bool:
-    """Delete a student record by student_id."""
+def delete_student_record(student_id: str, now=None) -> bool:
+    """Move a student record to the recycle bin (soft delete). Restorable for RECYCLE_DAYS."""
     if not student_id:
         return False
     conn = get_db_connection()
     cur = conn.cursor()
-    cur.execute("DELETE FROM student_records WHERE LOWER(TRIM(student_id)) = ?;", (student_id.strip().lower(),))
+    cur.execute("UPDATE student_records SET deleted_at = ? WHERE LOWER(TRIM(student_id)) = ? AND deleted_at IS NULL;",
+                (_utcnow_text(now), student_id.strip().lower()))
     deleted = cur.rowcount > 0
     conn.commit()
     conn.close()
     return deleted
 
+
+def restore_student_record(student_id: str) -> bool:
+    """Take a student record out of the recycle bin."""
+    if not student_id:
+        return False
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("UPDATE student_records SET deleted_at = NULL WHERE LOWER(TRIM(student_id)) = ? AND deleted_at IS NOT NULL;",
+                (student_id.strip().lower(),))
+    restored = cur.rowcount > 0
+    conn.commit()
+    conn.close()
+    return restored
+
+
+def get_deleted_student_records() -> list[dict]:
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("SELECT student_id, name, deleted_at FROM student_records WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC;")
+    rows = [dict(r) for r in cur.fetchall()]
+    conn.close()
+    return rows
+
+
+def purge_deleted_student_records(now=None, days: int = RECYCLE_DAYS) -> int:
+    """Permanently remove records that have been in the recycle bin longer than `days`."""
+    import datetime as _dt
+    cutoff = _utcnow_text((now or _dt.datetime.utcnow()) - _dt.timedelta(days=days))
+    conn = get_db_connection()
+    cur = conn.cursor()
+    cur.execute("DELETE FROM student_records WHERE deleted_at IS NOT NULL AND deleted_at < ?;", (cutoff,))
+    purged = cur.rowcount
+    conn.commit()
+    conn.close()
+    return purged

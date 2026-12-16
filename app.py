@@ -51,7 +51,6 @@ from src.config import (
 from src.ingest import file_hash, index_file, VIRTUAL_SOURCES
 from src.vectorstore import (
     stats,
-    delete_source,
     update_source_visibility,
     get_source_chunks,
     reset_collection,
@@ -84,12 +83,16 @@ from src.auth import (
     seed_student_records_from_documents,
     get_all_student_records,
     upsert_student_record,
-    delete_student_record
+    delete_student_record,
+    restore_student_record,
+    get_deleted_student_records,
 )
 from src.scopes import scope_for
 from src.cli import create_developer_cmd
 from src import devtools
 from src import backup
+from src import exports
+from src import recycle
 from src.tickets import (
     disputable_fields,
     create_ticket,
@@ -180,6 +183,15 @@ def _daily_backup():
             print(f"[STARTUP] Daily backup written: {made['name']}")
     except Exception as e:
         print(f"[STARTUP] Daily backup skipped: {e}")
+
+
+try:
+    _purged = recycle.purge_expired()
+    if any(_purged.values()):
+        print(f"[STARTUP] Recycle bin: purged {_purged['students']} student record(s), "
+              f"{_purged['documents']} document(s) older than {recycle.RECYCLE_DAYS} days.")
+except Exception as _e:
+    print(f"[STARTUP] Recycle bin purge skipped: {_e}")
 
 
 if os.environ.get("DAILY_BACKUP", "1") != "0":
@@ -630,8 +642,93 @@ def admin_students_delete(student_id):
             status="success",
             ip_address=request.remote_addr
         )
-        flash(f"Student record '{student_id}' was removed.", "info")
+        flash(f"Student record '{student_id}' moved to the recycle bin (restorable for {recycle.RECYCLE_DAYS} days).", "info")
     return redirect(url_for('admin_students_page'))
+
+
+def _download(data: bytes, filename: str, mimetype: str) -> Response:
+    return Response(data, mimetype=mimetype,
+                    headers={"Content-Disposition": f'attachment; filename="{filename}"'})
+
+
+@app.route('/admin/students/export', methods=['GET'])
+@permission_required('students.manage')
+def admin_students_export():
+    """Student records as CSV (default) or Excel (?format=xlsx). Records in the bin are left out."""
+    fmt = request.args.get('format', 'csv')
+    rows = get_all_student_records()
+    stamp = time.strftime('%Y%m%d')
+    if fmt == 'xlsx':
+        data, name, mime = exports.to_xlsx(rows, exports.STUDENT_COLUMNS, "Students"), \
+            f"students_{stamp}.xlsx", exports.XLSX_MIME
+    else:
+        data, name, mime = exports.to_csv(rows, exports.STUDENT_COLUMNS), f"students_{stamp}.csv", "text/csv"
+    log_audit_event(actor_user_id=current_user.id, actor_username=current_user.username,
+                    effective_role=current_user.role, action="students.export", endpoint=request.path,
+                    detail=f"{len(rows)} records as {name}", status="success", ip_address=request.remote_addr)
+    return _download(data, name, mime)
+
+
+@app.route('/documents/export', methods=['GET'])
+@permission_required('docs.inspect')
+def documents_export():
+    """The document list (name, visibility, chunks, pages, size) as CSV or Excel."""
+    fmt = request.args.get('format', 'csv')
+    rows = []
+    for d in stats().get('source_details') or []:
+        path = Path(DOCUMENTS_DIR) / d['name']
+        rows.append({**d, "size_kb": round(path.stat().st_size / 1024, 1) if path.is_file() else None})
+    stamp = time.strftime('%Y%m%d')
+    if fmt == 'xlsx':
+        data, name, mime = exports.to_xlsx(rows, exports.DOCUMENT_COLUMNS, "Documents"), \
+            f"documents_{stamp}.xlsx", exports.XLSX_MIME
+    else:
+        data, name, mime = exports.to_csv(rows, exports.DOCUMENT_COLUMNS), f"documents_{stamp}.csv", "text/csv"
+    log_audit_event(actor_user_id=current_user.id, actor_username=current_user.username,
+                    effective_role=current_user.role, action="documents.export", endpoint=request.path,
+                    detail=f"{len(rows)} documents as {name}", status="success", ip_address=request.remote_addr)
+    return _download(data, name, mime)
+
+
+@app.route('/admin/recycle_bin', methods=['GET'])
+@permission_required('students.manage')
+def recycle_bin_page():
+    """Deleted student records and documents, restorable for RECYCLE_DAYS days."""
+    students = [{**s, "days_left": recycle.days_left(s["deleted_at"])} for s in get_deleted_student_records()]
+    documents = [{**d, "days_left": recycle.days_left(d["deleted_at"])} for d in recycle.deleted_documents()]
+    return render_template('recycle_bin.html', students=students, documents=documents,
+                           days=recycle.RECYCLE_DAYS, active_page='recycle')
+
+
+@app.route('/admin/recycle_bin/student/<student_id>/restore', methods=['POST'])
+@permission_required('students.manage')
+def recycle_restore_student(student_id):
+    if restore_student_record(student_id):
+        log_audit_event(actor_user_id=current_user.id, actor_username=current_user.username,
+                        effective_role=current_user.role, action="student_record_restored", endpoint=request.path,
+                        detail=f"Restored student record: {student_id}", effective_student_id=student_id,
+                        status="success", ip_address=request.remote_addr)
+        flash(f"Student record '{student_id}' restored.", "success")
+    else:
+        flash("That record is not in the recycle bin.", "warning")
+    return redirect(url_for('recycle_bin_page'))
+
+
+@app.route('/admin/recycle_bin/document/restore', methods=['POST'])
+@permission_required('docs.delete')
+def recycle_restore_document():
+    trash_file = request.form.get('trash_file', '')
+    try:
+        name = recycle.restore_document(trash_file, documents_dir=DOCUMENTS_DIR)
+    except recycle.RecycleError as e:
+        flash(str(e), "warning")
+        return redirect(url_for('recycle_bin_page'))
+    log_audit_event(actor_user_id=current_user.id, actor_username=current_user.username,
+                    effective_role=current_user.role, action="document_restored", endpoint=request.path,
+                    detail=f"Restored document: {name}", sources=name, status="success",
+                    ip_address=request.remote_addr)
+    flash(f"Document '{name}' restored and indexed again.", "success")
+    return redirect(url_for('recycle_bin_page'))
 
 
 @app.route('/audit_logs', methods=['GET'])
@@ -1369,7 +1466,11 @@ def api_delete_doc():
     """Delete document source and vector embeddings."""
     source_name = request.form.get('source_name')
     if source_name:
-        delete_source(source_name)
+        try:
+            recycle.delete_document(source_name, current_user.username, documents_dir=DOCUMENTS_DIR)
+        except recycle.RecycleError as e:
+            flash(str(e), "warning")
+            return redirect(url_for('documents_page'))
         log_audit_event(
             actor_user_id=current_user.id,
             actor_username=current_user.username,
@@ -1381,7 +1482,7 @@ def api_delete_doc():
             status="success",
             ip_address=request.remote_addr
         )
-        flash(f"Document '{source_name}' and its vector embeddings were removed.", "info")
+        flash(f"Document '{source_name}' moved to the recycle bin (restorable for {recycle.RECYCLE_DAYS} days).", "info")
     return redirect(url_for('documents_page'))
 
 

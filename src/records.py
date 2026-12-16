@@ -327,12 +327,38 @@ def schema_prompt(entries: list[dict]) -> str:
     return "\n\n".join(blocks)
 
 
+STUDENT_ID_COLUMNS = ("student_id", "usn", "roll_number", "roll_no", "reg_no")
+
+
+def _hide_deleted_students(conn: sqlite3.Connection, tables: set[str], path: Path) -> None:
+    """Shadow each table that has a student id column with a TEMP VIEW of the same name that
+    leaves out students in the recycle bin, so every query on this connection skips them."""
+    try:
+        from src.auth import deleted_student_ids
+        hidden = sorted(deleted_student_ids())
+    except Exception:
+        hidden = []
+    if not hidden:
+        return
+    for entry in catalog(db_path=path):
+        if entry["table"] not in tables:
+            continue
+        cols = [c["name"] for c in entry["columns"]]
+        id_col = next((c for c in STUDENT_ID_COLUMNS if c in cols), None)
+        if id_col:
+            # Parameters are not allowed in a view body: the IDs are quoted as SQL literals.
+            literals = ", ".join("'" + h.replace("'", "''") + "'" for h in hidden)
+            conn.execute(f'CREATE TEMP VIEW "{entry["table"]}" AS SELECT * FROM main."{entry["table"]}" '
+                         f'WHERE UPPER(TRIM(CAST("{id_col}" AS TEXT))) NOT IN ({literals})')
+
+
 def query_connection(allowed_tables: set[str], db_path: Path | str | None = None) -> sqlite3.Connection:
     """Read-only connection that can read only allowed_tables, whatever SQL it is given."""
     path = Path(db_path or RECORDS_DB_PATH)
     connect(path).close()  # make sure the file and _catalog exist
     conn = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True, timeout=30, check_same_thread=False)
     allowed = set(allowed_tables)
+    _hide_deleted_students(conn, allowed, path)
 
     def authorizer(action, arg1, arg2, db_name, trigger):
         if action == sqlite3.SQLITE_READ and arg1 not in allowed:
