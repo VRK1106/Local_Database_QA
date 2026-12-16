@@ -1194,11 +1194,18 @@ def stop_view_as():
 # Core QA Studio & Document Routes (Scope-Driven)
 # =========================================================================
 
+def _developer_as_self() -> bool:
+    """A developer outside view-as: has no Q&A Studio (questions go through /dev/debug)."""
+    return bool(getattr(current_user, 'is_developer', False)) and not session.get("view_as")
+
+
 @app.route('/', methods=['GET'])
 @login_required
 def index():
     """Q&A Studio page. Answers are streamed by the browser from /api/stream_query;
     a ?q= link pre-fills the question and the page asks it automatically."""
+    if _developer_as_self():
+        return redirect(url_for('dev_debug_page'))
     db_stats = stats()
     models = list_ollama_models()
     query = request.args.get('q', '').strip()
@@ -1598,6 +1605,8 @@ def api_stream_query():
     except (TypeError, ValueError):
         top_k = pipeline.DEFAULT_TOP_K
 
+    if _developer_as_self():
+        return jsonify({"error": "Developers ask questions from /dev/debug or in view-as."}), 403
     if not query:
         return jsonify({"error": "Empty query"}), 400
 

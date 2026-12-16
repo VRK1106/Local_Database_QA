@@ -176,7 +176,7 @@ class TestDeveloperQueryScope:
             blob = json.dumps(plan.citations) + " ".join(plan.context_texts) + (plan.instant_answer or "")
             assert FAKE_NAME not in blob and "9.87" not in blob
 
-    def test_stream_query_uses_developer_scope(self, client, monkeypatch):
+    def test_view_as_officer_query_uses_developer_scope(self, client, monkeypatch):
         seen = {}
 
         def fake_prepare(question, scope, **kw):
@@ -185,11 +185,65 @@ class TestDeveloperQueryScope:
 
         monkeypatch.setattr(pipeline, "prepare", fake_prepare)
         login(client, DEV)
+        client.post("/dev/view_as", data={"role": "placement"})
         res = client.post("/api/stream_query", data=json.dumps({"query": "How many students are placed?"}),
                           content_type="application/json")
         b"".join(res.response)
         res.close()
+        client.get("/dev/view_as/stop")
         assert isinstance(seen["scope"], DeveloperScope)
+
+
+class TestDeveloperHasNoQAStudio:
+    """The developer asks questions from /dev/debug; Q&A Studio is for students, officers and view-as."""
+
+    def ask(self, client):
+        res = client.post("/api/stream_query", data=json.dumps({"query": "What is the placement policy?"}),
+                          content_type="application/json")
+        status = res.status_code
+        b"".join(res.response)
+        res.close()
+        return status
+
+    def test_developer_redirected_from_qa_page(self, client):
+        login(client, DEV)
+        res = client.get("/")
+        assert res.status_code == 302 and res.headers["Location"].endswith("/dev/debug")
+
+    def test_developer_cannot_ask_outside_view_as(self, client, monkeypatch):
+        monkeypatch.setattr(pipeline, "prepare", lambda q, s, **kw: pipeline.Plan(route="chat", instant_answer="ok"))
+        login(client, DEV)
+        assert self.ask(client) == 403
+
+    def test_developer_nav_has_no_qa_link(self, client):
+        login(client, DEV)
+        text = client.get("/dev/debug").get_data(as_text=True)
+        assert "Q&amp;A Studio" not in text and "Q&A Studio" not in text
+        assert 'name="question"' in text
+
+    def test_view_as_student_still_asks(self, client, monkeypatch):
+        seen = {}
+
+        def fake_prepare(question, scope, **kw):
+            seen["scope"] = scope
+            return pipeline.Plan(route="chat", instant_answer="ok")
+
+        monkeypatch.setattr(pipeline, "prepare", fake_prepare)
+        login(client, DEV)
+        client.post("/dev/view_as", data={"role": "student", "student_id": "stu001"})
+        page = client.get("/")
+        assert page.status_code == 200 and "Q&A Studio" in page.get_data(as_text=True)
+        assert self.ask(client) == 200
+        client.get("/dev/view_as/stop")
+        assert seen["scope"].name == "student"
+
+    @pytest.mark.parametrize("who", [STUDENT, OFFICER])
+    def test_student_and_officer_keep_qa(self, client, monkeypatch, who):
+        monkeypatch.setattr(pipeline, "prepare", lambda q, s, **kw: pipeline.Plan(route="chat", instant_answer="ok"))
+        login(client, who)
+        page = client.get("/")
+        assert page.status_code == 200 and "Q&A Studio" in page.get_data(as_text=True)
+        assert self.ask(client) == 200
 
 
 class TestViewAsDemoOnly:

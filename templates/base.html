@@ -553,9 +553,11 @@
         </div>
 
         <nav class="nav-menu">
+            {% if not (current_user.is_authenticated and current_user.is_developer and not session.get('view_as')) %}
             <a href="{{ url_for('index') }}" class="nav-link {% if active_page == 'qa' %}active{% endif %}">
                 <i class="fa-solid fa-comments"></i> Q&A Studio
             </a>
+            {% endif %}
             {% if current_user.is_authenticated %}
             <a href="{{ url_for('tickets_list') }}" class="nav-link {% if active_page == 'tickets' %}active{% endif %}">
                 <i class="fa-solid fa-headset" style="color: var(--accent-cyan);"></i> Issue Resolver
@@ -708,7 +710,11 @@
                     <button type="button" class="nav-history-btn" onclick="history.back()" title="Go Back" aria-label="Go Back">
                         <i class="fa-solid fa-arrow-left"></i>
                     </button>
+                    {% if current_user.is_authenticated and current_user.is_developer and not session.get('view_as') %}
+                    <a href="{{ url_for('dev_dashboard') }}" class="nav-history-btn" title="Go to Control Center" aria-label="Home">
+                    {% else %}
                     <a href="{{ url_for('index') }}" class="nav-history-btn" title="Go to Home / Q&A Studio" aria-label="Home">
+                    {% endif %}
                         <i class="fa-solid fa-house"></i>
                     </a>
                     <button type="button" class="nav-history-btn" onclick="history.forward()" title="Go Forward" aria-label="Go Forward">
