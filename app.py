@@ -88,6 +88,7 @@ from src.auth import (
 from src.scopes import scope_for
 from src.cli import create_developer_cmd
 from src.tickets import (
+    disputable_fields,
     create_ticket,
     get_ticket_by_id,
     can_user_access_ticket,
@@ -981,6 +982,7 @@ def profile_page():
     return render_template(
         'profile.html',
         student_record=student_record,
+        discrepancy_fields=disputable_fields(student_record),
         db_stats=db_stats,
         total_users=total_users_count,
         active_page='profile'

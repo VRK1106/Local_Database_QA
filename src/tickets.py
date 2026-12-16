@@ -21,6 +21,37 @@ CATEGORIES_STUDENT = [
     ("other", "General Inquiry / Other"),
 ]
 
+# Record fields a student may dispute from the profile, with the label shown and the column
+# names that hold the field (first non-empty wins). System columns (id, student_id, updated_at)
+# are left out on purpose.
+DISPUTABLE_FIELDS = [
+    ("Name", ("name",)),
+    ("Gender", ("gender",)),
+    ("Location", ("location",)),
+    ("Branch / Specialization", ("specialization", "branch", "department")),
+    ("CGPA", ("cgpa",)),
+    ("Backlogs", ("backlogs",)),
+    ("Internships", ("internships",)),
+    ("Placement status", ("placement_status",)),
+    ("Placed company", ("placed_company",)),
+    ("10th %", ("tenth_percent",)),
+    ("12th %", ("twelfth_percent",)),
+]
+
+
+def disputable_fields(record: dict | None) -> list[tuple[str, str]]:
+    """(label, current value or 'Not set') for each field a student may report as wrong."""
+    by_key = {}
+    for key, value in (record or {}).items():
+        if value not in (None, "") and str(key).lower() not in by_key:
+            by_key[str(key).lower()] = value
+    out = []
+    for label, keys in DISPUTABLE_FIELDS:
+        value = next((by_key[k] for k in keys if k in by_key), None)
+        out.append((label, "Not set" if value is None else str(value)))
+    return out
+
+
 CATEGORIES_PLACEMENT = [
     ("vector_db_sync", "Vector DB & Document Ingestion Request"),
     ("llm_hallucination", "LLM Inference Discrepancy / Hallucination Bug"),

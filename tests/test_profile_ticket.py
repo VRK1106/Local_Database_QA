@@ -32,3 +32,24 @@ def test_profile_ticket_goes_to_the_placement_office(student):
     assert res.status_code == 302 and "/tickets/" in res.headers["Location"]
     page = student.get(res.headers["Location"]).get_data(as_text=True)
     assert "Personal information discrepancy: cgpa" in page and "Shown 8.2, grade card says 8.4." in page
+
+
+def test_field_picker_lists_only_disputable_fields_once():
+    from src.tickets import disputable_fields
+    record = {"id": 1, "student_id": "STU001", "updated_at": "2026-09-29 04:23:18", "name": "Aarav Patel",
+              "cgpa": 8.2, "CGPA": 8.2, "specialization": "Computer Science", "Branch": "CSE",
+              "backlogs": 0, "placed_company": None, "tenth_percent": 88.5}
+    fields = disputable_fields(record)
+    labels = [label for label, _ in fields]
+    assert len(labels) == len(set(labels))
+    assert not {"id", "student id", "updated at", "Student ID"} & set(labels)
+    shown = dict(fields)
+    assert shown["CGPA"] == "8.2" and shown["Branch / Specialization"] == "Computer Science"
+    assert shown["10th %"] == "88.5" and shown["Placed company"] == "Not set" and shown["Backlogs"] == "0"
+
+
+def test_profile_picker_starts_with_a_prompt_and_hides_system_fields(student):
+    page = student.get("/profile").get_data(as_text=True)
+    picker = page[page.index('id="discrepancy-field"'):page.index("</select>", page.index('id="discrepancy-field"'))]
+    assert "Choose a field" in picker and "Other" in picker
+    assert "updated at" not in picker and "student id" not in picker.lower() and "(shown:" not in picker

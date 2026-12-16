@@ -88,12 +88,11 @@
                 <div class="form-group" style="margin-bottom: 0;">
                     <label class="form-label" for="discrepancy-field">Which field is wrong?</label>
                     <select id="discrepancy-field" name="title" class="form-select" required>
-                        {% if student_record %}
-                        {% for key, val in student_record.items() %}
-                        <option value="Personal information discrepancy: {{ key.replace('_', ' ') }}">{{ key.replace('_', ' ') }} (shown: {{ val if val is not none and val != '' else '—' }})</option>
+                        <option value="" disabled selected>Choose a field…</option>
+                        {% for label, val in discrepancy_fields %}
+                        <option value="Personal information discrepancy: {{ label }}">{{ label }} — {{ val }}</option>
                         {% endfor %}
-                        {% endif %}
-                        <option value="Personal information discrepancy: record missing or other">Record missing / other</option>
+                        <option value="Personal information discrepancy: Other">Other (describe below)</option>
                     </select>
                 </div>
                 <div class="form-group" style="margin-bottom: 0;">
