@@ -164,3 +164,15 @@ def test_matcher_only_takes_eligibility_questions(data, monkeypatch):
     monkeypatch.setattr(pipeline, "route", lambda q: ("record_lookup", 0.45))  # unsure router, eligibility wording
     plan = pipeline.prepare("Is STU015 eligible for the Zenith Cloud Labs drive?", PlacementScope(), model="m")
     assert plan.route == "match" and "not eligible" in plan.instant_answer
+
+
+def test_student_eligibility_without_match_data_never_gets_model_text(monkeypatch):
+    """No drive or student data for the matcher: say so and point to a ticket, no model verdict."""
+    monkeypatch.setattr(pipeline, "route", lambda q: ("match", 0.9))
+    monkeypatch.setattr(pipeline, "is_student_restricted_query", lambda q, sid: False)
+    monkeypatch.setattr(pipeline.matcher, "answer_question", lambda q, sid=None: None)
+    monkeypatch.setattr(pipeline, "list_ollama_models", lambda: ["m"])
+    monkeypatch.setattr(pipeline, "generate_ollama_answer", lambda *a, **k: pytest.fail("model called"))
+    result = pipeline.answer("Am I eligible for placement?", scope=StudentScope("STU001"), model="m")
+    assert result["abstained"] and result["route"] == "no_data"
+    assert "ticket" in result["answer"].lower()

@@ -41,6 +41,12 @@ STUDENT_RESTRICTED_NOTICE = (
     "or your own placement profile."
 )
 
+ELIGIBILITY_UNAVAILABLE = (
+    "I can't check your eligibility right now: the drive criteria or your record are not loaded yet.\n\n"
+    "- Ask the Placement Office to upload the latest company drives and student records.\n"
+    "- If your record looks wrong or missing, open **Profile** and use **Raise a ticket for wrong information**."
+)
+
 _KEY_COLUMN = re.compile(r'^(id|.*_id)$', re.IGNORECASE)
 
 
@@ -248,6 +254,10 @@ def prepare(question: str, scope: QueryScope, *, mode: str = "rag", top_k: int =
         matched = _match_plan(question, student_id if student else None, certainty)
         if matched:
             return matched
+        if own_eligibility:
+            # No drive criteria or no record for the rules to check: never let the model guess a verdict.
+            return Plan(route="no_data", instant_answer=ELIGIBILITY_UNAVAILABLE, route_confidence=certainty,
+                        show_citations=False)
 
     if student:
 
@@ -334,8 +344,10 @@ def ground(plan: Plan, text: str) -> Grounded:
                + 0.3 * relevance of the best evidence (dense similarity; 1.0 for SQL rows and records)
                + 0.2 * router certainty for the route taken
     """
-    if plan.route in ("out_of_scope", "no_data"):
+    if plan.route == "out_of_scope":
         return Grounded(NOT_FOUND, 0.0, abstained=True)
+    if plan.route == "no_data":
+        return Grounded(text or NOT_FOUND, 0.0, abstained=True)  # the plan's own "data missing" wording
     if plan.registry_verified or plan.route == "blocked":
         return Grounded(text, 1.0)  # fixed text, not model output
     if plan.instant_answer is not None:
