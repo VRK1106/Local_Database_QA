@@ -149,9 +149,10 @@ def build_rag_prompt(question: str, context_chunks: list[dict]) -> str:
         f"{grading}"
         f"DATABASE TEXT:\n{context_str.strip()}\n\n"
         f"QUESTION: {question}\n\n"
-        "INSTRUCTION: The first sentence must answer the question directly. Use at most 4 short sentences, "
-        "with the exact figures, dates and rules from the database text. End each sentence with the number "
-        "of the source it comes from in square brackets, e.g. [1] or [2].\n\n"
+        "INSTRUCTION: The first sentence must answer the question directly. If more facts are needed, "
+        "list them below it as short bullet points ('- ' at the start of each line), at most 4, "
+        "with the exact figures, dates and rules from the database text. End each sentence or bullet "
+        "with the number of the source it comes from in square brackets, e.g. [1] or [2].\n\n"
         "ANSWER:"
     )
     return prompt

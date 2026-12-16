@@ -366,8 +366,19 @@ def ground(plan: Plan, text: str) -> Grounded:
     off_topic = plan.route == "rag" and relevance < RELEVANCE_FLOOR
     if nothing_supported or off_topic or confidence < ABSTAIN_BELOW:
         return Grounded(NOT_FOUND, min(confidence, ABSTAIN_BELOW), claims, dropped, abstained=True)
-    final = " ".join(c["text"] for c in kept) if dropped else text
+    final = _join_claims([c["text"] for c in kept]) if dropped else text
     return Grounded(final, confidence, claims, dropped)
+
+
+_LIST_ITEM = re.compile(r"^\s*([-*•]|\d{1,2}[.)])\s")
+
+
+def _join_claims(sentences: list[str]) -> str:
+    """Rejoin the kept sentences; list items stay on their own lines so a list stays a list."""
+    out = ""
+    for s in sentences:
+        out += ("\n" if _LIST_ITEM.match(s) else " ") + s if out else s
+    return out
 
 
 _NUMBER = re.compile(r"-?\d+(?:,\d{3})*(?:\.\d+)?")
@@ -404,7 +415,7 @@ def _ground_sql(plan: Plan, text: str) -> Grounded:
     dropped = len(claims) - len(kept)
     if not kept or confidence < ABSTAIN_BELOW:
         return Grounded(NOT_FOUND, min(confidence, ABSTAIN_BELOW), claims, dropped, abstained=True)
-    return Grounded(" ".join(kept) if dropped else text, confidence, claims, dropped)
+    return Grounded(_join_claims(kept) if dropped else text, confidence, claims, dropped)
 
 
 def answer(question: str, user_id: str | None = None, *, scope: QueryScope | None = None,

@@ -96,3 +96,18 @@ def test_source_markers_do_not_turn_a_fact_into_a_comparison(claim):
     from src.trust_layer import _clean, _is_cross_source_comparison
     evidence = ["mock_placement STU020: placement status Not Placed", "attendance STU020|AMY303: 1 more"]
     assert not _is_cross_source_comparison(_clean(claim), evidence)
+
+
+def test_dropping_a_sentence_keeps_the_answer_a_list(monkeypatch):
+    monkeypatch.setattr(pipeline, "verify_claims", nli(["entailment", "entailment", "neutral", "entailment"]))
+    text = ("Mock interviews:\n- They run every Saturday [1].\n- They are held on the moon [1].\n"
+            "- They last an hour [1].")
+    g = ground(rag_plan(), text)
+    assert g.text == "Mock interviews:\n- They run every Saturday [1].\n- They last an hour [1]."
+
+
+def test_rag_prompt_asks_for_short_bullets():
+    from src.ollama_client import build_rag_prompt
+    prompt = build_rag_prompt("When are mock interviews?", [{"text": "Mock interviews run every Saturday.",
+                                                             "source": "faq.md", "page": 1}])
+    assert "bullet" in prompt
