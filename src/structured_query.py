@@ -318,8 +318,8 @@ def execute_universal_structured_query(query: str, documents_dir: Path, selected
         f"The database execution result for query [{sql_query}] is:\n"
         f"Result Rows: {sql_result}\n\n"
         f"Formulate a clear, direct, concise, and natural language response answering the user's question based strictly on this database result. "
-        f"Answer a single value in one sentence; when the result has several rows, write one short line per row, "
-        f"each starting with '- '."
+        + ("Answer in one plain sentence, without a bullet." if len(sql_result) <= 1 else
+           "Write one short line per row, each starting with '- '.")
     )
     return final_prompt, sql_query, sql_result, citations
 
