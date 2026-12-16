@@ -1305,6 +1305,48 @@ def profile_page():
     )
 
 
+@app.route('/profile/my_data', methods=['GET'])
+@login_required
+def download_my_data():
+    """A student's own data as JSON: account, record and own tickets (no internal notes).
+
+    The student comes from the session only; no request value can pick another record.
+    Developers in view-as and other roles are refused: this is the student's own export.
+    """
+    if current_user.role != "student" or session.get("view_as"):
+        abort(403)
+    student_id = current_user.student_id or current_user.username
+    account = get_user_by_username(current_user.username) or {}
+    try:
+        record = get_student_record(student_id, Path(DOCUMENTS_DIR))  # the same record the profile shows
+    except Exception:
+        record = None
+    tickets = []
+    for t in get_tickets_for_user(current_user):
+        if t.get("creator_id") != int(current_user.id):
+            continue
+        tickets.append({
+            "ticket_number": t.get("ticket_number"), "title": t.get("title"), "category": t.get("category"),
+            "status": t.get("status"), "description": t.get("description"), "created_at": t.get("created_at"),
+            "resolution_notes": t.get("resolution_notes"),
+            "messages": [{"from_role": m.get("sender_role"), "message": m.get("message"), "at": m.get("created_at")}
+                         for m in get_ticket_messages(t["id"], include_internal=False)],
+        })
+    data = {
+        "exported_at": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "account": {k: account.get(k) for k in ("username", "role", "student_id", "active", "created_at")},
+        "record": {k: v for k, v in (record or {}).items() if k not in ("id", "deleted_at")} or None,
+        "tickets": tickets,
+    }
+    log_audit_event(actor_user_id=current_user.id, actor_username=current_user.username,
+                    effective_role=current_user.role, effective_student_id=student_id, action="profile.download_data",
+                    endpoint=request.path, detail="Downloaded own data (JSON)", status="success",
+                    ip_address=request.remote_addr)
+    body = json.dumps(data, indent=2, default=str)
+    return Response(body, mimetype="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="my_data_{student_id}.json"'})
+
+
 @app.route('/settings', methods=['GET'])
 @login_required
 def settings_page():

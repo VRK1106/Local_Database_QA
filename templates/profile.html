@@ -77,6 +77,12 @@
             <span>Notice an error or outdated value in your record? Raise a ticket below and the Placement Office will check it against your documents.</span>
         </div>
 
+        <div style="margin-top: 12px;">
+            <a href="{{ url_for('download_my_data') }}" class="btn" style="background: rgba(255,255,255,0.05); color: var(--text-main); border: 1px solid var(--bg-card-border); text-decoration: none; font-size: 12.5px;">
+                <i class="fa-solid fa-download"></i> Download my data (JSON)
+            </a>
+        </div>
+
         <!-- Quick support: a discrepancy ticket straight from the profile (same /tickets/create flow) -->
         <details style="margin-top: 14px;">
             <summary class="btn btn-secondary" style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; list-style: none;">
