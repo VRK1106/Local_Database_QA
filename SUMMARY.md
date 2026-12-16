@@ -27,14 +27,15 @@ test run once; full table in [eval/EVALUATION_REPORT.md](eval/EVALUATION_REPORT.
 
 | Metric (rubric weight) | dev (60) | test (40) |
 |---|---|---|
-| Answer accuracy (45%) | 0.93 | 0.75 |
-| Retrieval Precision@3 (20%) | 0.82 | 0.65 |
-| Hallucination rate (20%, lower is better) | 0.05 | 0.15 |
-| Unanswerable questions abstained | 8/9 | 6/6 |
-| Latency p50 | 2.5 s | 3.2 s |
+| Answer accuracy (45%) | 0.93 | 0.80 |
+| Retrieval Precision@3 (20%) | 0.80 | 0.68 |
+| Hallucination rate (20%, lower is better) | 0.03 | 0.10 |
+| Unanswerable questions abstained | 9/9 | 6/6 |
+| Latency p50 | 4.9 s | 7.2 s |
 
-Generator for these numbers: `qwen2.5-coder` 7B on a laptop CPU. Matching questions scored 15/15
-(dev 9/9, test 6/6). Engineering (15%): `python -m pytest -q` runs the offline test suite
+Generator: `qwen2.5-coder` 7B on a laptop, partly on the GPU (a busier run; an earlier run on a
+less loaded machine gave p50 2.5 s / 3.2 s). Matching questions scored 15/15. Peak RAM: backend
+2.2 GB + loaded model 5.1 GB = about 7.3 GB, under the 8 GB limit. Engineering (15%): `python -m pytest -q` runs the offline test suite
 (unit, RBAC, API contract, ingest, grounding); [openapi.yaml](openapi.yaml) with offline Swagger
 at `/docs`; one-command Docker start.
 

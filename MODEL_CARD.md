@@ -72,24 +72,25 @@ From [eval/EVALUATION_REPORT.md](eval/EVALUATION_REPORT.md), made by
 `python eval/run_eval.py --split both --report`. Every question went over HTTP to
 `POST /api/v1/ask`. Benchmark: [eval/benchmark.json](eval/benchmark.json), 100 questions (25 SQL,
 30 document, 15 single-record, 15 matching, 15 unanswerable). Gold answers are computed from
-`documents/` with pandas, apart from the app. Run on 2026-12-16 at commit `66e9ffd`, generator
-`qwen2.5-coder:latest`, laptop CPU. The test split was run once, after tuning on dev.
+`documents/` with pandas, apart from the app. Run on 2026-12-16 at commit `932e8d6`, generator
+`qwen2.5-coder:latest`, on a laptop (model partly on the GPU). Thresholds were tuned on dev only.
 
 | Metric | dev (60) | test (40) |
 |---|---|---|
-| Accuracy | 0.93 | **0.75** |
-| Precision@1 / @3 / @5 (gold record id in first k sources) | 0.75 / 0.82 / 0.84 | 0.59 / 0.65 / 0.65 |
-| Hallucination rate (answered but wrong, over all questions) | 0.05 | 0.15 |
-| Unsupported-sentence rate (sentences the NLI check drops) | 0.02 | 0.12 |
-| Unanswerable questions abstained | 8/9 | 6/6 |
-| Abstain rate (all questions) | 0.15 | 0.25 |
-| Latency p50 / p95 | 2.50 s / 5.37 s | 3.23 s / 8.03 s |
+| Accuracy | 0.93 | **0.80** |
+| Precision@1 / @3 / @5 (gold record id in first k sources) | 0.71 / 0.80 / 0.82 | 0.62 / 0.68 / 0.68 |
+| Hallucination rate (answered but wrong, over all questions) | 0.03 | 0.10 |
+| Unsupported-sentence rate (sentences the NLI check drops) | 0.02 | 0.07 |
+| Unanswerable questions abstained | 9/9 | 6/6 |
+| Abstain rate (all questions) | 0.18 | 0.25 |
+| Latency p50 / p95 | 4.86 s / 14.15 s | 7.23 s / 22.75 s |
 
-Test accuracy by type: SQL 7/10, documents 7/12, single record 4/6, matching 6/6, unanswerable 6/6.
-Matcher answers take about 0.2 s because no model runs.
+Test accuracy by type: SQL 7/10, documents 9/12, single record 4/6, matching 6/6, unanswerable 6/6.
+Dev: SQL 15/15, documents 14/18, single record 9/9, matching 9/9, unanswerable 9/9.
+Matcher answers take under 1 s because no model runs.
 
-The report was made at commit `66e9ffd`. Later commits changed answer formatting and the
-grounding check. The benchmark has not been re-run since, so the table is the last measured result.
+Latency was measured with a second copy of the app and the live server on the same laptop, and Ollama split the model 19% CPU / 81% GPU. The earlier run at `66e9ffd` on a less loaded machine gave p50 2.5 s (dev) / 3.2 s (test). The previous run at `66e9ffd` scored 0.75 test accuracy and 0.15 test
+hallucination; answer-formatting and grounding commits landed between the two runs.
 
 ## Resource footprint
 
@@ -97,29 +98,32 @@ grounding check. The benchmark has not been re-run since, so the table is the la
 |---|---|---|
 | Docker memory caps | Ollama 3.5 GB + backend 2.5 GB = 6 GB (brief limit 8 GB) | [docker-compose.yml](docker-compose.yml) |
 | Generator weights on disk | `qwen2.5-coder:latest` 4.7 GB | `ollama list` |
-| Measured peak RAM (backend + 7B model) | **not measured**: no memory figure is recorded in the repo's eval output | — |
+| Backend peak RAM during the 100-question run | 2.2 GB (2,249 MB working set) | sampled every 2 s |
+| Generator loaded (`qwen2.5-coder` 7B, 4k context) | 5.1 GB (19% CPU RAM / 81% GPU memory on the test laptop) | `ollama ps` |
+| Total, backend + model | about 7.3 GB (brief limit 8 GB) | sum of the two rows above |
 | Index size on sample data | 545 chunks, 10 tables; full rebuild about 40 s on a laptop CPU | `/api/v1/health`, README |
 | GPU | not required; a GPU makes answers faster | — |
 
-The Docker caps are sized for the 3B model. The 7B coder model is larger (4.7 GB of weights),
-so with Docker either raise `OLLAMA_MEM_LIMIT` or keep the 3B default.
+The Docker caps are sized for the 3B model. The 7B coder model needs about 5.1 GB loaded, so
+with Docker either raise `OLLAMA_MEM_LIMIT` or keep the 3B default. On a CPU-only machine the
+7B setup sits close to the 8 GB limit.
 
 ## Known failures
 
 From the per-question table in the evaluation report:
 
 - **Strict scoring of correct answers.** Some misses are right in substance but phrased away
-  from the gold text. Example: Q004 names Rahul Verma with 9.5 but leaves out the id STU007.
+  from the gold text. Q004 names Rahul Verma with 9.5 but leaves out the id STU007. Q026 says
+  "80%" but not "in placement training sessions".
 - **SQL off by one or by rounding.** Q021 counts 28 attendance rows below 80% (gold 27). Q008
   reports an average of 1.0 internships (gold 0.9).
 - **Wrong route for a document question.** Q038 (resume copies for Apex) went to SQL and gave
   "3" (gold "3 updated hard copies"). Q053 asks for a CGPA rule and got a matcher answer.
-- **False abstentions.** Q045, Q052, Q054, Q057 and Q069 had the answer in the data, but the
-  grounding check did not find enough support and the system abstained. This is the main cost of
-  the strict grounding check.
-- **One answered unanswerable.** Q091 ("students placed in 2019") went to SQL and answered "no
-  students", where the data has no year to check against.
-- **Partial answers.** Q035 gives the CGPA cutoff but leaves out the "no active backlogs" part.
+- **False abstentions.** Q031, Q042, Q045, Q052, Q057 and Q069 had the answer in the data, but
+  retrieval or the grounding check did not find enough support and the system abstained. This is
+  the main cost of the strict grounding check, and the main source of misses.
+- **No answered unanswerable questions** in this run (15/15 abstained). The previous run
+  answered one (Q091, "students placed in 2019").
 
 ## Abstain behaviour
 

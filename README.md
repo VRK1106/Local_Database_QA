@@ -219,17 +219,19 @@ python eval/retrieval_check.py    # retrieval only, no LLM
 `documents/` apart from the app. To score AMYPO's own question set, see
 [eval/amypo/README.md](eval/amypo/README.md).
 
-Last run (2026-12-16, `qwen2.5-coder:latest`, laptop CPU):
+Last run (2026-12-16, commit `932e8d6`, `qwen2.5-coder:latest` on a laptop, model partly on the GPU):
 
 | Metric | dev (60) | test (40) |
 |---|---|---|
-| Accuracy | 0.93 | 0.75 |
-| Precision@3 | 0.82 | 0.65 |
-| Hallucination rate | 0.05 | 0.15 |
-| Unanswerable abstained | 8/9 | 6/6 |
-| Latency p50 / p95 | 2.5 s / 5.4 s | 3.2 s / 8.0 s |
+| Accuracy | 0.93 | 0.80 |
+| Precision@3 | 0.80 | 0.68 |
+| Hallucination rate | 0.03 | 0.10 |
+| Unanswerable abstained | 9/9 | 6/6 |
+| Latency p50 / p95 | 4.9 s / 14.2 s | 7.2 s / 22.8 s |
 
-Failure analysis: [MODEL_CARD.md](MODEL_CARD.md#known-failures).
+Latency in this run was measured on a busy machine (two app servers running, model split between
+CPU and GPU). An earlier run on a less loaded machine gave p50 2.5 s / 3.2 s. Peak RAM was
+backend 2.2 GB + loaded 7B model 5.1 GB, about 7.3 GB in all. Failure analysis: [MODEL_CARD.md](MODEL_CARD.md#known-failures).
 
 ## Repository layout
 
