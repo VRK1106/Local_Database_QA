@@ -89,6 +89,7 @@ from src.auth import (
 from src.scopes import scope_for
 from src.cli import create_developer_cmd
 from src import devtools
+from src import backup
 from src.tickets import (
     disputable_fields,
     create_ticket,
@@ -169,6 +170,21 @@ def auto_sync_startup():
 
 
 auto_sync_startup()
+
+
+def _daily_backup():
+    """First start of the day takes a backup (skipped if one exists today)."""
+    try:
+        made = backup.daily_backup()
+        if made:
+            print(f"[STARTUP] Daily backup written: {made['name']}")
+    except Exception as e:
+        print(f"[STARTUP] Daily backup skipped: {e}")
+
+
+if os.environ.get("DAILY_BACKUP", "1") != "0":
+    import threading
+    threading.Thread(target=_daily_backup, name="daily-backup", daemon=True).start()
 
 
 def _warm_up():
@@ -847,7 +863,7 @@ def dev_index_page():
 @permission_required('db.reindex')
 def dev_reindex():
     """Rebuild the vector index and records DB from documents/ in the background."""
-    if devtools.start_job('reindex', devtools.reindex, DOCUMENTS_DIR):
+    if devtools.start_job('reindex', devtools.reindex, DOCUMENTS_DIR, current_user.username):
         log_audit_event(actor_user_id=current_user.id, actor_username=current_user.username,
                         effective_role=current_user.role, action="db.reindex", endpoint="/dev/index/reindex",
                         detail="Rebuild started", status="success", ip_address=request.remote_addr)
@@ -908,6 +924,26 @@ def dev_reset_db():
         flash("Audit requirement: A justification reason of at least 10 characters is required.", "warning")
         return redirect(url_for('dev_danger_page'))
 
+    # Back up first; no backup, no wipe.
+    try:
+        safety = backup.create_backup(f"pre-reset {reason}", current_user.username)
+    except backup.BackupError as e:
+        devtools.record_error(e, request.path)
+        log_audit_event(
+            actor_user_id=current_user.id,
+            actor_username=current_user.username,
+            effective_role=current_user.role,
+            action="db.reset_rejected",
+            endpoint=request.path,
+            detail="Backup before reset failed; nothing was wiped",
+            status="error",
+            ip_address=request.remote_addr
+        )
+        if is_json:
+            return jsonify({"status": "error", "message": "Backup before reset failed; nothing was wiped."}), 500
+        flash("Backup before reset failed, so nothing was wiped.", "danger")
+        return redirect(url_for('dev_danger_page'))
+
     reset_collection()
     import shutil
     # Empty the folder but keep it: it may be a Docker volume mount, and uploads need it.
@@ -923,13 +959,14 @@ def dev_reset_db():
         effective_role=current_user.role,
         action="db.reset",
         endpoint=request.path,
-        detail=f"Reason: {reason}",
+        detail=f"Reason: {reason}; backup: {safety['name']}",
         status="success",
         ip_address=request.remote_addr
     )
 
     if is_json:
-        return jsonify({"status": "success", "message": "Database wiped successfully.", "reason": reason})
+        return jsonify({"status": "success", "message": "Database wiped successfully.", "reason": reason,
+                        "backup": safety["name"]})
 
     flash(f"Local database purged successfully. Reason logged: '{reason}'.", "warning")
     return redirect(url_for('dev_dashboard'))

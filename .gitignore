@@ -33,6 +33,7 @@ logs/
 
 # Local backups and scratch
 backup_*/
+backups/
 scratch/
 
 # Local-only reference material

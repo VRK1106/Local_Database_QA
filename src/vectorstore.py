@@ -62,6 +62,25 @@ def get_client() -> ClientAPI:
     return _client_instance
 
 
+def close_client() -> None:
+    """Drop the client and stop its system, so the index files are no longer held open
+    (a restore replaces them). The next call to get_client() opens a fresh one."""
+    global _client_instance
+    with _chroma_lock:
+        client, _client_instance = _client_instance, None
+        if client is not None:
+            try:
+                client._system.stop()
+            except Exception:
+                pass
+            try:
+                from chromadb.api.client import SharedSystemClient
+                SharedSystemClient.clear_system_cache()
+            except Exception:
+                pass
+        invalidate_stats_cache()
+
+
 def get_collection() -> Collection | None:
     """Return cosine-space document collection."""
     try:

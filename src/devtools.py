@@ -262,9 +262,13 @@ def index_overview(documents_dir: Path) -> dict:
     return {"docs": docs, "tables": tables, "total_chunks": s.get("total_chunks", 0)}
 
 
-def reindex(progress, documents_dir: Path) -> dict:
-    """Rebuild the vector index and records DB from documents/ (same code as `python -m src.ingest --rebuild`)."""
+def reindex(progress, documents_dir: Path, who: str = "system") -> dict:
+    """Back up, then rebuild the vector index and records DB from documents/ (same code as
+    `python -m src.ingest --rebuild`). A failed backup stops the rebuild."""
+    from src import backup
     from src.ingest import sync_documents
+    progress("Backing up before re-index...")
+    safety = backup.create_backup("pre-reindex", who)
     lines = []
 
     def log(msg):
@@ -274,7 +278,7 @@ def reindex(progress, documents_dir: Path) -> dict:
     sync_documents(Path(documents_dir), rebuild=True, log=log)
     from src.vectorstore import invalidate_stats_cache
     invalidate_stats_cache()
-    return {"log_lines": len(lines)}
+    return {"log_lines": len(lines), "backup": safety["name"]}
 
 
 # -------------------------------------------------------------------------
