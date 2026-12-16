@@ -330,7 +330,7 @@ def execute_student_scoped_query(query: str, student_id: str, documents_dir: Pat
     # 1. Authoritative relational record (PostgreSQL / SQLite student_records)
     student_record = None
     safe_sql = "SELECT * FROM student_records WHERE LOWER(TRIM(student_id)) = %s LIMIT 1;"
-    source_label = "PostgreSQL (student_records)"
+    source_label = "Student records database (student_records)"  # PostgreSQL or SQLite, whichever auth uses
     try:
         from src.auth import get_student_record_by_id
         db_rec = get_student_record_by_id(student_id)

@@ -103,6 +103,20 @@ def test_student_scope_matches_only_self(data, monkeypatch):
     assert plan.route == "match" and "STU007" in plan.instant_answer and "eligible for the Vertex Fintech" in plan.instant_answer
 
 
+@pytest.mark.parametrize("label", [("doc", 0.9), ("record_lookup", 0.95), ("match", 0.5)])
+def test_student_own_eligibility_always_uses_the_matcher(data, monkeypatch, label):
+    """'Am I eligible for placement?' from a student is answered by the rules, never by free model
+    text, whatever the router thinks; every drive is listed with the rule that decides it."""
+    monkeypatch.setattr(pipeline, "route", lambda q: label)
+    monkeypatch.setattr(pipeline, "is_student_restricted_query", lambda q, sid: False)
+    plan = pipeline.prepare("Am I eligible for placement?", StudentScope("STU009"), model="m")
+    assert plan.route == "match" and plan.registry_verified
+    text = plan.instant_answer
+    assert "Riya" not in text and "STU009" in text
+    assert "CGPA 6.9 vs minimum 7.5 (fail)" in text  # why Apex is out
+    assert text.count("\n- ") >= len(matcher.eligible_drives("STU009", data))  # one bullet per drive
+
+
 # ---------------------------------------------------------------- endpoints
 
 @pytest.fixture

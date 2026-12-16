@@ -253,29 +253,42 @@ def answer_question(question: str, own_student_id: str | None = None) -> tuple[s
     companies, ids = find_entities(question, data)
     if own_student_id:
         ids = [own_student_id.upper()] if own_student_id.upper() in data.students else []
+    # Answers are markdown: one bullet per rule, student or drive, so the chat shows a list.
     if ids and companies:
-        lines, used = [], []
+        blocks, used = [], []
         for sid in ids[:3]:
             for company in companies[:3]:
                 m = evaluate(data, sid, company)
                 used.append(m)
                 verdict = "eligible" if m.eligible else "not eligible"
-                lines.append(f"{m.name} ({m.student_id}) is {verdict} for the {m.company} drive: {_rules_text(m)}. "
-                             f"Skills: {_gaps_text(m)}.")
-        return " ".join(lines), used
+                rules = "\n".join(f"- {r.detail} ({'pass' if r.passed else 'fail'})" for r in m.rules)
+                blocks.append(f"{m.name} ({m.student_id}) is {verdict} for the {m.company} drive:\n"
+                              f"{rules}\n- Skills: {_gaps_text(m)}")
+        return "\n\n".join(blocks), used
     if companies:
         name, ok, _ = eligible_students(companies[0], data)
         if not ok:
             return f"No student currently meets the {name} criteria.", []
-        ranked = ", ".join(f"{m.name} ({m.student_id}, fit {m.score:.2f})" for m in ok)
+        ranked = "\n".join(f"- {m.name} ({m.student_id}), fit {m.score:.2f}" for m in ok)
         return (f"{len(ok)} students are eligible for the {name} drive. Best fit first "
-                f"(0.4 CGPA + 0.4 skills + 0.2 internships): {ranked}.", ok)
+                f"(0.4 CGPA + 0.4 skills + 0.2 internships):\n{ranked}", ok)
     if ids:
+        # Every drive, so a student asking "am I eligible?" also sees which rule rules them out.
         results = eligible_drives(ids[0], data)
         ok = [m for m in results if m.eligible]
+        rejected = [m for m in results if not m.eligible]
         student = results[0]
-        if not ok:
-            return f"{student.name} ({student.student_id}) does not currently meet any drive's criteria.", results
-        listed = "; ".join(f"{m.company} (fit {m.score:.2f}; {_gaps_text(m)})" for m in ok)
-        return f"{student.name} ({student.student_id}) is eligible for {len(ok)} drive(s): {listed}.", ok
+        if ok:
+            head = f"{student.name} ({student.student_id}) is eligible for {len(ok)} drive(s) out of {len(results)}."
+        else:
+            head = f"{student.name} ({student.student_id}) does not currently meet any drive's criteria."
+        parts = [head]
+        if ok:
+            parts.append("**Eligible** (best fit first):\n" + "\n".join(
+                f"- **{m.company}**: fit {m.score:.2f}; {_gaps_text(m)}" for m in ok))
+        if rejected:
+            parts.append("**Not eligible:**\n" + "\n".join(
+                f"- **{m.company}**: " + "; ".join(f"{r.detail} (fail)" for r in m.rules if not r.passed)
+                for m in rejected))
+        return "\n\n".join(parts), results
     return None

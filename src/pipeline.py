@@ -20,6 +20,7 @@ from src.vectorstore import stats
 from src.ollama_client import NOT_FOUND, build_rag_prompt, generate_ollama_answer, list_ollama_models
 from src.scopes import QueryScope, StudentScope, PublicScope
 from src.structured_query import (
+    classify_student_query,
     is_aggregate_query,
     is_student_restricted_query,
     execute_universal_structured_query,
@@ -238,8 +239,10 @@ def prepare(question: str, scope: QueryScope, *, mode: str = "rag", top_k: int =
         return Plan(route="blocked", instant_answer=STUDENT_RESTRICTED_NOTICE)
 
     # Placement matching runs on the rule engine over student records, so public callers
-    # (who may not see those records) go on to the public documents instead.
-    wants_match = bool(_MATCH_CUE.search(question)) and (label == "match" or certainty < CONFIDENT)
+    # (who may not see those records) go on to the public documents instead. A student asking
+    # about their own eligibility always gets the rules, never free model text over the record.
+    own_eligibility = student and classify_student_query(question) == "eligibility"
+    wants_match = bool(_MATCH_CUE.search(question)) and (label == "match" or certainty < CONFIDENT or own_eligibility)
     if mode == "rag" and wants_match and not isinstance(scope, PublicScope):
         matched = _match_plan(question, student_id if student else None, certainty)
         if matched:
