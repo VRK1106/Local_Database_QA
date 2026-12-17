@@ -86,6 +86,9 @@
       <button type="button" class="chip" aria-pressed="false" data-eval-filter="fail">Failed only</button>
     </div>
   </div>
+  <div class="card__filters">
+    <p class="card__meta">Accuracy {{ '%.2f'|format(s.accuracy or 0) }}{% if last.diff %} · Newly passing: {{ last.diff.newly_passing|join(', ') or 'None' }}{% endif %}</p>
+  </div>
   <div class="table-wrap table-wrap--scroll">
     <table class="table" id="eval-table">
       <thead>

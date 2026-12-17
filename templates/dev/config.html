@@ -16,7 +16,7 @@
       <dt class="detail-list__term">{{ name }}</dt>
       <dd class="detail-list__val">
         {% if is_secret %}
-        <span class="badge {{ 'badge--ok' if value else 'badge--neutral' }}">{{ 'Set' if value else 'Not set' }}</span>
+        <span class="badge {{ 'badge--ok' if value and 'not' not in (value|string)|lower else 'badge--neutral' }}">{{ value }}</span>
         {% else %}
         <span class="mono">{{ value if value else 'Not added' }}</span>
         {% endif %}

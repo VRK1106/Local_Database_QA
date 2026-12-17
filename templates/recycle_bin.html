@@ -28,7 +28,7 @@
           <td data-label="Name">{{ s.name }}</td>
           <td data-label="Deleted" class="tabular">{{ s.deleted_at }}</td>
           <td data-label="Days left">
-            <span class="badge {{ 'badge--warn' if (s.days_left or 0) <= 5 else 'badge--neutral' }}">{{ s.days_left }} days</span>
+            <span class="badge {{ 'badge--warn' if (s.days_left or 0) <= 5 else 'badge--neutral' }}">{{ s.days_left }}</span> days
           </td>
           <td data-label="Actions" class="table__actions">
             <form method="POST" action="{{ url_for('recycle_restore_student', student_id=s.student_id) }}">
@@ -76,7 +76,7 @@
           <td data-label="Deleted" class="tabular">{{ d.deleted_at }}</td>
           <td data-label="By">{{ d.deleted_by }}</td>
           <td data-label="Days left">
-            <span class="badge {{ 'badge--warn' if (d.days_left or 0) <= 5 else 'badge--neutral' }}">{{ d.days_left }} days</span>
+            <span class="badge {{ 'badge--warn' if (d.days_left or 0) <= 5 else 'badge--neutral' }}">{{ d.days_left }}</span> days
           </td>
           <td data-label="Actions" class="table__actions">
             <form method="POST" action="{{ url_for('recycle_restore_document') }}">

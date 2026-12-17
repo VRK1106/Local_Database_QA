@@ -13,7 +13,7 @@
       <span class="badge {{ 'badge--warn' if ram_mb and ram_mb > 1500 else 'badge--ok' }}">{{ 'High' if ram_mb and ram_mb > 1500 else 'Active' }}</span>
     </div>
     <div>
-      <div class="stat__label">RAM in use</div>
+      <div class="stat__label">Process RAM</div>
       <div class="stat__value">{{ ram_mb if status.memory.rss_mb is defined else 'Not added' }} MB</div>
     </div>
   </div>
@@ -106,7 +106,7 @@
 
 <section class="card card--table">
   <div class="card__head">
-    <h2 class="card__title">Recent errors</h2>
+    <h2 class="card__title">Last Error</h2>
   </div>
   {% if status.last_error %}
   <div class="table-wrap table-wrap--scroll">

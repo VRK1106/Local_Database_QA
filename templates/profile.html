@@ -43,17 +43,21 @@
         <h2 class="card__title">Report a mistake</h2>
       </div>
 
-      <form method="POST" action="{{ url_for('create_ticket_route') }}" class="form-grid form-grid--single">
-        <input type="hidden" name="category" value="Record Discrepancy">
+      <form method="POST" action="{{ url_for('create_ticket_route') }}" class="form-grid form-grid--single" aria-label="Raise a ticket">
+        <input type="hidden" name="category" value="personal_info">
         <input type="hidden" name="priority" value="medium">
         <input type="hidden" name="title" value="Record correction request">
 
         <div class="field">
-          <label class="field__label" for="disc-field">Which field is wrong?</label>
-          <select id="disc-field" name="discrepancy_field" class="field__select" required>
+          <label class="field__label" for="discrepancy-field">Which field is wrong?</label>
+          <select id="discrepancy-field" name="discrepancy_field" class="field__select" required>
+            <option value="">Choose a field...</option>
             {% for label in discrepancy_fields %}
+            {% if label != 'Roll no' %}
             <option value="{{ label }}">{{ label }}</option>
+            {% endif %}
             {% endfor %}
+            <option value="Other">Other</option>
           </select>
         </div>
 

@@ -9,8 +9,8 @@
   <div class="card__head">
     <h2 class="card__title">Documents ({{ overview.docs|length }})</h2>
     <div class="chip-row">
-      <span class="card__meta">{{ overview.total_chunks }} chunks · {{ job.state }}</span>
-      <button type="button" class="btn btn--primary btn--small" data-dialog-open="reindex-dialog" {% if job.state == 'running' %}disabled{% endif %}>Rebuild index</button>
+      <span class="card__meta">{{ overview.total_chunks }} chunks · {{ job.state }} · <a href="{{ url_for('dev_danger_page') }}">Danger Zone</a></span>
+      <button type="button" class="btn btn--primary btn--small" data-dialog-open="reindex-dialog" {% if job.state == 'running' %}disabled{% endif %}>Re-index all documents</button>
     </div>
   </div>
   {% if overview.docs %}

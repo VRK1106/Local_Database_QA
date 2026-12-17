@@ -79,6 +79,7 @@
       <thead>
         <tr>
           <th scope="col">Time</th>
+          <th scope="col">File</th>
           <th scope="col">Who</th>
           <th scope="col">Reason</th>
           <th scope="col" class="is-num">Size</th>
@@ -89,14 +90,15 @@
         {% for b in backups %}
         <tr>
           <th scope="row" class="tabular">{{ b.created_at or 'Not added' }}</th>
+          <td class="mono">{{ b.name }}</td>
           <td>{{ b.who or 'Not added' }}</td>
           <td>{{ b.reason or 'Not added' }}</td>
           <td class="is-num tabular">{{ (b.size / 1024)|round(1) }} KB</td>
           <td class="mono">
             {% if b.hash_ok %}
-            <span class="badge badge--ok">{{ (b.name or '')[:12] }}</span>
+            <span class="badge badge--ok">OK</span>
             {% else %}
-            <span class="badge badge--bad" title="{{ b.problems|join('; ') }}">Failed</span>
+            <span class="badge badge--bad" title="{{ b.problems|join('; ') }}">FAILED</span>
             {% endif %}
           </td>
         </tr>

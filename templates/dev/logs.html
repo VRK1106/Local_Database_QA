@@ -65,6 +65,22 @@
   </div>
   {% endif %}
 </section>
+
+{% if log_files %}
+<section class="card">
+  <div class="card__head">
+    <h2 class="card__title">Server log files</h2>
+  </div>
+  <div class="card__body">
+    {% for fname, lines in log_files %}
+    <div class="inner-panel">
+      <h3 class="field__label mono">{{ fname }}</h3>
+      <pre class="mono">{{ lines|join('\n') if lines else 'Empty' }}</pre>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
 {% endblock %}
 
 {% block extra_scripts %}

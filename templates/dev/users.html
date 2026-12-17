@@ -46,6 +46,7 @@
     <section class="card card--table">
       <div class="card__head">
         <h2 class="card__title">Staff ({{ users|length }})</h2>
+        <span class="card__meta">Student accounts: {{ student_accounts or 0 }} ({{ student_active or 0 }} active)</span>
       </div>
       {% if users %}
       <div class="table-wrap table-wrap--scroll">
@@ -55,7 +56,7 @@
               <th scope="col">Username</th>
               <th scope="col">Role</th>
               <th scope="col">Status</th>
-              <th scope="col">Last sign-in</th>
+              <th scope="col">Last Login</th>
               <th scope="col">Actions</th>
             </tr>
           </thead>

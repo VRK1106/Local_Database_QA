@@ -17,7 +17,7 @@
   {% else %}
   <div class="empty-state">
     <p class="empty-state__title">Interactive viewer not installed</p>
-    <p class="empty-state__line">Download the specification directly: <a href="{{ url_for('openapi_spec') }}">openapi.yaml</a></p>
+    <p class="empty-state__line">Download the specification directly: <a href="{{ url_for('openapi_spec') }}">openapi.yaml</a>. To add the viewer, put <code>swagger-ui-bundle.js</code> and <code>swagger-ui.css</code> in <code>static/vendor/swagger-ui/</code>.</p>
   </div>
   {% endif %}
 </section>

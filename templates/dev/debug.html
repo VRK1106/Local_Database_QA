@@ -31,12 +31,12 @@
 {% if result %}
 <section class="card">
   <div class="card__head">
-    <h2 class="card__title">Route</h2>
+    <h3 class="card__title">Route</h3>
   </div>
   <dl class="detail-list">
     <div class="detail-list__item">
-      <dt class="detail-list__term">Route chosen</dt>
-      <dd class="detail-list__val mono">{{ result.route }} ({{ result.router.label }})</dd>
+      <dt class="detail-list__term">Router pick</dt>
+      <dd class="detail-list__val mono">{{ result.router.label }} ({{ result.route }})</dd>
     </div>
     <div class="detail-list__item">
       <dt class="detail-list__term">Confidence</dt>
