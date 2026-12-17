@@ -192,6 +192,42 @@
         </div>
       </div>
     </section>
+
+    <section class="card card--table" id="recent-questions-card"{% if not recent_questions %} hidden{% endif %}>
+      <div class="card__head">
+        <h2 class="card__title">{{ 'Recent questions' if is_officer else 'Your recent questions' }}</h2>
+      </div>
+      {% if recent_questions %}
+      <div class="table-wrap">
+        <table class="table table--stack">
+          <thead>
+            <tr>
+              <th scope="col">Question</th>
+              <th scope="col">Answered by</th>
+              <th scope="col">Time</th>
+              <th scope="col">Status</th>
+            </tr>
+          </thead>
+          <tbody id="recent-questions-body">
+            {% for q in recent_questions %}
+            <tr class="table__row-link" onclick="applySuggestion(this.dataset.q)" data-q="{{ q.query_text }}">
+              <th scope="row"><a href="#query-input" onclick="event.preventDefault(); applySuggestion('{{ q.query_text|e }}')">{{ q.query_text }}</a></th>
+              <td data-label="Answered by">Your files</td>
+              <td data-label="Time" class="tabular">{{ (q.timestamp or '')[:16] }}</td>
+              <td data-label="Status">
+                {% if q.status == 'success' %}
+                <span class="badge badge--ok">Checked</span>
+                {% else %}
+                <span class="badge badge--warn">Check source</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% endif %}
+    </section>
   </div>
 
   <aside class="main-row__side">
@@ -258,48 +294,6 @@
     {% endif %}
   </aside>
 </div>
-
-<section class="card card--table" id="recent-questions-card">
-  <div class="card__head">
-    <h2 class="card__title">{{ 'Recent questions' if is_officer else 'Your recent questions' }}</h2>
-  </div>
-  {% if recent_questions %}
-  <div class="table-wrap">
-    <table class="table table--stack">
-      <thead>
-        <tr>
-          <th scope="col">Question</th>
-          <th scope="col">Answered by</th>
-          <th scope="col">Time</th>
-          <th scope="col">Status</th>
-        </tr>
-      </thead>
-      <tbody id="recent-questions-body">
-        {% for q in recent_questions %}
-        <tr class="table__row-link" onclick="applySuggestion(this.dataset.q)" data-q="{{ q.query_text }}">
-          <th scope="row"><a href="#query-input" onclick="event.preventDefault(); applySuggestion('{{ q.query_text|e }}')">{{ q.query_text }}</a></th>
-          <td data-label="Answered by">Your files</td>
-          <td data-label="Time" class="tabular">{{ (q.timestamp or '')[:16] }}</td>
-          <td data-label="Status">
-            {% if q.status == 'success' %}
-            <span class="badge badge--ok">Checked</span>
-            {% else %}
-            <span class="badge badge--warn">Check source</span>
-            {% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% else %}
-  <div class="empty-state">
-    <span class="empty-state__icon" aria-hidden="true"><svg class="icon icon--lg"><use href="#icon-search"></use></svg></span>
-    <p class="empty-state__title">No questions yet</p>
-    <p class="empty-state__line">Questions you ask show up here so you can reopen them anytime.</p>
-  </div>
-  {% endif %}
-</section>
 
 <script id="page-config" type="application/json">
 {

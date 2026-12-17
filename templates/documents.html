@@ -27,7 +27,7 @@
         {% for doc in public_docs %}
         <tr class="table__row-link" data-title="{{ doc.title|lower }}">
           <th scope="row">
-            <a href="{{ url_for('view_document_file', filename=doc.name) }}" target="_blank" title="{{ doc.name }}">{{ doc.title }}</a>
+            <a href="{{ url_for('view_document_file', filename=doc.name) }}" target="_blank" rel="noopener" title="{{ doc.name }}">{{ doc.title }}</a>
           </th>
           <td data-label="Type">{{ doc.kind }}</td>
           <td data-label="Added">{{ doc.added }}</td>
@@ -99,9 +99,9 @@
         {% for doc in db_stats.source_details %}
         {% set ext = doc.name.rsplit('.', 1)[-1]|lower if '.' in doc.name else '' %}
         {% set is_data = ext in ['csv', 'xlsx', 'xls'] %}
-        <tr>
+        <tr class="table__row-link">
           <th scope="row">
-            <a href="{{ url_for('view_document_file', filename=doc.name) }}" target="_blank">{{ doc.name }}</a>
+            <a href="{{ url_for('view_document_file', filename=doc.name) }}" target="_blank" rel="noopener">{{ doc.name }}</a>
           </th>
           <td data-label="Kind">{{ 'Data table' if is_data else 'Document' }}</td>
           <td data-label="Size" class="tabular">{{ (doc.chunks or 0) ~ (' rows' if is_data else ' pages') }}</td>

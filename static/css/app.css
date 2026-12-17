@@ -104,6 +104,7 @@ body {
   color: var(--ink);
   background: var(--bg);
   min-height: 100vh;
+  overflow-x: hidden;
 }
 
 h1, h2, h3, h4, p, ul, ol, dl, dd, figure {
@@ -167,10 +168,10 @@ button, input, select, textarea {
 .shell {
   max-width: 1392px;
   margin: 0 auto;
-  padding: var(--s-6);
+  padding: var(--s-5);
   display: flex;
   align-items: stretch;
-  gap: var(--s-6);
+  gap: var(--s-5);
   min-height: 100vh;
 }
 
@@ -179,14 +180,14 @@ button, input, select, textarea {
   flex-shrink: 0;
   align-self: flex-start;
   position: sticky;
-  top: var(--s-6);
-  min-height: calc(100vh - (var(--s-6) * 2));
+  top: var(--s-5);
+  min-height: calc(100vh - (var(--s-5) * 2));
   background: var(--surface);
   border-radius: var(--r-shell);
-  padding: var(--s-6) var(--s-4);
+  padding: var(--s-5) var(--s-4);
   display: flex;
   flex-direction: column;
-  gap: var(--s-6);
+  gap: var(--s-5);
 }
 
 .brand {
@@ -310,7 +311,7 @@ button, input, select, textarea {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--s-6);
+  gap: var(--s-5);
 }
 
 /* View-as banner */
@@ -527,28 +528,28 @@ button, input, select, textarea {
 .page-stack {
   display: flex;
   flex-direction: column;
-  gap: var(--s-6);
+  gap: var(--s-5);
 }
 
 .stat-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--s-6);
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: var(--s-4);
 }
 
 .main-row {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--s-6);
+  gap: var(--s-5);
 }
 
 .main-row__primary {
-  flex: 999 1 480px;
+  flex: 999 1 460px;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--s-6);
+  gap: var(--s-5);
 }
 
 .main-row__side {
@@ -556,23 +557,30 @@ button, input, select, textarea {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--s-6);
+  gap: var(--s-5);
+}
+
+.split-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: var(--s-5);
+  align-items: start;
 }
 
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: var(--s-6);
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--s-5);
 }
 
 /* 5.1 Card */
 .card {
   background: var(--surface);
   border-radius: var(--r-card);
-  padding: var(--s-6);
+  padding: var(--s-5);
   display: flex;
   flex-direction: column;
-  gap: var(--s-5);
+  gap: var(--s-4);
 }
 
 .card--narrow {
@@ -591,11 +599,11 @@ button, input, select, textarea {
 }
 
 .card--table > .card__head {
-  padding: var(--s-6);
+  padding: var(--s-5);
 }
 
 .card--table > .card__filters {
-  padding: 0 var(--s-6) var(--s-4);
+  padding: 0 var(--s-5) var(--s-4);
 }
 
 .card--table > .card__foot {
@@ -661,11 +669,11 @@ button, input, select, textarea {
 .hero {
   background: var(--grad-hero);
   border-radius: var(--r-shell);
-  padding: var(--s-7);
+  padding: var(--s-6);
   color: var(--on-royal);
   display: flex;
   flex-direction: column;
-  gap: var(--s-4);
+  gap: var(--s-3);
 }
 
 .hero__context {
@@ -691,10 +699,10 @@ button, input, select, textarea {
 .stat {
   background: var(--surface);
   border-radius: var(--r-card);
-  padding: var(--s-6);
+  padding: var(--s-5);
   display: flex;
   flex-direction: column;
-  gap: var(--s-4);
+  gap: var(--s-3);
 }
 
 .stat__top {
@@ -1175,7 +1183,7 @@ button, input, select, textarea {
 .dropzone {
   border: 1px dashed var(--line);
   border-radius: var(--r-panel);
-  padding: var(--s-7);
+  padding: var(--s-5);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1202,7 +1210,7 @@ button, input, select, textarea {
 .filter-bar {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   gap: var(--s-3);
 }
 
@@ -1538,12 +1546,12 @@ button, input, select, textarea {
 
 /* 5.14 Empty state */
 .empty-state {
-  padding: var(--s-7);
+  padding: var(--s-5);
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: var(--s-3);
+  gap: var(--s-2);
 }
 
 .empty-state__icon {
@@ -1630,6 +1638,7 @@ dialog.dialog[open] {
 /* 5.17 Tabs */
 .tabs {
   display: inline-flex;
+  align-self: flex-start;
   flex-wrap: wrap;
   gap: var(--s-1);
   background: var(--royal-50);

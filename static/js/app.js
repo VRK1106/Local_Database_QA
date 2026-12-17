@@ -239,6 +239,11 @@
     if (!row) return;
     if (e.target.closest('a, button, input, select, form')) return;
     var link = row.querySelector('a');
-    if (link) link.click();
+    if (!link) return;
+    if (link.target === '_blank') {
+      window.open(link.href, '_blank', 'noopener');
+    } else {
+      link.click();
+    }
   });
 })();

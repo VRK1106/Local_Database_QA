@@ -120,6 +120,7 @@
   function appendRecentRow(queryText, ok) {
     var card = $('recent-questions-card');
     if (!card) return;
+    card.hidden = false;
     var empty = card.querySelector('.empty-state');
     if (empty) empty.remove();
 

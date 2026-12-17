@@ -429,6 +429,8 @@ def login():
             next_page = request.args.get('next')
             if next_page and next_page.startswith('/'):
                 return redirect(next_page)
+            if user.role == 'developer':
+                return redirect(url_for('dev_dashboard'))
             return redirect(url_for('index'))
         else:
             log_audit_event(
@@ -497,7 +499,7 @@ def change_password():
             ip_address=request.remote_addr
         )
         flash("Password updated successfully!", "success")
-        return redirect(url_for('index'))
+        return redirect(url_for('dev_dashboard') if current_user.is_developer else url_for('index'))
 
     return render_template('change_password.html', active_page='password')
 
@@ -520,7 +522,7 @@ def admin_users_page():
         """, (current_user.id,))
     users = [dict(r) for r in cur.fetchall()]
     conn.close()
-    return render_template('admin_users.html', users=users, active_page='users')
+    return render_template('admin_users.html', users=users, active_page='accounts')
 
 
 @app.route('/admin/create_user', methods=['POST'])
@@ -593,7 +595,7 @@ def admin_import_students():
         cur.execute("SELECT id, username, role, student_id, must_change_password, active, created_at FROM users ORDER BY id DESC")
         users = [dict(r) for r in cur.fetchall()]
         conn.close()
-        return render_template('admin_users.html', users=users, credentials_report=creds, active_page='users')
+        return render_template('admin_users.html', users=users, credentials_report=creds, active_page='accounts')
     except Exception as e:
         flash(f"Student CSV import error: {e}", "danger")
         return redirect(url_for('admin_users_page'))
@@ -749,7 +751,7 @@ def recycle_bin_page():
     students = [{**s, "days_left": recycle.days_left(s["deleted_at"])} for s in get_deleted_student_records()]
     documents = [{**d, "days_left": recycle.days_left(d["deleted_at"])} for d in recycle.deleted_documents()]
     return render_template('recycle_bin.html', students=students, documents=documents,
-                           days=recycle.RECYCLE_DAYS, active_page='recycle')
+                           days=recycle.RECYCLE_DAYS, active_page='recycle_bin')
 
 
 @app.route('/admin/recycle_bin/student/<student_id>/restore', methods=['POST'])
@@ -793,7 +795,7 @@ def audit_logs_page():
         include_developer_actions=include_dev,
         officer_user_id=None if include_dev else current_user.id
     )
-    return render_template('audit_logs.html', logs=logs, active_page='audit')
+    return render_template('audit_logs.html', logs=logs, active_page='audit_logs')
 
 
 # =========================================================================

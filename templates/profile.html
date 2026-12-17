@@ -48,10 +48,12 @@
 
       <dl class="detail-list">
         {% for f in student_fields %}
+        {% if f.key not in ('cgpa', 'backlogs', 'attendance', 'tenth_mark', 'twelfth_mark') %}
         <div class="detail-list__item">
           <dt class="detail-list__term">{{ f.label }}</dt>
           <dd class="detail-list__val{% if f.missing %} text-muted{% endif %}">{{ f.value }}</dd>
         </div>
+        {% endif %}
         {% endfor %}
       </dl>
       {% else %}

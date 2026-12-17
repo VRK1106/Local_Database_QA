@@ -39,6 +39,24 @@
 </div>
 {% endif %}
 
+{% if not result and companies %}
+<section class="card">
+  <div class="card__head">
+    <h2 class="card__title">Available drives ({{ companies|length }})</h2>
+  </div>
+  <div class="card-grid">
+    {% for c in companies %}
+    <div class="inner-panel">
+      <div class="card__head">
+        <strong>{{ c }}</strong>
+        <a href="{{ url_for('matcher_page', company=c) }}" class="btn btn--secondary btn--small">Find students</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
 {% if result %}
   {% set ok_count = result.rows|selectattr('eligible')|list|length %}
   {% if result.kind == 'company' %}
