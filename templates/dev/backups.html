@@ -1,59 +1,115 @@
 {% extends "base.html" %}
 
-{% block title %}Backups | Developer Portal{% endblock %}
-{% block header_title %}Backups{% endblock %}
+{% block title %}Backups — Campus Answers{% endblock %}
+{% block page_title %}Backups{% endblock %}
+{% block page_sub %}Saved copies of accounts, records and the index. {{ keep }} most recent are kept.{% endblock %}
 
 {% block content %}
-<div class="glass-card">
-    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-        <p style="font-size: 12.5px; color: var(--text-muted);">
-            Each backup holds auth.db, documents/ and the vector index, with a SHA-256 for every file. The newest {{ keep }} are kept.
-            Backups are made before a reset, a re-index and a restore, and once a day. They cannot be downloaded from here.
-        </p>
-        <form method="POST" action="{{ url_for('dev_backup_create') }}" style="display: flex; gap: 8px;">
-            <input type="text" name="reason" class="form-control" placeholder="Reason (optional)" maxlength="80" style="font-size: 13px;">
-            <button type="submit" class="btn btn-primary"><i class="fa-solid fa-box-archive"></i> Backup now</button>
-        </form>
-    </div>
+<div class="main-row">
+  <div class="main-row__primary">
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Create backup</h2>
+      </div>
+      <p class="card__meta">Each backup holds accounts, uploaded files and the search index with a SHA-256 hash.</p>
+      <form method="POST" action="{{ url_for('dev_backup_create') }}" class="form-grid form-grid--single">
+        <div class="field">
+          <label class="field__label" for="bk-reason">Reason</label>
+          <input id="bk-reason" type="text" name="reason" class="field__input" placeholder="For example: before importing batch 2026" maxlength="80">
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn--primary">Create backup</button>
+        </div>
+      </form>
+    </section>
+  </div>
+
+  {% if backups %}
+  <aside class="main-row__side">
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Restore</h2>
+      </div>
+      <div class="banner banner--warn" role="status">
+        <svg class="icon icon--lg" aria-hidden="true"><use href="#icon-alert-triangle"></use></svg>
+        <div class="banner__body">
+          <div class="banner__line">Restoring replaces current data and rolls back the activity log to that time.</div>
+        </div>
+      </div>
+      <form method="POST" action="{{ url_for('dev_backup_restore') }}" class="form-grid form-grid--single">
+        <div class="field">
+          <label class="field__label" for="bk-select">Backup</label>
+          <select id="bk-select" name="name" class="field__select" required>
+            {% for b in backups if b.hash_ok %}
+            <option value="{{ b.name }}">{{ b.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label class="field__label" for="bk-restore-reason">Reason</label>
+          <input id="bk-restore-reason" type="text" name="reason" class="field__input" minlength="10" placeholder="For example: recover deleted records" required>
+        </div>
+        <div class="field">
+          <label class="field__label" for="bk-restore-pw">Password</label>
+          <div class="password-wrap">
+            <input id="bk-restore-pw" type="password" name="password" class="field__input" required autocomplete="current-password">
+            <button type="button" class="password-wrap__toggle" data-toggle-password="bk-restore-pw" aria-label="Show password" aria-pressed="false">
+              <svg class="icon" aria-hidden="true"><use href="#icon-eye"></use></svg>
+            </button>
+          </div>
+        </div>
+        <div class="field">
+          <label class="field__label" for="bk-restore-confirm">Type RESTORE to confirm</label>
+          <input id="bk-restore-confirm" type="text" name="confirm" class="field__input" required autocomplete="off">
+        </div>
+        <button type="submit" class="btn btn--danger">Restore this backup</button>
+      </form>
+    </section>
+  </aside>
+  {% endif %}
 </div>
 
-<div class="glass-card">
-    <h3 style="font-size: 16px; color: #fff; margin-bottom: 10px;">Backups ({{ backups|length }})</h3>
-    <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
-        <thead><tr style="text-align: left; color: var(--text-muted);">
-            <th style="padding: 6px;">Time</th><th style="padding: 6px;">File</th><th style="padding: 6px;">Size</th>
-            <th style="padding: 6px;">Who</th><th style="padding: 6px;">Reason</th><th style="padding: 6px;">Hash</th>
-        </tr></thead>
-        <tbody>
-        {% for b in backups %}
-        <tr style="border-top: 1px solid rgba(255,255,255,0.05);">
-            <td style="padding: 6px;">{{ b.created_at or '—' }}</td>
-            <td style="padding: 6px; font-family: monospace;">{{ b.name }}</td>
-            <td style="padding: 6px;">{{ (b.size / 1024)|round(1) }} KB</td>
-            <td style="padding: 6px;">{{ b.who or '—' }}</td>
-            <td style="padding: 6px;">{{ b.reason or '—' }}</td>
-            <td style="padding: 6px;">{% if b.hash_ok %}<span style="color: var(--accent-emerald);">OK</span>{% else %}<span style="color: #fca5a5;" title="{{ b.problems|join('; ') }}">FAILED</span>{% endif %}</td>
+<section class="card card--table">
+  <div class="card__head">
+    <h2 class="card__title">Backups ({{ backups|length }})</h2>
+  </div>
+  {% if backups %}
+  <div class="table-wrap table-wrap--scroll">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">Time</th>
+          <th scope="col">Who</th>
+          <th scope="col">Reason</th>
+          <th scope="col" class="is-num">Size</th>
+          <th scope="col">Hash</th>
         </tr>
-        {% else %}
-        <tr><td colspan="6" style="padding: 10px; color: var(--text-muted);">No backups yet.</td></tr>
+      </thead>
+      <tbody>
+        {% for b in backups %}
+        <tr>
+          <th scope="row" class="tabular">{{ b.created_at or 'Not added' }}</th>
+          <td>{{ b.who or 'Not added' }}</td>
+          <td>{{ b.reason or 'Not added' }}</td>
+          <td class="is-num tabular">{{ (b.size / 1024)|round(1) }} KB</td>
+          <td class="mono">
+            {% if b.hash_ok %}
+            <span class="badge badge--ok">{{ (b.name or '')[:12] }}</span>
+            {% else %}
+            <span class="badge badge--bad" title="{{ b.problems|join('; ') }}">Failed</span>
+            {% endif %}
+          </td>
+        </tr>
         {% endfor %}
-        </tbody>
+      </tbody>
     </table>
-</div>
-
-{% if backups %}
-<div class="glass-card" style="border: 1px solid rgba(244, 63, 94, 0.4);">
-    <h3 style="font-size: 16px; color: var(--accent-rose); margin-bottom: 6px;"><i class="fa-solid fa-clock-rotate-left"></i> Restore</h3>
-    <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">Replaces all current data. The current state is backed up first. A backup whose hashes do not match is refused.</p>
-    <form method="POST" action="{{ url_for('dev_backup_restore') }}" style="display: grid; gap: 10px; max-width: 520px;">
-        <select name="name" class="form-select" required>
-            {% for b in backups if b.hash_ok %}<option value="{{ b.name }}">{{ b.name }}</option>{% endfor %}
-        </select>
-        <input type="password" name="password" class="form-control" placeholder="Your password" required autocomplete="current-password">
-        <input type="text" name="reason" class="form-control" placeholder="Reason (at least 10 characters)" minlength="10" required>
-        <input type="text" name="confirm" class="form-control" placeholder="Type RESTORE to confirm" required autocomplete="off">
-        <button type="submit" class="btn btn-danger"><i class="fa-solid fa-clock-rotate-left"></i> Restore this backup</button>
-    </form>
-</div>
-{% endif %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <span class="empty-state__icon" aria-hidden="true"><svg class="icon icon--lg"><use href="#icon-hard-drive"></use></svg></span>
+    <p class="empty-state__title">No backups yet</p>
+    <p class="empty-state__line">Create your first backup above.</p>
+  </div>
+  {% endif %}
+</section>
 {% endblock %}

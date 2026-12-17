@@ -1,77 +1,138 @@
 {% extends "base.html" %}
 
-{% block title %}Developer Control Center | Local DB QA System{% endblock %}
-{% block header_title %}Developer Operations & System Control{% endblock %}
+{% block title %}Developer dashboard — Campus Answers{% endblock %}
+{% block page_title %}Developer dashboard{% endblock %}
+{% block page_sub %}Health of this install.{% endblock %}
 
 {% block content %}
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 24px;">
-    {% for name, svc in status.services.items() %}
-    <div class="glass-card" style="border-left: 4px solid {% if svc.ok %}var(--accent-emerald){% else %}var(--accent-rose){% endif %}; margin-bottom: 0;">
-        <div style="display: flex; justify-content: space-between; align-items: center;">
-            <h3 style="font-size: 15px; font-weight: 600; color: #fff;">{{ name }}</h3>
-            {% if svc.ok %}
-            <span class="status-badge online"><span class="status-dot"></span> OK</span>
-            {% else %}
-            <span class="status-badge offline"><span class="status-dot"></span> Down</span>
-            {% endif %}
-        </div>
-        <p style="font-size: 12px; color: var(--text-muted); margin-top: 8px;">{{ svc.detail }}</p>
+<section class="stat-row" aria-label="System health">
+  {% set ram_mb = status.memory.rss_mb if status.memory.rss_mb is defined else 0 %}
+  <div class="stat">
+    <div class="stat__top">
+      <span class="stat__icon" aria-hidden="true"><svg class="icon"><use href="#icon-cpu"></use></svg></span>
+      <span class="badge {{ 'badge--warn' if ram_mb and ram_mb > 1500 else 'badge--ok' }}">{{ 'High' if ram_mb and ram_mb > 1500 else 'Active' }}</span>
     </div>
-    {% endfor %}
-</div>
+    <div>
+      <div class="stat__label">RAM in use</div>
+      <div class="stat__value">{{ ram_mb if status.memory.rss_mb is defined else 'Not added' }} MB</div>
+    </div>
+  </div>
 
-<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-bottom: 24px;">
-    <div class="glass-card" style="margin-bottom: 0;">
-        <span style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Process RAM</span>
-        <h3 style="font-size: 20px; color: #fff; margin-top: 4px;">{{ status.memory.rss_mb if status.memory.rss_mb is defined else '—' }} MB</h3>
-        <p style="font-size: 12px; color: var(--text-muted);">Uptime {{ (status.uptime_s // 3600) }}h {{ (status.uptime_s % 3600) // 60 }}m</p>
+  <div class="stat">
+    <div class="stat__top">
+      <span class="stat__icon stat__icon--sky" aria-hidden="true"><svg class="icon"><use href="#icon-activity"></use></svg></span>
+      <span class="badge badge--sky">Uptime</span>
     </div>
-    <div class="glass-card" style="margin-bottom: 0;">
-        <span style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Counts</span>
-        <p style="font-size: 13px; color: #fff; margin-top: 6px;">
-            {% for role, n in counts.users_by_role.items() %}{{ role|capitalize }}: {{ n }}{% if not loop.last %} · {% endif %}{% endfor %}
-        </p>
-        <p style="font-size: 12px; color: var(--text-muted);">Open tickets: {{ counts.tickets_open }} · Audit rows: {{ counts.audit_rows }}</p>
-        <p style="font-size: 12px; color: var(--text-muted);">Documents: {{ db_stats.sources }} · Chunks: {{ db_stats.total_chunks }}</p>
+    <div>
+      <div class="stat__label">Running time</div>
+      <div class="stat__value">{{ (status.uptime_s // 3600) }}h {{ (status.uptime_s % 3600) // 60 }}m</div>
     </div>
-    <div class="glass-card" style="margin-bottom: 0;">
-        <span style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Last Error</span>
-        {% if status.last_error %}
-        <p style="font-size: 12.5px; color: #fca5a5; margin-top: 6px;"><code>{{ status.last_error.type }}</code> at {{ status.last_error.at }}</p>
-        <p style="font-size: 12px; color: var(--text-muted);">{{ status.last_error.where }}: {{ status.last_error.message }}</p>
-        {% else %}
-        <p style="font-size: 12.5px; color: var(--text-muted); margin-top: 6px;">None since start.</p>
-        {% endif %}
-    </div>
-</div>
+  </div>
 
-<div class="glass-card" id="impersonate-section">
-    <h3 style="font-size: 16px; font-weight: 600; color: #fff; margin-bottom: 6px;"><i class="fa-solid fa-user-ninja" style="color: #fbbf24;"></i> View As (demo accounts only)</h3>
-    <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">See the screens a role sees. The officer view opens no student records or documents.</p>
-    <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+  <div class="stat">
+    <div class="stat__top">
+      <span class="stat__icon stat__icon--ok" aria-hidden="true"><svg class="icon"><use href="#icon-layers"></use></svg></span>
+      <span class="badge badge--ok">{{ db_stats.total_chunks }} chunks</span>
+    </div>
+    <div>
+      <div class="stat__label">Documents indexed</div>
+      <div class="stat__value">{{ db_stats.sources }}</div>
+    </div>
+  </div>
+
+  <div class="stat">
+    <div class="stat__top">
+      <span class="stat__icon stat__icon--violet" aria-hidden="true"><svg class="icon"><use href="#icon-message-square"></use></svg></span>
+      {% if counts.tickets_open > 0 %}<span class="badge badge--violet">Open</span>{% endif %}
+    </div>
+    <div>
+      <div class="stat__label">Open dev tickets</div>
+      <div class="stat__value">{{ counts.tickets_open }}</div>
+    </div>
+  </div>
+</section>
+
+<div class="main-row">
+  <div class="main-row__primary">
+    <section class="card card--table">
+      <div class="card__head">
+        <h2 class="card__title">Services</h2>
+      </div>
+      <div class="table-wrap">
+        <table class="table table--stack">
+          <thead>
+            <tr>
+              <th scope="col">Service</th>
+              <th scope="col">Status</th>
+              <th scope="col">Detail</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for name, svc in status.services.items() %}
+            <tr>
+              <th scope="row">{{ name }}</th>
+              <td data-label="Status">
+                <span class="badge {{ 'badge--ok' if svc.ok else 'badge--bad' }}">{{ 'Active' if svc.ok else 'Disabled' }}</span>
+              </td>
+              <td data-label="Detail">{{ svc.detail }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <aside class="main-row__side">
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">View as</h2>
+      </div>
+      <p class="card__meta">See what the demo student or officer sees. Officer view opens no student records.</p>
+      <div class="card__body">
         <form method="POST" action="{{ url_for('start_view_as') }}">
-            <input type="hidden" name="role" value="student">
-            <input type="hidden" name="student_id" value="STU001">
-            <button type="submit" class="btn btn-primary">View as demo student (stu001)</button>
+          <input type="hidden" name="role" value="student">
+          <input type="hidden" name="student_id" value="STU001">
+          <button type="submit" class="btn btn--secondary btn--full">View as demo student</button>
         </form>
         <form method="POST" action="{{ url_for('start_view_as') }}">
-            <input type="hidden" name="role" value="placement">
-            <button type="submit" class="btn btn-primary">View as demo officer</button>
+          <input type="hidden" name="role" value="placement">
+          <button type="submit" class="btn btn--secondary btn--full">View as demo officer</button>
         </form>
-    </div>
+      </div>
+    </section>
+  </aside>
 </div>
 
-<div class="glass-card">
-    <h3 style="font-size: 16px; font-weight: 600; color: #fff; margin-bottom: 14px;"><i class="fa-solid fa-compass" style="color: var(--accent-cyan);"></i> Developer Tools</h3>
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
-        <a href="{{ url_for('dev_debug_page') }}" class="btn" style="justify-content: flex-start; padding: 12px;"><i class="fa-solid fa-bug"></i> Question Debugger</a>
-        <a href="{{ url_for('dev_eval_page') }}" class="btn" style="justify-content: flex-start; padding: 12px;"><i class="fa-solid fa-flask"></i> Gold-Set Eval</a>
-        <a href="{{ url_for('dev_index_page') }}" class="btn" style="justify-content: flex-start; padding: 12px;"><i class="fa-solid fa-database"></i> Index</a>
-        <a href="{{ url_for('dev_backups_page') }}" class="btn" style="justify-content: flex-start; padding: 12px;"><i class="fa-solid fa-box-archive"></i> Backups</a>
-        <a href="{{ url_for('dev_users_page') }}" class="btn" style="justify-content: flex-start; padding: 12px;"><i class="fa-solid fa-users-gear"></i> Users</a>
-        <a href="{{ url_for('dev_logs_page') }}" class="btn" style="justify-content: flex-start; padding: 12px;"><i class="fa-solid fa-file-waveform"></i> Logs (masked)</a>
-        <a href="{{ url_for('dev_config_page') }}" class="btn" style="justify-content: flex-start; padding: 12px;"><i class="fa-solid fa-sliders"></i> Config</a>
-        <a href="{{ url_for('dev_danger_page') }}" class="btn" style="justify-content: flex-start; padding: 12px; color: var(--accent-rose);"><i class="fa-solid fa-triangle-exclamation"></i> Danger Zone</a>
-    </div>
-</div>
+<section class="card card--table">
+  <div class="card__head">
+    <h2 class="card__title">Recent errors</h2>
+  </div>
+  {% if status.last_error %}
+  <div class="table-wrap table-wrap--scroll">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">Time</th>
+          <th scope="col">Endpoint</th>
+          <th scope="col">Message</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row" class="tabular">{{ status.last_error.at }}</th>
+          <td class="mono">{{ status.last_error.where }}</td>
+          <td>{{ status.last_error.type }}: {{ status.last_error.message }}</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <span class="empty-state__icon" aria-hidden="true"><svg class="icon icon--lg"><use href="#icon-check-circle"></use></svg></span>
+    <p class="empty-state__title">No errors since start</p>
+    <p class="empty-state__line">Masked errors appear here if any request fails.</p>
+  </div>
+  {% endif %}
+</section>
 {% endblock %}

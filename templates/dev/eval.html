@@ -1,49 +1,138 @@
 {% extends "base.html" %}
 
-{% block title %}Gold-Set Eval | Developer Portal{% endblock %}
-{% block header_title %}Gold-Set Evaluation{% endblock %}
+{% block title %}Evaluation — Campus Answers{% endblock %}
+{% block page_title %}Evaluation{% endblock %}
+{% block page_sub %}Run the test questions against the live pipeline.{% endblock %}
 
 {% block content %}
-<div class="glass-card">
-    <form method="POST" action="{{ url_for('dev_eval_page') }}" style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-        <select name="split" class="form-select" style="width: auto;">
-            <option value="dev">dev split</option><option value="test">test split</option><option value="all">all</option>
-        </select>
-        <input type="number" name="limit" min="1" class="form-control" placeholder="Limit (optional)" style="width: 160px;">
-        <button type="submit" class="btn btn-primary" {% if job.state == 'running' %}disabled{% endif %}><i class="fa-solid fa-play"></i> Run eval</button>
-    </form>
-    <p style="font-size: 12px; color: var(--text-muted); margin-top: 10px;">
-        Status: <strong>{{ job.state }}</strong>{% if job.progress %} · {{ job.progress }}{% endif %}{% if job.error %} · <span style="color: #fca5a5;">{{ job.error }}</span>{% endif %}
-        · Runs every question through the pipeline in this process; a full split takes minutes.
-    </p>
-</div>
+<section class="card">
+  <form method="POST" action="{{ url_for('dev_eval_page') }}" class="form-grid">
+    <div class="field">
+      <label class="field__label" for="eval-split">Split</label>
+      <select id="eval-split" name="split" class="field__select">
+        <option value="dev">Dev</option>
+        <option value="test">Test</option>
+        <option value="all">All</option>
+      </select>
+    </div>
+    <div class="field">
+      <label class="field__label" for="eval-limit">Limit</label>
+      <input id="eval-limit" type="number" name="limit" min="1" class="field__input" placeholder="For example: 20">
+    </div>
+    <div class="form-actions">
+      <span class="card__meta">Status: {{ job.state }}{% if job.progress %} ({{ job.progress }}){% endif %}</span>
+      <button type="submit" class="btn btn--primary" {% if job.state == 'running' %}disabled{% endif %}>Run evaluation</button>
+    </div>
+  </form>
+  {% if job.error %}
+  <div class="banner banner--bad" role="alert">
+    <svg class="icon icon--lg" aria-hidden="true"><use href="#icon-x-circle"></use></svg>
+    <div class="banner__body"><div class="banner__line">{{ job.error }}</div></div>
+  </div>
+  {% endif %}
+</section>
 
 {% if last %}
-<div class="glass-card">
-    <h3 style="font-size: 16px; color: #fff; margin-bottom: 10px;">Last run: {{ last.at }} ({{ last.split }})</h3>
-    {% set s = last.summary %}
-    <p style="font-size: 13px;">
-        Accuracy {{ '%.2f'|format(s.accuracy or 0) }} · P@3 {{ '%.2f'|format(s['P@3'] or 0) }} ·
-        Hallucination {{ '%.2f'|format(s.hallucination_rate or 0) }} · Abstain {{ '%.2f'|format(s.abstain_rate or 0) }} ·
-        p50 {{ '%.1f'|format(s.latency_p50_s or 0) }} s
-    </p>
-    {% if last.diff %}
-    <p style="font-size: 12.5px; color: var(--text-muted);">vs {{ last.diff.previous_at }}:
-        {% for k, v in last.diff.metrics.items() %}{{ k }} {{ '%+.3f'|format(v) }}{% if not loop.last %} · {% endif %}{% endfor %}</p>
-    <p style="font-size: 12.5px;">Newly passing: {{ last.diff.newly_passing|join(', ') or '—' }} · Newly failing: <span style="color: #fca5a5;">{{ last.diff.newly_failing|join(', ') or '—' }}</span></p>
-    {% endif %}
-    <table style="width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 10px;">
-        <thead><tr style="text-align: left; color: var(--text-muted);"><th style="padding: 6px;">ID</th><th style="padding: 6px;">Type</th><th style="padding: 6px;">Result</th><th style="padding: 6px;">How</th><th style="padding: 6px;">Route</th><th style="padding: 6px;">Seconds</th></tr></thead>
-        <tbody>
+{% set s = last.summary %}
+{% set hall_rate = s.hallucination_rate or 0 %}
+<section class="stat-row" aria-label="Evaluation metrics">
+  <div class="stat">
+    <div class="stat__top">
+      <span class="stat__icon stat__icon--ok" aria-hidden="true"><svg class="icon"><use href="#icon-check-circle"></use></svg></span>
+      <span class="badge badge--ok">Accuracy</span>
+    </div>
+    <div>
+      <div class="stat__label">Accuracy</div>
+      <div class="stat__value">{{ '%.2f'|format(s.accuracy or 0) }}</div>
+    </div>
+  </div>
+  <div class="stat">
+    <div class="stat__top">
+      <span class="stat__icon" aria-hidden="true"><svg class="icon"><use href="#icon-bar-chart"></use></svg></span>
+      <span class="badge">P@3</span>
+    </div>
+    <div>
+      <div class="stat__label">Precision at 3</div>
+      <div class="stat__value">{{ '%.2f'|format(s['P@3'] or 0) }}</div>
+    </div>
+  </div>
+  <div class="stat">
+    <div class="stat__top">
+      <span class="stat__icon {{ 'stat__icon--warn' if hall_rate > 0.10 else 'stat__icon--ok' }}" aria-hidden="true"><svg class="icon"><use href="#icon-alert-triangle"></use></svg></span>
+      <span class="badge {{ 'badge--warn' if hall_rate > 0.10 else 'badge--ok' }}">{{ 'High' if hall_rate > 0.10 else 'Low' }}</span>
+    </div>
+    <div>
+      <div class="stat__label">Hallucination rate</div>
+      <div class="stat__value">{{ '%.2f'|format(hall_rate) }}</div>
+    </div>
+  </div>
+  <div class="stat">
+    <div class="stat__top">
+      <span class="stat__icon stat__icon--sky" aria-hidden="true"><svg class="icon"><use href="#icon-activity"></use></svg></span>
+      <span class="badge badge--sky">Abstain {{ '%.2f'|format(s.abstain_rate or 0) }}</span>
+    </div>
+    <div>
+      <div class="stat__label">Median time</div>
+      <div class="stat__value">{{ '%.1f'|format(s.latency_p50_s or 0) }} s</div>
+    </div>
+  </div>
+</section>
+
+<section class="card card--table">
+  <div class="card__head">
+    <h2 class="card__title">Last run: {{ last.at }} ({{ last.split }})</h2>
+    <div class="chip-row" role="group" aria-label="Filter evaluation rows">
+      <button type="button" class="chip is-selected" aria-pressed="true" data-eval-filter="all">All</button>
+      <button type="button" class="chip" aria-pressed="false" data-eval-filter="fail">Failed only</button>
+    </div>
+  </div>
+  <div class="table-wrap table-wrap--scroll">
+    <table class="table" id="eval-table">
+      <thead>
+        <tr>
+          <th scope="col">ID</th>
+          <th scope="col">Type</th>
+          <th scope="col">Route</th>
+          <th scope="col">Result</th>
+          <th scope="col" class="is-num">Seconds</th>
+          <th scope="col">How</th>
+        </tr>
+      </thead>
+      <tbody>
         {% for q in last.questions %}
-        <tr style="border-top: 1px solid rgba(255,255,255,0.05);">
-            <td style="padding: 6px;">{{ q.id }}</td><td style="padding: 6px;">{{ q.type }}</td>
-            <td style="padding: 6px; color: {% if q.correct %}var(--accent-emerald){% else %}#fca5a5{% endif %};">{{ 'pass' if q.correct else 'fail' }}</td>
-            <td style="padding: 6px;">{{ q.how }}</td><td style="padding: 6px;">{{ q.route }}</td><td style="padding: 6px;">{{ q.latency_s }}</td>
+        <tr data-pass="{{ '1' if q.correct else '0' }}">
+          <th scope="row" class="tabular">{{ q.id }}</th>
+          <td>{{ q.type }}</td>
+          <td class="mono">{{ q.route }}</td>
+          <td><span class="badge {{ 'badge--ok' if q.correct else 'badge--bad' }}">{{ 'Pass' if q.correct else 'Fail' }}</span></td>
+          <td class="is-num tabular">{{ q.latency_s }}</td>
+          <td>{{ q.how }}</td>
         </tr>
         {% endfor %}
-        </tbody>
+      </tbody>
     </table>
-</div>
+  </div>
+</section>
 {% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var chips = document.querySelectorAll('[data-eval-filter]');
+  chips.forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      var val = chip.getAttribute('data-eval-filter');
+      chips.forEach(function (c) {
+        var on = c === chip;
+        c.classList.toggle('is-selected', on);
+        c.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      document.querySelectorAll('#eval-table tbody tr').forEach(function (tr) {
+        tr.hidden = (val === 'fail' && tr.getAttribute('data-pass') === '1');
+      });
+    });
+  });
+})();
+</script>
 {% endblock %}

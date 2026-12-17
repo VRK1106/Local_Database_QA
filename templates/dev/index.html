@@ -1,46 +1,101 @@
 {% extends "base.html" %}
 
-{% block title %}Index | Developer Portal{% endblock %}
-{% block header_title %}Vector Index & Records Tables{% endblock %}
+{% block title %}Search index — Campus Answers{% endblock %}
+{% block page_title %}Search index{% endblock %}
+{% block page_sub %}What is indexed. Names and counts only.{% endblock %}
 
 {% block content %}
-<div class="glass-card">
-    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
-        <div>
-            <p style="font-size: 13px;">Chunks: <strong>{{ overview.total_chunks }}</strong> · Last re-index: {{ last_reindex or '—' }} · Index file changed: {{ index_changed or '—' }}</p>
-            <p style="font-size: 12px; color: var(--text-muted);">Re-index status: <strong>{{ job.state }}</strong>{% if job.progress %} · {{ job.progress }}{% endif %}{% if job.error %} · <span style="color: #fca5a5;">{{ job.error }}</span>{% endif %}</p>
-        </div>
-        <form method="POST" action="{{ url_for('dev_reindex') }}">
-            <button type="submit" class="btn btn-primary" {% if job.state == 'running' %}disabled{% endif %}><i class="fa-solid fa-arrows-rotate"></i> Re-index all documents</button>
-        </form>
+<section class="card card--table">
+  <div class="card__head">
+    <h2 class="card__title">Documents ({{ overview.docs|length }})</h2>
+    <div class="chip-row">
+      <span class="card__meta">{{ overview.total_chunks }} chunks · {{ job.state }}</span>
+      <button type="button" class="btn btn--primary btn--small" data-dialog-open="reindex-dialog" {% if job.state == 'running' %}disabled{% endif %}>Rebuild index</button>
     </div>
-    <p style="font-size: 12px; color: var(--text-muted); margin-top: 8px;">Wiping the database stays in the <a href="{{ url_for('dev_danger_page') }}" style="color: var(--accent-rose);">Danger Zone</a> (type-to-confirm).</p>
-</div>
-
-<div class="glass-card">
-    <h3 style="font-size: 16px; color: #fff; margin-bottom: 10px;">Documents ({{ overview.docs|length }})</h3>
-    <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
-        <thead><tr style="text-align: left; color: var(--text-muted);"><th style="padding: 6px;">File</th><th style="padding: 6px;">Size (KB)</th><th style="padding: 6px;">Chunks</th><th style="padding: 6px;">Visibility</th></tr></thead>
-        <tbody>
+  </div>
+  {% if overview.docs %}
+  <div class="table-wrap table-wrap--scroll">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">File</th>
+          <th scope="col">Visibility</th>
+          <th scope="col" class="is-num">Chunks</th>
+          <th scope="col" class="is-num">Size (KB)</th>
+        </tr>
+      </thead>
+      <tbody>
         {% for d in overview.docs %}
-        <tr style="border-top: 1px solid rgba(255,255,255,0.05);"><td style="padding: 6px;">{{ d.name }}</td><td style="padding: 6px;">{{ d.size_kb if d.size_kb is not none else '—' }}</td><td style="padding: 6px;">{{ d.chunks }}</td><td style="padding: 6px;">{{ d.visibility }}</td></tr>
-        {% endfor %}
-        </tbody>
-    </table>
-</div>
-
-<div class="glass-card">
-    <h3 style="font-size: 16px; color: #fff; margin-bottom: 10px;">Records tables ({{ overview.tables|length }})</h3>
-    <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
-        <thead><tr style="text-align: left; color: var(--text-muted);"><th style="padding: 6px;">Table</th><th style="padding: 6px;">Source</th><th style="padding: 6px;">Rows</th><th style="padding: 6px;">Columns (type)</th></tr></thead>
-        <tbody>
-        {% for t in overview.tables %}
-        <tr style="border-top: 1px solid rgba(255,255,255,0.05);">
-            <td style="padding: 6px; font-family: monospace;">{{ t.table }}</td><td style="padding: 6px;">{{ t.source }}</td><td style="padding: 6px;">{{ t.rows }}</td>
-            <td style="padding: 6px; color: var(--text-muted);">{% for name, type in t.columns %}{{ name }} <em>{{ type }}</em>{% if not loop.last %}, {% endif %}{% endfor %}</td>
+        <tr>
+          <th scope="row">{{ d.name }}</th>
+          <td><span class="badge {{ 'badge--ok' if d.visibility == 'public' else 'badge--warn' }}">{{ d.visibility|capitalize }}</span></td>
+          <td class="is-num tabular">{{ d.chunks }}</td>
+          <td class="is-num tabular">{{ d.size_kb if d.size_kb is not none else 'Not added' }}</td>
         </tr>
         {% endfor %}
-        </tbody>
+      </tbody>
     </table>
-</div>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p class="empty-state__title">No documents indexed</p>
+    <p class="empty-state__line">Upload documents or rebuild the index.</p>
+  </div>
+  {% endif %}
+</section>
+
+<section class="card card--table">
+  <div class="card__head">
+    <h2 class="card__title">Records tables ({{ overview.tables|length }})</h2>
+  </div>
+  {% if overview.tables %}
+  <div class="table-wrap table-wrap--scroll">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">Table</th>
+          <th scope="col" class="is-num">Rows</th>
+          <th scope="col">Columns</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in overview.tables %}
+        <tr>
+          <th scope="row" class="mono">{{ t.table }}</th>
+          <td class="is-num tabular">{{ t.rows }}</td>
+          <td>
+            <div class="chip-row">
+              {% for name, type in t.columns %}
+              <span class="badge badge--neutral">{{ name }} ({{ type }})</span>
+              {% endfor %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p class="empty-state__title">No records tables</p>
+    <p class="empty-state__line">CSV and Excel tables appear here after indexing.</p>
+  </div>
+  {% endif %}
+</section>
+
+<dialog id="reindex-dialog" class="dialog" aria-labelledby="reindex-title">
+  <div class="dialog__head">
+    <h2 id="reindex-title" class="dialog__title">Rebuild search index?</h2>
+    <button type="button" class="icon-btn icon-btn--transparent" aria-label="Close" data-dialog-close>
+      <svg class="icon"><use href="#icon-x"></use></svg>
+    </button>
+  </div>
+  <p class="empty-state__line">Rebuilding takes a few minutes. A backup is made first.</p>
+  <form method="POST" action="{{ url_for('dev_reindex') }}">
+    <div class="dialog__actions">
+      <button type="button" class="btn btn--secondary" data-dialog-close>Cancel</button>
+      <button type="submit" class="btn btn--primary">Rebuild index</button>
+    </div>
+  </form>
+</dialog>
 {% endblock %}

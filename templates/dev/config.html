@@ -1,41 +1,48 @@
 {% extends "base.html" %}
 
-{% block title %}System Runtime Configuration | Developer Portal{% endblock %}
-{% block header_title %}Runtime Configuration (read-only){% endblock %}
+{% block title %}Config — Campus Answers{% endblock %}
+{% block page_title %}Config{% endblock %}
+{% block page_sub %}Settings read at start-up. Secrets are hidden.{% endblock %}
 
 {% block content %}
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
-    <div class="glass-card">
-        <h3 style="font-size: 17px; font-weight: 600; color: #fff; margin-bottom: 6px;">
-            <i class="fa-solid fa-sliders" style="color: var(--accent-cyan);"></i> Settings
-        </h3>
-        <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">Read-only. Secrets and passwords in URLs are masked.</p>
-        <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
-            <tbody>
-                {% for name, value in settings %}
-                <tr style="border-bottom: 1px solid var(--bg-card-border);">
-                    <td style="padding: 8px 0; color: var(--text-muted); font-family: monospace;">{{ name }}</td>
-                    <td style="padding: 8px 0; font-family: monospace; color: #fff; word-break: break-all;">{{ value }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+<section class="card">
+  <div class="card__head">
+    <h2 class="card__title">Runtime settings</h2>
+  </div>
+  <dl class="detail-list">
+    {% for name, value in settings %}
+    {% set is_secret = ('KEY' in name or 'TOKEN' in name or 'SECRET' in name or 'PASSWORD' in name) %}
+    <div class="detail-list__item">
+      <dt class="detail-list__term">{{ name }}</dt>
+      <dd class="detail-list__val">
+        {% if is_secret %}
+        <span class="badge {{ 'badge--ok' if value else 'badge--neutral' }}">{{ 'Set' if value else 'Not set' }}</span>
+        {% else %}
+        <span class="mono">{{ value if value else 'Not added' }}</span>
+        {% endif %}
+      </dd>
     </div>
+    {% endfor %}
+  </dl>
+</section>
 
-    <div class="glass-card">
-        <h3 style="font-size: 17px; font-weight: 600; color: #fff; margin-bottom: 16px;">
-            <i class="fa-solid fa-key" style="color: var(--accent-purple);"></i> Permission Registry
-        </h3>
-        <div style="background: rgba(0,0,0,0.25); border-radius: 8px; padding: 12px; font-family: monospace; font-size: 12px;">
-            {% for r, perms in permissions_map.items() %}
-                <div style="margin-bottom: 10px;">
-                    <strong style="color: {% if r == 'developer' %}var(--accent-rose){% elif r == 'placement' %}var(--accent-cyan){% else %}var(--accent-purple){% endif %};">[{{ r|upper }}]:</strong>
-                    <div style="color: var(--text-muted); padding-left: 10px; margin-top: 2px;">
-                        {% for p in perms|sort %}<code>{{ p }}</code>{% if not loop.last %}, {% endif %}{% endfor %}
-                    </div>
-                </div>
-            {% endfor %}
+<section class="card">
+  <div class="card__head">
+    <h2 class="card__title">Permissions</h2>
+  </div>
+  <dl class="detail-list">
+    {% for r, perms in permissions_map.items() %}
+    <div class="detail-list__item">
+      <dt class="detail-list__term">{{ 'Placement officer' if r == 'placement' else r|capitalize }}</dt>
+      <dd class="detail-list__val">
+        <div class="chip-row">
+          {% for p in perms|sort %}
+          <span class="badge badge--neutral">{{ p }}</span>
+          {% endfor %}
         </div>
+      </dd>
     </div>
-</div>
+    {% endfor %}
+  </dl>
+</section>
 {% endblock %}

@@ -1,63 +1,129 @@
 {% extends "base.html" %}
 
-{% block title %}Question Debugger | Developer Portal{% endblock %}
-{% block header_title %}Question Debugger{% endblock %}
+{% block title %}Query debugger — Campus Answers{% endblock %}
+{% block page_title %}Query debugger{% endblock %}
+{% block page_sub %}Run a question and see each step. Answers are masked.{% endblock %}
 
 {% block content %}
-<div class="glass-card">
-    <form method="POST" action="{{ url_for('dev_debug_page') }}" style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
-        <input type="text" name="question" class="form-control" value="{{ question }}" placeholder="Question to trace" required style="flex: 1; min-width: 280px;">
-        <select name="role" class="form-select" style="width: auto;">
-            <option value="student" {% if role == 'student' %}selected{% endif %}>Test as demo student (stu001)</option>
-            <option value="placement" {% if role == 'placement' %}selected{% endif %}>Test as demo officer</option>
-        </select>
-        <button type="submit" class="btn btn-primary"><i class="fa-solid fa-play"></i> Trace</button>
-    </form>
-    <p style="font-size: 12px; color: var(--text-muted); margin-top: 10px;">Runs the real pipeline. Row values, names and roll numbers are masked.</p>
-    {% if error %}<p style="color: #fca5a5; margin-top: 10px;">{{ error }}</p>{% endif %}
-</div>
+<section class="hero" aria-label="Trace a question">
+  <p class="hero__context">Developer pipeline trace</p>
+  <h2 class="hero__heading">Trace a question</h2>
 
-{% if result %}
-<div class="glass-card">
-    <h3 style="font-size: 16px; color: #fff; margin-bottom: 10px;">Route</h3>
-    <p style="font-size: 13px;">Router pick: <code>{{ result.router.label }}</code> ({{ result.router.certainty }}) · Route taken: <code>{{ result.route }}</code></p>
-    <p style="font-size: 13px;">Timing:
-        {% for step, ms in result.timings.items() %}<code>{{ step }} {{ ms }}</code>{% if not loop.last %} · {% endif %}{% endfor %}
-    </p>
-    {% if result.sql %}
-    <h4 style="font-size: 14px; color: #fff; margin-top: 12px;">SQL</h4>
-    <pre style="background: rgba(0,0,0,0.3); padding: 10px; border-radius: 8px; font-size: 12px; white-space: pre-wrap;">{{ result.sql }}</pre>
-    <p style="font-size: 12px; color: var(--text-muted);">Columns: {{ result.sql_columns|join(', ') }} · {{ result.sql_rows }} row(s), values hidden</p>
-    {% endif %}
-</div>
+  <form method="POST" action="{{ url_for('dev_debug_page') }}" class="input-group">
+    <label for="dbg-question" class="sr-only">Question to trace</label>
+    <input id="dbg-question" type="text" name="question" class="input-group__input" value="{{ question }}" placeholder="For example: am I eligible for the Infosys drive?" required>
+    <label for="dbg-role" class="sr-only">Role</label>
+    <select id="dbg-role" name="role" class="input-group__select">
+      <option value="student" {% if role == 'student' %}selected{% endif %}>As student</option>
+      <option value="placement" {% if role == 'placement' %}selected{% endif %}>As officer</option>
+    </select>
+    <button type="submit" class="btn btn--primary">Run</button>
+  </form>
+</section>
 
-{% if result.chunks %}
-<div class="glass-card">
-    <h3 style="font-size: 16px; color: #fff; margin-bottom: 10px;">Top chunks</h3>
-    <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
-        <thead><tr style="text-align: left; color: var(--text-muted);"><th style="padding: 6px;">Source</th><th style="padding: 6px;">Page</th><th style="padding: 6px;">Dense</th><th style="padding: 6px;">BM25</th><th style="padding: 6px;">Text (masked)</th></tr></thead>
-        <tbody>
-        {% for c in result.chunks %}
-        <tr style="border-top: 1px solid rgba(255,255,255,0.05);">
-            <td style="padding: 6px;">{{ c.source }}</td><td style="padding: 6px;">{{ c.page }}</td>
-            <td style="padding: 6px;">{{ '%.3f'|format(c.dense) if c.dense is not none else '—' }}</td>
-            <td style="padding: 6px;">{{ '%.3f'|format(c.bm25) if c.bm25 is not none else '—' }}</td>
-            <td style="padding: 6px; color: var(--text-muted);">{{ c.text }}</td>
-        </tr>
-        {% endfor %}
-        </tbody>
-    </table>
+{% if error %}
+<div class="banner banner--bad" role="alert">
+  <svg class="icon icon--lg" aria-hidden="true"><use href="#icon-x-circle"></use></svg>
+  <div class="banner__body"><div class="banner__line">{{ error }}</div></div>
 </div>
 {% endif %}
 
-<div class="glass-card">
-    <h3 style="font-size: 16px; color: #fff; margin-bottom: 10px;">Answer & fact-check</h3>
-    {% if result.model_error %}<p style="color: #fca5a5;">Model: {{ result.model_error }}</p>{% endif %}
-    <pre style="background: rgba(0,0,0,0.3); padding: 10px; border-radius: 8px; font-size: 12.5px; white-space: pre-wrap;">{{ result.answer }}</pre>
-    <p style="font-size: 13px;">Confidence: {{ result.confidence }} · Abstained: {{ result.abstained }}{% if result.abstain_reason %} · Reason: {{ result.abstain_reason }}{% endif %}</p>
+{% if result %}
+<section class="card">
+  <div class="card__head">
+    <h2 class="card__title">Route</h2>
+  </div>
+  <dl class="detail-list">
+    <div class="detail-list__item">
+      <dt class="detail-list__term">Route chosen</dt>
+      <dd class="detail-list__val mono">{{ result.route }} ({{ result.router.label }})</dd>
+    </div>
+    <div class="detail-list__item">
+      <dt class="detail-list__term">Confidence</dt>
+      <dd class="detail-list__val tabular">{{ result.router.certainty }}</dd>
+    </div>
+    <div class="detail-list__item">
+      <dt class="detail-list__term">Stage timings</dt>
+      <dd class="detail-list__val">
+        {% for step, ms in result.timings.items() %}
+        <span class="badge">{{ step }}: {{ ms }}</span>
+        {% endfor %}
+      </dd>
+    </div>
+    {% if result.sql %}
+    <div class="detail-list__item">
+      <dt class="detail-list__term">SQL ({{ result.sql_rows }} row(s), values hidden)</dt>
+      <dd class="detail-list__val mono">{{ result.sql }}</dd>
+    </div>
+    {% endif %}
+  </dl>
+</section>
+
+<section class="card card--table">
+  <div class="card__head">
+    <h2 class="card__title">Top chunks</h2>
+  </div>
+  {% if result.chunks %}
+  <div class="table-wrap table-wrap--scroll">
+    <table class="table">
+      <thead>
+        <tr>
+          <th scope="col">Source</th>
+          <th scope="col" class="is-num">Page</th>
+          <th scope="col" class="is-num">BM25</th>
+          <th scope="col" class="is-num">Dense</th>
+          <th scope="col">Text (masked)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in result.chunks %}
+        <tr>
+          <th scope="row">{{ c.source }}</th>
+          <td class="is-num tabular">{{ c.page }}</td>
+          <td class="is-num tabular">{{ '%.3f'|format(c.bm25) if c.bm25 is not none else 'Not added' }}</td>
+          <td class="is-num tabular">{{ '%.3f'|format(c.dense) if c.dense is not none else 'Not added' }}</td>
+          <td>{{ c.text }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p class="empty-state__title">No chunks retrieved</p>
+    <p class="empty-state__line">This route did not query the document index.</p>
+  </div>
+  {% endif %}
+</section>
+
+<section class="card">
+  <div class="card__head">
+    <h2 class="card__title">Answer and fact check</h2>
+    <span class="badge {{ 'badge--warn' if result.abstained else 'badge--ok' }}">
+      Trust: {{ result.confidence }}
+    </span>
+  </div>
+
+  {% if result.model_error %}
+  <div class="banner banner--bad" role="alert">
+    <svg class="icon icon--lg" aria-hidden="true"><use href="#icon-x-circle"></use></svg>
+    <div class="banner__body"><div class="banner__line">{{ result.model_error }}</div></div>
+  </div>
+  {% endif %}
+
+  <div class="answer-body">{{ result.answer }}</div>
+
+  {% if result.claims %}
+  <div class="inner-panel">
+    <h3 class="field__label">Claims</h3>
     {% for c in result.claims %}
-    <p style="font-size: 12px; color: var(--text-muted);"><code>{{ c.status }}</code> {{ c.text }}</p>
+    <div class="card__head">
+      <span>{{ c.text }}</span>
+      <span class="badge {{ 'badge--ok' if c.status == 'SUPPORTED' else ('badge--bad' if c.status == 'CONTRADICTED' else 'badge--warn') }}">{{ c.status }}</span>
+    </div>
     {% endfor %}
-</div>
+  </div>
+  {% endif %}
+</section>
 {% endif %}
 {% endblock %}
