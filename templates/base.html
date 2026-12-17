@@ -230,7 +230,7 @@
 
   {% if nav_data.bottom %}
   {% set bottom_cols = nav_data.bottom|length + (1 if nav_data.more else 0) %}
-  <nav class="bottom-nav" aria-label="Bottom navigation" style="grid-template-columns: repeat({{ bottom_cols }}, 1fr);">
+  <nav class="bottom-nav" aria-label="Bottom navigation" data-cols="{{ bottom_cols }}">
     {% for item in nav_data.bottom %}
     <a href="{{ url_for(item.endpoint) }}"
        class="bottom-nav__item"

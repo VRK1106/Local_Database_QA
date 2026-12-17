@@ -1858,6 +1858,7 @@ dialog.dialog[open] {
   /* Bottom navigation */
   .bottom-nav {
     display: grid;
+    grid-template-columns: repeat(5, 1fr);
     position: fixed;
     bottom: 0;
     left: 0;
@@ -1871,6 +1872,14 @@ dialog.dialog[open] {
 
   body.keyboard-open .bottom-nav {
     display: none;
+  }
+
+  .bottom-nav[data-cols="4"] {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .bottom-nav[data-cols="3"] {
+    grid-template-columns: repeat(3, 1fr);
   }
 
   .bottom-nav__item {
