@@ -1,863 +1,292 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{% block title %}Local Database QA System{% endblock %}</title>
-    <!-- All assets are served locally: the UI works with no internet connection. -->
-    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fonts/fonts.css') }}">
-    <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fontawesome/css/all.min.css') }}">
-    <script src="{{ url_for('static', filename='js/marked.min.js') }}"></script>
-    <script src="{{ url_for('static', filename='vendor/purify.min.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/safe_html.js') }}"></script>
-    <!-- Favicon -->
-    <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
-    <link rel="alternate icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
-    <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}">
-
-    <style>
-        :root {
-            --bg-dark: #090d16;
-            --bg-card: rgba(21, 29, 46, 0.75);
-            --bg-card-border: rgba(255, 255, 255, 0.08);
-            --bg-input: #121a2c;
-            --accent-cyan: #06b6d4;
-            --accent-purple: #8b5cf6;
-            --accent-emerald: #10b981;
-            --accent-rose: #f43f5e;
-            --text-main: #f1f5f9;
-            --text-muted: #94a3b8;
-            --gradient-primary: linear-gradient(135deg, #06b6d4 0%, #3b82f6 50%, #8b5cf6 100%);
-            --gradient-card: linear-gradient(145deg, rgba(30, 41, 59, 0.6), rgba(15, 23, 42, 0.8));
-            --radius-lg: 16px;
-            --radius-md: 10px;
-            --shadow-glow: 0 0 25px rgba(6, 182, 212, 0.25);
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
-        body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            background-color: var(--bg-dark);
-            color: var(--text-main);
-            min-height: 100vh;
-            display: flex;
-            background-image: 
-                radial-gradient(circle at 10% 20%, rgba(6, 182, 212, 0.08) 0%, transparent 40%),
-                radial-gradient(circle at 90% 80%, rgba(139, 92, 246, 0.08) 0%, transparent 40%);
-            overflow-x: hidden;
-        }
-
-        /* Sidebar Styling - Automatically Hidden By Default */
-        .sidebar {
-            width: 250px;
-            background: rgba(15, 23, 42, 0.96);
-            border-right: 1px solid var(--bg-card-border);
-            backdrop-filter: blur(16px);
-            display: flex;
-            flex-direction: column;
-            padding: 20px 14px;
-            position: fixed;
-            top: 0;
-            bottom: 0;
-            left: 0;
-            z-index: 100;
-            transform: translateX(-100%);
-            transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1), box-shadow 0.28s ease;
-            box-shadow: none;
-        }
-
-        body.sidebar-visible .sidebar {
-            transform: translateX(0);
-            box-shadow: 10px 0 40px rgba(0, 0, 0, 0.7);
-        }
-
-        .brand-logo {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 24px;
-            padding: 0 6px;
-        }
-
-        .brand-icon {
-            width: 38px;
-            height: 38px;
-            border-radius: 10px;
-            background: var(--gradient-primary);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 18px;
-            color: #fff;
-            box-shadow: var(--shadow-glow);
-        }
-
-        .brand-text h1 {
-            font-family: 'Outfit', sans-serif;
-            font-size: 16px;
-            font-weight: 700;
-            background: var(--gradient-primary);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            line-height: 1.2;
-        }
-
-        .brand-text span {
-            font-size: 10px;
-            color: var(--text-muted);
-            letter-spacing: 0.5px;
-            text-transform: uppercase;
-        }
-
-        .nav-menu {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            margin-bottom: auto;
-        }
-
-        .nav-link {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 10px 14px;
-            border-radius: var(--radius-md);
-            color: var(--text-muted);
-            text-decoration: none;
-            font-size: 13.5px;
-            font-weight: 500;
-            transition: all 0.2s ease;
-        }
-
-        .nav-link:hover {
-            color: var(--text-main);
-            background: rgba(255, 255, 255, 0.05);
-        }
-
-        .nav-link.active {
-            color: #fff;
-            background: var(--gradient-primary);
-            box-shadow: 0 4px 15px rgba(6, 182, 212, 0.3);
-        }
-
-        /* Sidebar Stats Panel */
-        .sidebar-stats {
-            background: var(--bg-card);
-            border: 1px solid var(--bg-card-border);
-            border-radius: var(--radius-md);
-            padding: 14px;
-            margin-top: 16px;
-        }
-
-        .stat-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-size: 12px;
-            padding: 5px 0;
-            border-bottom: 1px dashed rgba(255, 255, 255, 0.06);
-        }
-
-        .stat-item:last-child {
-            border-bottom: none;
-        }
-
-        .stat-label {
-            color: var(--text-muted);
-        }
-
-        .stat-val {
-            font-weight: 600;
-            color: var(--accent-cyan);
-        }
-
-        .status-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 4px 10px;
-            border-radius: 20px;
-            font-size: 11px;
-            font-weight: 600;
-        }
-
-        .status-badge.online {
-            background: rgba(16, 185, 129, 0.15);
-            color: var(--accent-emerald);
-            border: 1px solid rgba(16, 185, 129, 0.3);
-        }
-
-        .status-badge.offline {
-            background: rgba(244, 63, 94, 0.15);
-            color: var(--accent-rose);
-            border: 1px solid rgba(244, 63, 94, 0.3);
-        }
-
-        .status-dot {
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            background: currentColor;
-        }
-
-        /* Main Content Layout - Default Spacious Full Width Canvas */
-        .main-wrapper {
-            margin-left: 0 !important;
-            flex: 1;
-            display: flex;
-            flex-direction: column;
-            min-height: 100vh;
-            max-width: 100vw !important;
-            overflow-x: hidden;
-            width: 100%;
-        }
-
-        .hamburger-btn {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid var(--bg-card-border);
-            color: var(--text-main);
-            width: 38px;
-            height: 38px;
-            border-radius: var(--radius-md);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            font-size: 15px;
-            transition: all 0.2s ease;
-        }
-
-        .hamburger-btn:hover {
-            background: rgba(6, 182, 212, 0.15);
-            color: var(--accent-cyan);
-            border-color: rgba(6, 182, 212, 0.3);
-            transform: scale(1.05);
-        }
-
-        .topbar {
-            height: 64px;
-            border-bottom: 1px solid var(--bg-card-border);
-            background: rgba(15, 23, 42, 0.75);
-            backdrop-filter: blur(16px);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 0 28px;
-            position: sticky;
-            top: 0;
-            z-index: 90;
-        }
-
-        .topbar-title {
-            font-family: 'Outfit', sans-serif;
-            font-size: 17.5px;
-            font-weight: 600;
-            letter-spacing: -0.01em;
-        }
-
-        .topbar-right {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .content-area {
-            padding: 28px 36px;
-            flex: 1;
-            width: 100%;
-            max-width: 1440px;
-            margin: 0 auto;
-            overflow-x: hidden;
-        }
-
-        .user-pill-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 5px 12px;
-            border-radius: 20px;
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid var(--bg-card-border);
-            color: var(--text-main);
-            text-decoration: none;
-            font-size: 12.5px;
-            font-weight: 500;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        .user-pill-btn:hover {
-            background: rgba(255, 255, 255, 0.1);
-            border-color: rgba(255, 255, 255, 0.2);
-            transform: translateY(-1px);
-        }
-
-        .user-pill-role {
-            font-size: 10.5px;
-            padding: 2px 7px;
-            border-radius: 12px;
-            font-weight: 600;
-        }
-
-        .nav-icon-btn {
-            background: rgba(255, 255, 255, 0.05);
-            border: 1px solid var(--bg-card-border);
-            color: var(--text-muted);
-            width: 36px;
-            height: 36px;
-            border-radius: var(--radius-md);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            font-size: 13.5px;
-            text-decoration: none;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        .nav-icon-btn:hover {
-            background: rgba(6, 182, 212, 0.15);
-            color: var(--accent-cyan);
-            border-color: rgba(6, 182, 212, 0.35);
-            transform: translateY(-1px);
-        }
-
-        .nav-icon-danger {
-            background: rgba(244, 63, 94, 0.08);
-            border: 1px solid rgba(244, 63, 94, 0.25);
-            color: var(--accent-rose);
-            width: 36px;
-            height: 36px;
-            border-radius: var(--radius-md);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            font-size: 13.5px;
-            text-decoration: none;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        .nav-icon-danger:hover {
-            background: var(--accent-rose);
-            color: #fff;
-            border-color: var(--accent-rose);
-            transform: translateY(-1px);
-            box-shadow: 0 4px 14px rgba(244, 63, 94, 0.35);
-        }
-
-        .sidebar-backdrop {
-            display: none;
-            position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.45);
-            backdrop-filter: blur(2px);
-            z-index: 95;
-            opacity: 0;
-            transition: opacity 0.28s ease;
-            pointer-events: none;
-        }
-
-        body.sidebar-visible .sidebar-backdrop {
-            display: block;
-            opacity: 1;
-            pointer-events: auto;
-        }
-
-        @media (max-width: 900px) {
-            .content-area {
-                padding: 18px 16px;
-            }
-        }
-
-        /* Card System */
-        .glass-card {
-            background: var(--bg-card);
-            border: 1px solid var(--bg-card-border);
-            border-radius: var(--radius-lg);
-            padding: 24px;
-            backdrop-filter: blur(16px);
-            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
-            margin-bottom: 24px;
-        }
-
-        /* Navigation History Button Group (Back, Home, Forward) */
-        .nav-btn-group {
-            display: inline-flex;
-            align-items: center;
-            background: rgba(255, 255, 255, 0.04);
-            border: 1px solid var(--bg-card-border);
-            border-radius: var(--radius-md);
-            padding: 3px;
-            gap: 3px;
-        }
-
-        .nav-history-btn {
-            background: transparent;
-            border: none;
-            color: var(--text-muted);
-            width: 32px;
-            height: 32px;
-            border-radius: calc(var(--radius-md) - 2px);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            font-size: 13px;
-            text-decoration: none;
-            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        .nav-history-btn:hover {
-            background: rgba(6, 182, 212, 0.15);
-            color: var(--accent-cyan);
-            transform: translateY(-1px);
-        }
-
-        .nav-history-btn:active {
-            transform: scale(0.92);
-        }
-
-        /* Flash Alerts with Auto-Dismiss Animation */
-        .alert {
-            padding: 14px 18px;
-            border-radius: var(--radius-md);
-            font-size: 14px;
-            margin-bottom: 20px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            transition: opacity 0.5s ease, transform 0.5s ease, max-height 0.5s ease, margin 0.5s ease, padding 0.5s ease;
-            max-height: 120px;
-            opacity: 1;
-            overflow: hidden;
-            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-        }
-
-        .alert.fade-out {
-            opacity: 0;
-            transform: translateY(-10px);
-            max-height: 0;
-            margin-bottom: 0;
-            padding-top: 0;
-            padding-bottom: 0;
-            border-width: 0;
-            pointer-events: none;
-        }
-
-        .alert-close-btn {
-            background: none;
-            border: none;
-            color: inherit;
-            opacity: 0.6;
-            cursor: pointer;
-            font-size: 18px;
-            line-height: 1;
-            padding: 2px 6px;
-            border-radius: 4px;
-            transition: opacity 0.2s, background 0.2s;
-        }
-
-        .alert-close-btn:hover {
-            opacity: 1;
-            background: rgba(255, 255, 255, 0.1);
-        }
-
-        .alert-success { background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(16, 185, 129, 0.4); color: #34d399; }
-        .alert-warning { background: rgba(245, 158, 11, 0.2); border: 1px solid rgba(245, 158, 11, 0.4); color: #fbbf24; }
-        .alert-danger { background: rgba(244, 63, 94, 0.2); border: 1px solid rgba(244, 63, 94, 0.4); color: #f87171; }
-        .alert-info { background: rgba(6, 182, 212, 0.2); border: 1px solid rgba(6, 182, 212, 0.4); color: #38bdf8; }
-
-        /* Buttons & Forms */
-        .btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            padding: 10px 20px;
-            border-radius: var(--radius-md);
-            font-size: 14px;
-            font-weight: 600;
-            cursor: pointer;
-            border: none;
-            transition: all 0.2s ease;
-            text-decoration: none;
-        }
-
-        .btn-primary {
-            background: var(--gradient-primary);
-            color: #fff;
-            box-shadow: 0 4px 15px rgba(6, 182, 212, 0.3);
-        }
-
-        .btn-primary:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 20px rgba(6, 182, 212, 0.45);
-        }
-
-        .btn-danger {
-            background: rgba(244, 63, 94, 0.2);
-            color: #f87171;
-            border: 1px solid rgba(244, 63, 94, 0.4);
-        }
-
-        .btn-danger:hover {
-            background: rgba(244, 63, 94, 0.35);
-        }
-
-        .form-control, .form-select {
-            width: 100%;
-            padding: 12px 16px;
-            background: var(--bg-input);
-            border: 1px solid var(--bg-card-border);
-            border-radius: var(--radius-md);
-            color: var(--text-main);
-            font-size: 14px;
-            outline: none;
-            transition: border-color 0.2s ease;
-        }
-
-        .form-control:focus, .form-select:focus {
-            border-color: var(--accent-cyan);
-            box-shadow: 0 0 10px rgba(6, 182, 212, 0.2);
-        }
-
-        /* Footer */
-        footer {
-            padding: 20px 32px;
-            border-top: 1px solid var(--bg-card-border);
-            font-size: 13px;
-            color: var(--text-muted);
-            display: flex;
-            justify-content: space-between;
-        }
-    </style>
-    {% block extra_head %}{% endblock %}
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Campus Answers{% endblock %}</title>
+  <script>
+    try {
+      if (localStorage.getItem('ca_text_size') === 'large') {
+        document.documentElement.setAttribute('data-text-size', 'large');
+      }
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/fonts/fonts.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  <script src="{{ url_for('static', filename='js/marked.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='vendor/purify.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/safe_html.js') }}"></script>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="alternate icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+  <link rel="shortcut icon" href="{{ url_for('static', filename='favicon.ico') }}">
+  {% block extra_head %}{% endblock %}
 </head>
 <body>
+  {% include '_icons.html' %}
 
-    <!-- Sidebar Navigation -->
-    <aside class="sidebar">
-        <div class="brand-logo">
-            <div class="brand-icon">
-                <i class="fa-solid fa-database"></i>
-            </div>
-            <div class="brand-text">
-                <h1>Local DB QA</h1>
-                <span>Offline Ollama & RAG System</span>
-            </div>
-        </div>
+  {% set is_dev_home = current_user.is_authenticated and effective_role == 'developer' %}
+  {% set home_endpoint = 'dev_dashboard' if is_dev_home else 'index' %}
 
-        <nav class="nav-menu">
-            {% if not (current_user.is_authenticated and current_user.is_developer and not session.get('view_as')) %}
-            <a href="{{ url_for('index') }}" class="nav-link {% if active_page == 'qa' %}active{% endif %}">
-                <i class="fa-solid fa-comments"></i> Q&A Studio
-            </a>
-            {% endif %}
-            {% if current_user.is_authenticated %}
-            <a href="{{ url_for('tickets_list') }}" class="nav-link {% if active_page == 'tickets' %}active{% endif %}">
-                <i class="fa-solid fa-headset" style="color: var(--accent-cyan);"></i> Issue Resolver
-                {% if open_tickets_count and open_tickets_count > 0 %}
-                <span class="status-badge" style="font-size: 10px; padding: 2px 7px; background: rgba(244, 63, 94, 0.2); color: var(--accent-rose); border: 1px solid rgba(244, 63, 94, 0.4); margin-left: auto;">
-                    {{ open_tickets_count }}
-                </span>
-                {% endif %}
-            </a>
-            <a href="{{ url_for('profile_page') }}" class="nav-link {% if active_page == 'profile' %}active{% endif %}">
-                <i class="fa-solid fa-id-badge"></i> My Profile
-            </a>
-            <a href="{{ url_for('settings_page') }}" class="nav-link {% if active_page == 'settings' %}active{% endif %}">
-                <i class="fa-solid fa-sliders"></i> Preferences
-            </a>
-            {% endif %}
-            {% if current_user.is_authenticated and current_user.has_permission('docs.inspect') %}
-            <a href="{{ url_for('documents_page') }}" class="nav-link {% if active_page == 'documents' %}active{% endif %}">
-                <i class="fa-solid fa-folder-open"></i> Document Manager
-            </a>
-            {% endif %}
-            {% if current_user.is_authenticated and current_user.has_permission('students.manage') %}
-            <a href="/admin/students" class="nav-link {% if active_page == 'students' %}active{% endif %}">
-                <i class="fa-solid fa-user-graduate" style="color: var(--accent-cyan);"></i> Student Records
-            </a>
-            <a href="{{ url_for('matcher_page') }}" class="nav-link {% if active_page == 'matcher' %}active{% endif %}">
-                <i class="fa-solid fa-scale-balanced"></i> Placement Matcher
-            </a>
-            <a href="{{ url_for('recycle_bin_page') }}" class="nav-link {% if active_page == 'recycle' %}active{% endif %}">
-                <i class="fa-solid fa-trash-can-arrow-up"></i> Recycle Bin
-            </a>
-            {% endif %}
-            {% if current_user.is_authenticated and current_user.has_permission('users.import_students') %}
-            <a href="{{ url_for('admin_users_page') }}" class="nav-link {% if active_page == 'users' %}active{% endif %}">
-                <i class="fa-solid fa-users-gear"></i> User Accounts
-            </a>
-            {% endif %}
-            {% if current_user.is_authenticated and current_user.has_permission('audit.view_own_portal') %}
-            <a href="{{ url_for('audit_logs_page') }}" class="nav-link {% if active_page == 'audit' %}active{% endif %}">
-                <i class="fa-solid fa-clipboard-list"></i> Audit Logs
-            </a>
-            {% endif %}
+  {% if current_user.is_authenticated and not hide_shell %}
+  <div class="shell">
+    <aside class="sidebar" aria-label="Sidebar">
+      <a href="{{ url_for(home_endpoint) }}" class="brand">
+        <span class="brand__tile" aria-hidden="true">
+          <svg class="icon"><use href="#icon-database"></use></svg>
+        </span>
+        <span class="brand__name">Campus Answers</span>
+      </a>
 
-            {% if current_user.is_authenticated and current_user.is_developer %}
-            <div style="margin: 12px 0 6px; padding-left: 8px; font-size: 11px; text-transform: uppercase; color: var(--accent-rose); font-weight: 700; letter-spacing: 0.5px;">
-                <i class="fa-solid fa-terminal"></i> Developer Hub
-            </div>
-            <a href="{{ url_for('dev_dashboard') }}" class="nav-link {% if active_page == 'dev_dashboard' %}active{% endif %}" style="border: 1px dashed rgba(244, 63, 94, 0.4);">
-                <i class="fa-solid fa-code" style="color: var(--accent-rose);"></i> Control Center
+      <nav aria-label="Main">
+        <ul class="nav-list">
+          {% for item in nav_data.sidebar %}
+          <li>
+            <a href="{{ url_for(item.endpoint) }}"
+               class="nav-item{% if item.danger %} nav-item--danger{% endif %}"
+               {% if active_page == item.key %}aria-current="page"{% endif %}>
+              <svg class="icon" aria-hidden="true"><use href="#icon-{{ item.icon }}"></use></svg>
+              <span class="nav-item__label">{{ item.label }}</span>
+              {% if item.badge == 'tickets' and open_tickets_count > 0 %}
+              <span class="badge badge--violet nav-item__badge">{{ open_tickets_count }}</span>
+              {% endif %}
             </a>
-            <a href="{{ url_for('dev_debug_page') }}" class="nav-link {% if active_page == 'dev_debug' %}active{% endif %}">
-                <i class="fa-solid fa-bug" style="color: var(--accent-cyan);"></i> Question Debugger
-            </a>
-            <a href="{{ url_for('dev_eval_page') }}" class="nav-link {% if active_page == 'dev_eval' %}active{% endif %}">
-                <i class="fa-solid fa-flask" style="color: var(--accent-emerald);"></i> Gold-Set Eval
-            </a>
-            <a href="{{ url_for('dev_index_page') }}" class="nav-link {% if active_page == 'dev_index' %}active{% endif %}">
-                <i class="fa-solid fa-database" style="color: var(--accent-cyan);"></i> Index
-            </a>
-            <a href="{{ url_for('dev_backups_page') }}" class="nav-link {% if active_page == 'dev_backups' %}active{% endif %}">
-                <i class="fa-solid fa-box-archive" style="color: var(--accent-emerald);"></i> Backups
-            </a>
-            <a href="{{ url_for('dev_logs_page') }}" class="nav-link {% if active_page == 'dev_logs' %}active{% endif %}">
-                <i class="fa-solid fa-file-waveform"></i> Logs (masked)
-            </a>
-            <a href="{{ url_for('system_info_page') }}" class="nav-link {% if active_page == 'system' %}active{% endif %}">
-                <i class="fa-solid fa-server" style="color: var(--accent-purple);"></i> System Diagnostics
-            </a>
-            <a href="{{ url_for('dev_danger_page') }}" class="nav-link {% if active_page == 'dev_danger' %}active{% endif %}" style="color: #fca5a5;">
-                <i class="fa-solid fa-radiation" style="color: var(--accent-rose);"></i> Danger Zone
-            </a>
-            {% endif %}
-        </nav>
+          </li>
+          {% endfor %}
+        </ul>
+      </nav>
 
-        {% if current_user.is_authenticated %}
-        <div style="margin-top: 14px; padding: 12px; background: rgba(255,255,255,0.04); border-radius: var(--radius-md); border: 1px solid var(--bg-card-border); font-size: 12px;">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
-                <a href="{{ url_for('profile_page') }}" style="font-weight: 600; color: #fff; display: flex; align-items: center; gap: 6px; text-decoration: none;">
-                    <i class="fa-solid {% if current_user.is_developer %}fa-code{% elif current_user.is_placement %}fa-user-tie{% else %}fa-graduation-cap{% endif %}"></i> {{ current_user.username }}
-                </a>
-                <span class="status-badge" style="font-size: 10px; padding: 2px 6px; background: {% if current_user.is_developer %}rgba(244, 63, 94, 0.2); color: var(--accent-rose);{% elif current_user.is_placement %}rgba(6, 182, 212, 0.2); color: var(--accent-cyan);{% else %}rgba(139, 92, 246, 0.2); color: var(--accent-purple);{% endif %}">
-                    {{ current_user.role|capitalize }}
-                </span>
-            </div>
-            {% if current_user.student_id %}
-            <div style="font-size: 11px; color: var(--accent-cyan); font-family: monospace; margin-bottom: 8px;">
-                ID: {{ current_user.student_id }}
-            </div>
-            {% endif %}
-            <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px dashed rgba(255,255,255,0.08); padding-top: 8px; margin-top: 6px;">
-                <a href="{{ url_for('profile_page') }}" style="color: var(--text-muted); font-size: 11px; text-decoration: none;"><i class="fa-solid fa-user"></i> Profile</a>
-                <a href="{{ url_for('settings_page') }}" style="color: var(--text-muted); font-size: 11px; text-decoration: none;"><i class="fa-solid fa-gear"></i> Settings</a>
-                <a href="{{ url_for('logout') }}" style="color: var(--accent-rose); font-size: 11px; text-decoration: none;"><i class="fa-solid fa-right-from-bracket"></i> Logout</a>
-            </div>
+      {% if nav_data.help %}
+      <div class="sidebar__help">
+        <div class="sidebar__help-title">{{ nav_data.help.title }}</div>
+        <p class="sidebar__help-line">{{ nav_data.help.line }}</p>
+        {% if nav_data.help.menu %}
+        <button type="button"
+                class="btn btn--on-royal btn--small"
+                id="help-view-as-btn"
+                aria-haspopup="menu"
+                aria-expanded="false"
+                aria-controls="help-view-as-menu"
+                data-popover-target="help-view-as-menu">
+          {{ nav_data.help.button }}
+        </button>
+        <div id="help-view-as-menu" class="menu-popover" data-popover role="menu" aria-label="View as">
+          <form method="POST" action="{{ url_for('start_view_as') }}">
+            <input type="hidden" name="role" value="student">
+            <button type="submit" class="menu-popover__item" role="menuitem">Demo student</button>
+          </form>
+          <form method="POST" action="{{ url_for('start_view_as') }}">
+            <input type="hidden" name="role" value="placement">
+            <button type="submit" class="menu-popover__item" role="menuitem">Demo officer</button>
+          </form>
         </div>
         {% else %}
-        <div style="margin-top: 14px;">
-            <a href="{{ url_for('login') }}" class="btn btn-primary" style="width: 100%; justify-content: center; font-size: 12.5px; padding: 8px;">
-                <i class="fa-solid fa-right-to-bracket"></i> Sign In
-            </a>
-        </div>
+        <a href="{{ url_for(nav_data.help.endpoint) }}{{ nav_data.help.anchor }}" class="btn btn--on-royal btn--small">
+          {{ nav_data.help.button }}
+        </a>
         {% endif %}
+      </div>
+      {% endif %}
 
-        {% if current_user.is_authenticated and current_user.has_permission('system.config') %}
-        <!-- Sidebar Stats Card (Developer Only) -->
-        <div class="sidebar-stats">
-            <div class="stat-item">
-                <span class="stat-label">Ollama Engine:</span>
-                {% if ollama_ok %}
-                    <span class="status-badge online"><span class="status-dot"></span> Online</span>
-                {% else %}
-                    <span class="status-badge offline"><span class="status-dot"></span> Offline</span>
-                {% endif %}
-            </div>
-            <div class="stat-item">
-                <span class="stat-label">Vector Database:</span>
-                <span class="stat-val">{{ db_stats.total_chunks }} chunks</span>
-            </div>
-            <div class="stat-item">
-                <span class="stat-label">Indexed Documents:</span>
-                <span class="stat-val">{{ db_stats.sources }} files</span>
-            </div>
-        </div>
-        {% endif %}
+      <div class="sidebar__footer">
+        <a href="{{ url_for('settings_page') }}"
+           class="nav-item"
+           {% if active_page == 'settings' %}aria-current="page"{% endif %}>
+          <svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg>
+          <span class="nav-item__label">Settings</span>
+        </a>
+        <form method="POST" action="{{ url_for('logout') }}">
+          <button type="submit" class="nav-item">
+            <svg class="icon" aria-hidden="true"><use href="#icon-log-out"></use></svg>
+            <span class="nav-item__label">Log out</span>
+          </button>
+        </form>
+      </div>
     </aside>
-    <div id="sidebar-backdrop" class="sidebar-backdrop" onclick="toggleSidebar()"></div>
 
-    <!-- Main Wrapper -->
-    <div class="main-wrapper">
-        {% if session.get('view_as') %}
-        <div style="background: linear-gradient(90deg, #d97706, #dc2626); color: #fff; padding: 10px 24px; font-weight: 600; font-size: 13px; display: flex; justify-content: space-between; align-items: center; z-index: 99; position: sticky; top: 0; width: 100%; box-shadow: 0 4px 15px rgba(220, 38, 38, 0.4);">
-            <div style="display: flex; align-items: center; gap: 10px;">
-                <i class="fa-solid fa-user-ninja" style="font-size: 16px;"></i>
-                <span>Developer View-As Active: Testing as <strong>{{ session.view_as.role|capitalize }}</strong> {% if session.view_as.student_id %}(Student ID: <code>{{ session.view_as.student_id }}</code>){% endif %}</span>
+    <div class="main-col">
+      {% if session.get('view_as') %}
+      <div class="view-as-banner" role="status">
+        <span class="view-as-banner__text">
+          You are viewing the app as the demo {{ 'officer' if session.get('view_as').get('role') == 'placement' else 'student' }}. Changes are real.
+        </span>
+        <form method="POST" action="{{ url_for('stop_view_as') }}">
+          <button type="submit" class="btn btn--on-royal btn--small">Stop viewing</button>
+        </form>
+      </div>
+      {% endif %}
+
+      <header class="topbar">
+        <div class="topbar__title-block">
+          <h1 class="topbar__title">{% block page_title %}Campus Answers{% endblock %}</h1>
+          {% set subline %}{% block page_sub %}{% endblock %}{% endset %}
+          {% if subline|trim %}
+          <p class="topbar__sub">{{ subline|trim }}</p>
+          {% endif %}
+        </div>
+
+        <div class="topbar__actions">
+          <span class="pill pill--offline" aria-label="Works offline">
+            <svg class="icon" aria-hidden="true"><use href="#icon-lock"></use></svg>
+            <span class="pill__text">Works offline</span>
+          </span>
+
+          <div class="user-chip">
+            <button type="button"
+                    class="icon-btn"
+                    id="notif-btn"
+                    aria-label="Notifications"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    aria-controls="notif-menu"
+                    data-popover-target="notif-menu">
+              <svg class="icon" aria-hidden="true"><use href="#icon-bell"></use></svg>
+              {% if open_tickets_count > 0 %}
+              <span class="icon-btn__dot" aria-hidden="true"></span>
+              {% endif %}
+            </button>
+            <div id="notif-menu" class="menu-popover" data-popover role="menu" aria-label="Notifications">
+              {% if open_tickets_count > 0 %}
+              <a href="{{ url_for('tickets_list') }}" class="menu-popover__item" role="menuitem">
+                <span>{{ open_tickets_count }} open ticket{{ '' if open_tickets_count == 1 else 's' }}</span>
+              </a>
+              {% else %}
+              <div class="menu-popover__empty">No unread notifications.</div>
+              {% endif %}
             </div>
-            <a href="{{ url_for('stop_view_as') }}" class="btn" style="background: rgba(0,0,0,0.5); color: #fff; font-size: 12px; padding: 5px 14px; border-radius: 6px; text-decoration: none; border: 1px solid rgba(255,255,255,0.2);">
-                <i class="fa-solid fa-xmark"></i> Exit View-As Mode
-            </a>
+          </div>
+
+          <div class="user-chip">
+            <button type="button"
+                    class="user-chip__btn"
+                    id="user-menu-btn"
+                    aria-haspopup="menu"
+                    aria-expanded="false"
+                    aria-controls="user-menu"
+                    data-popover-target="user-menu">
+              <span class="avatar" aria-hidden="true">{{ user_initials }}</span>
+              <span class="user-chip__meta">
+                <span class="user-chip__name">{{ display_user_name }}</span>
+                <span class="user-chip__role">
+                  {{ role_display }}
+                  {% if session.get('view_as') %}
+                  <span class="badge">Viewing as</span>
+                  {% endif %}
+                </span>
+              </span>
+            </button>
+            <div id="user-menu" class="menu-popover" data-popover role="menu" aria-label="Account menu">
+              {% if effective_role == 'student' %}
+              <a href="{{ url_for('profile_page') }}" class="menu-popover__item" role="menuitem">
+                <svg class="icon" aria-hidden="true"><use href="#icon-user"></use></svg>
+                <span>My profile</span>
+              </a>
+              {% endif %}
+              <a href="{{ url_for('settings_page') }}" class="menu-popover__item" role="menuitem">
+                <svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg>
+                <span>Settings</span>
+              </a>
+              <a href="{{ url_for('change_password') }}" class="menu-popover__item" role="menuitem">
+                <svg class="icon" aria-hidden="true"><use href="#icon-lock"></use></svg>
+                <span>Change password</span>
+              </a>
+              <form method="POST" action="{{ url_for('logout') }}">
+                <button type="submit" class="menu-popover__item menu-popover__item--danger" role="menuitem">
+                  <svg class="icon" aria-hidden="true"><use href="#icon-log-out"></use></svg>
+                  <span>Log out</span>
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        <div class="page-stack" aria-live="polite">
+          {% for category, message in messages %}
+            {% set kind = 'ok' if category == 'success' else ('warn' if category == 'warning' else ('bad' if category in ('error', 'danger') else 'info')) %}
+            {% set icon_name = 'check-circle' if kind == 'ok' else ('alert-triangle' if kind == 'warn' else ('x-circle' if kind == 'bad' else 'info')) %}
+            <div class="banner{% if kind != 'info' %} banner--{{ kind }}{% endif %}"
+                 role="{{ 'alert' if kind in ('bad', 'warn') else 'status' }}"
+                 data-flash="{{ category }}">
+              <svg class="icon icon--lg" aria-hidden="true"><use href="#icon-{{ icon_name }}"></use></svg>
+              <div class="banner__body">
+                <div class="banner__line">{{ message }}</div>
+              </div>
+              <button type="button" class="icon-btn icon-btn--transparent" aria-label="Dismiss" onclick="this.closest('.banner').remove()">
+                <svg class="icon" aria-hidden="true"><use href="#icon-x"></use></svg>
+              </button>
+            </div>
+          {% endfor %}
         </div>
         {% endif %}
+      {% endwith %}
 
-        <header class="topbar">
-            <div style="display: flex; align-items: center; gap: 12px;">
-                <button type="button" id="sidebar-toggle-btn" class="hamburger-btn" onclick="toggleSidebar()" aria-label="Toggle Navigation Sidebar" title="Toggle Navigation Sidebar">
-                    <i class="fa-solid fa-bars"></i>
-                </button>
-
-                <!-- Navigation Controls Panel: Back, Home, Forward -->
-                <div class="nav-btn-group" role="group" aria-label="Navigation controls">
-                    <button type="button" class="nav-history-btn" onclick="history.back()" title="Go Back" aria-label="Go Back">
-                        <i class="fa-solid fa-arrow-left"></i>
-                    </button>
-                    {% if current_user.is_authenticated and current_user.is_developer and not session.get('view_as') %}
-                    <a href="{{ url_for('dev_dashboard') }}" class="nav-history-btn" title="Go to Control Center" aria-label="Home">
-                    {% else %}
-                    <a href="{{ url_for('index') }}" class="nav-history-btn" title="Go to Home / Q&A Studio" aria-label="Home">
-                    {% endif %}
-                        <i class="fa-solid fa-house"></i>
-                    </a>
-                    <button type="button" class="nav-history-btn" onclick="history.forward()" title="Go Forward" aria-label="Go Forward">
-                        <i class="fa-solid fa-arrow-right"></i>
-                    </button>
-                </div>
-
-                <div class="topbar-title">
-                    {% block header_title %}Local Database Question-Answering System{% endblock %}
-                </div>
-            </div>
-            <div class="topbar-right">
-                <span class="status-badge online" style="gap: 7px; padding: 5px 12px;">
-                    <i class="fa-solid fa-shield-halved"></i> 100% Offline &amp; Private
-                </span>
-                {% if current_user.is_authenticated %}
-                <a href="{{ url_for('profile_page') }}" class="user-pill-btn" title="View My Profile">
-                    <i class="fa-solid {% if current_user.is_developer %}fa-code{% elif current_user.is_placement %}fa-user-tie{% else %}fa-graduation-cap{% endif %}" style="color: {% if current_user.is_developer %}var(--accent-rose){% elif current_user.is_placement %}var(--accent-cyan){% else %}var(--accent-purple){% endif %};"></i>
-                    <span>{{ current_user.username }}</span>
-                    <span class="user-pill-role" style="background: {% if current_user.is_developer %}rgba(244, 63, 94, 0.2); color: var(--accent-rose);{% elif current_user.is_placement %}rgba(6, 182, 212, 0.2); color: var(--accent-cyan);{% else %}rgba(139, 92, 246, 0.2); color: var(--accent-purple);{% endif %}">
-                        {{ current_user.role|capitalize }}
-                    </span>
-                </a>
-                <a href="{{ url_for('settings_page') }}" class="nav-icon-btn" title="System Preferences">
-                    <i class="fa-solid fa-gear"></i>
-                </a>
-                <a href="{{ url_for('logout') }}" class="nav-icon-danger" title="Sign Out">
-                    <i class="fa-solid fa-arrow-right-from-bracket"></i>
-                </a>
-                {% else %}
-                <a href="{{ url_for('login') }}" class="btn btn-primary" style="padding: 7px 16px; font-size: 13px; border-radius: var(--radius-md);">
-                    <i class="fa-solid fa-right-to-bracket"></i> Sign In
-                </a>
-                {% endif %}
-            </div>
-        </header>
-
-        <main class="content-area">
-            {% with messages = get_flashed_messages(with_categories=true) %}
-                {% if messages %}
-                    {% for category, message in messages %}
-                        <div class="alert alert-{{ category if category != 'error' else 'danger' }}">
-                            <div style="display: flex; align-items: center; gap: 10px;">
-                                <i class="fa-solid fa-circle-info"></i>
-                                <span>{{ message }}</span>
-                            </div>
-                            <button type="button" class="alert-close-btn" onclick="const a = this.closest('.alert'); a.classList.add('fade-out'); setTimeout(() => a.remove(), 500);" title="Dismiss alert">&times;</button>
-                        </div>
-                    {% endfor %}
-                {% endif %}
-            {% endwith %}
-
-            {% block content %}{% endblock %}
-        </main>
-
-        <footer>
-            <div>Local Database Question-Answering System &copy; 2026</div>
-            <div>Powered by Ollama (Local LLM) + ChromaDB (Vector Store)</div>
-        </footer>
+      <main id="main-content" class="page-stack">
+        {% block content %}{% endblock %}
+      </main>
     </div>
+  </div>
 
-    <script>
-        // A page restored from the back/forward cache (e.g. Back after logout) is stale:
-        // reload it, so the server decides (signed out -> /login).
-        window.addEventListener('pageshow', function (event) {
-            if (event.persisted) window.location.reload();
-        });
+  {% if nav_data.bottom %}
+  {% set bottom_cols = nav_data.bottom|length + (1 if nav_data.more else 0) %}
+  <nav class="bottom-nav" aria-label="Bottom navigation" style="grid-template-columns: repeat({{ bottom_cols }}, 1fr);">
+    {% for item in nav_data.bottom %}
+    <a href="{{ url_for(item.endpoint) }}"
+       class="bottom-nav__item"
+       {% if active_page == item.key %}aria-current="page"{% endif %}>
+      <svg class="icon icon--lg" aria-hidden="true"><use href="#icon-{{ item.icon }}"></use></svg>
+      <span>{{ item.short_label }}</span>
+    </a>
+    {% endfor %}
+    {% if nav_data.more %}
+    <button type="button"
+            class="bottom-nav__item"
+            id="more-nav-btn"
+            aria-haspopup="dialog"
+            aria-expanded="false"
+            aria-controls="more-sheet">
+      <svg class="icon icon--lg" aria-hidden="true"><use href="#icon-more"></use></svg>
+      <span>More</span>
+    </button>
+    {% endif %}
+  </nav>
+  {% endif %}
 
-        let sidebarTimer = null;
+  {% if nav_data.more %}
+  <div id="more-sheet-backdrop" class="more-sheet-backdrop" data-open="false"></div>
+  <div id="more-sheet" class="more-sheet" data-open="false" role="dialog" aria-modal="true" aria-label="More pages">
+    <div class="more-sheet__grab" aria-hidden="true"></div>
+    {% for item in nav_data.more %}
+    <a href="{{ url_for(item.endpoint) }}" class="more-sheet__item">
+      <svg class="icon" aria-hidden="true"><use href="#icon-{{ item.icon }}"></use></svg>
+      <span class="more-sheet__item__label">{{ item.label }}</span>
+      <svg class="icon" aria-hidden="true"><use href="#icon-chevron-right"></use></svg>
+    </a>
+    {% endfor %}
+    <div class="more-sheet__foot">
+      <a href="{{ url_for('settings_page') }}" class="more-sheet__item">
+        <svg class="icon" aria-hidden="true"><use href="#icon-settings"></use></svg>
+        <span class="more-sheet__item__label">Settings</span>
+        <svg class="icon" aria-hidden="true"><use href="#icon-chevron-right"></use></svg>
+      </a>
+      <form method="POST" action="{{ url_for('logout') }}">
+        <button type="submit" class="more-sheet__item">
+          <svg class="icon" aria-hidden="true"><use href="#icon-log-out"></use></svg>
+          <span class="more-sheet__item__label">Log out</span>
+        </button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
 
-        function showSidebar() {
-            clearTimeout(sidebarTimer);
-            document.body.classList.add('sidebar-visible');
-        }
+  {% else %}
+  <main id="main-content">
+    {{ self.content() }}
+  </main>
+  {% endif %}
 
-        function hideSidebar(delay = 180) {
-            clearTimeout(sidebarTimer);
-            if (delay === 0) {
-                document.body.classList.remove('sidebar-visible');
-            } else {
-                sidebarTimer = setTimeout(function() {
-                    document.body.classList.remove('sidebar-visible');
-                }, delay);
-            }
-        }
-
-        function toggleSidebar() {
-            if (document.body.classList.contains('sidebar-visible')) {
-                hideSidebar(0);
-            } else {
-                showSidebar();
-            }
-        }
-
-        document.addEventListener('DOMContentLoaded', function() {
-            const sidebar = document.querySelector('.sidebar');
-            const toggleBtn = document.getElementById('sidebar-toggle-btn');
-            const backdrop = document.getElementById('sidebar-backdrop');
-
-            // Hovering over hamburger button reveals sidebar
-            if (toggleBtn) {
-                toggleBtn.addEventListener('mouseenter', showSidebar);
-                toggleBtn.addEventListener('mouseleave', function() {
-                    hideSidebar(220);
-                });
-            }
-
-            // Hovering inside sidebar keeps it visible; leaving hides it
-            if (sidebar) {
-                sidebar.addEventListener('mouseenter', showSidebar);
-                sidebar.addEventListener('mouseleave', function() {
-                    hideSidebar(180);
-                });
-            }
-
-            // Clicking outside backdrop closes sidebar immediately
-            if (backdrop) {
-                backdrop.addEventListener('click', function() {
-                    hideSidebar(0);
-                });
-            }
-
-            // Clicking any link in sidebar closes it
-            document.querySelectorAll('.sidebar .nav-link, .sidebar a').forEach(function(link) {
-                link.addEventListener('click', function() {
-                    hideSidebar(0);
-                });
-            });
-
-            // Auto-dismiss alert notification banners (e.g. login confirmation banner) after 3 seconds
-            const alerts = document.querySelectorAll('.alert');
-            alerts.forEach(function(alertEl) {
-                setTimeout(function() {
-                    alertEl.classList.add('fade-out');
-                    setTimeout(function() {
-                        if (alertEl.parentNode) {
-                            alertEl.remove();
-                        }
-                    }, 500);
-                }, 3000);
-            });
-        });
-    </script>
-    {% block extra_scripts %}{% endblock %}
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  {% block extra_scripts %}{% endblock %}
 </body>
 </html>

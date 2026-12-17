@@ -88,6 +88,7 @@ from src.auth import (
     get_deleted_student_records,
 )
 from src.scopes import scope_for
+from src.nav import get_nav_for_user
 from src.cli import create_developer_cmd
 from src import devtools
 from src import backup
@@ -329,21 +330,70 @@ def _no_store_pages(response):
 
 @app.context_processor
 def inject_global_vars():
-    """Inject background system state into all templates."""
+    """Inject background system state and navigation context into all templates."""
+    from datetime import datetime as _dt
     db_stats, ollama_ok, available_models = _cached_system_status()
     open_tickets_count = 0
+    effective_role = None
+    nav_data = {"sidebar": [], "bottom": [], "more": [], "help": None}
+    display_user_name = ""
+    first_name = ""
+    user_initials = "CA"
+    role_display = ""
+
+    now = _dt.now()
+    hour = now.hour
+    greeting_text = "Good morning" if hour < 12 else ("Good afternoon" if hour < 17 else "Good evening")
+    today_str = now.strftime("%A, %d %B %Y")
+    fy_start = now.year if now.month >= 6 else now.year - 1
+    placement_year = f"{fy_start}\u2013{str(fy_start + 1)[-2:]}"
+
     if current_user.is_authenticated:
+        view_as = session.get("view_as")
+        if current_user.role == "developer" and view_as:
+            effective_role = view_as.get("role", current_user.role)
+            display_user_name = view_as.get("username") or current_user.username
+        else:
+            effective_role = current_user.role
+            display_user_name = current_user.username
+
+        first_name = display_user_name.split("_")[0].split()[0].capitalize()
+        parts = [p for p in display_user_name.replace("_", " ").split() if p]
+        if len(parts) >= 2:
+            user_initials = (parts[0][0] + parts[1][0]).upper()
+        elif parts:
+            user_initials = parts[0][:2].upper()
+
+        role_labels = {
+            "student": "Student",
+            "placement": "Placement officer",
+            "developer": "Developer",
+        }
+        role_display = role_labels.get(effective_role, (effective_role or "").capitalize())
+        nav_data = get_nav_for_user(current_user, effective_role)
+
         try:
             stats_dict = get_ticket_stats(current_user)
             open_tickets_count = stats_dict.get('open', 0)
         except Exception:
             open_tickets_count = 0
+
     return {
         "db_stats": db_stats,
         "ollama_ok": ollama_ok,
         "available_models": available_models,
         "embedding_model": EMBEDDING_MODEL_NAME,
-        "open_tickets_count": open_tickets_count
+        "open_tickets_count": open_tickets_count,
+        "nav_data": nav_data,
+        "effective_role": effective_role,
+        "today_str": today_str,
+        "greeting_text": greeting_text,
+        "first_name": first_name,
+        "display_user_name": display_user_name,
+        "user_initials": user_initials,
+        "role_display": role_display,
+        "placement_year": placement_year,
+        "hide_shell": False,
     }
 
 
@@ -764,18 +814,32 @@ def dev_dashboard():
 @app.route('/dev/users', methods=['GET'])
 @permission_required('users.set_role')
 def dev_users_page():
-    """Developer user & role authority view: username, role, active and last login only."""
+    """Staff accounts only (username, role, active, last login). Student accounts are the
+    placement office's: the developer sees how many there are, never who they are."""
     conn = get_db_connection()
     cur = conn.cursor()
     cur.execute("""
         SELECT u.id, u.username, u.role, u.active,
                (SELECT MAX(a.timestamp) FROM audit_logs a
                  WHERE a.action = 'login' AND a.actor_user_id = u.id) AS last_login
-        FROM users u ORDER BY u.id DESC
+        FROM users u WHERE u.role IN ('placement', 'developer') ORDER BY u.id DESC
     """)
     users = [dict(r) for r in cur.fetchall()]
+    cur.execute("SELECT COUNT(*), SUM(CASE WHEN active = 1 THEN 1 ELSE 0 END) FROM users WHERE role = 'student'")
+    total, active = cur.fetchone()
     conn.close()
-    return render_template('dev/users.html', users=users, active_page='dev_users')
+    return render_template('dev/users.html', users=users, student_accounts=total or 0,
+                           student_active=active or 0, active_page='dev_users')
+
+
+def _staff_target(user_id) -> bool:
+    """True when the account exists and is a staff (placement/developer) account."""
+    conn = get_db_connection()
+    try:
+        row = conn.execute("SELECT role FROM users WHERE id = ?", (user_id,)).fetchone()
+    finally:
+        conn.close()
+    return bool(row) and row["role"] in ("placement", "developer")
 
 
 @app.route('/dev/users/create_placement', methods=['POST'])
@@ -812,6 +876,9 @@ def dev_update_user_role():
     """Promote or demote user roles while guaranteeing the last developer cannot be demoted."""
     user_id = request.form.get('user_id')
     new_role = request.form.get('new_role')
+    if not _staff_target(user_id) or new_role not in ("placement", "developer"):
+        flash("Developers manage staff accounts only; student accounts belong to the placement office.", "danger")
+        return redirect(url_for('dev_users_page'))
     ok, msg = set_user_role(user_id, new_role)
     if ok:
         log_audit_event(
@@ -836,6 +903,9 @@ def dev_toggle_user_status():
     """Toggle user active status while guaranteeing the last developer cannot be disabled."""
     user_id = request.form.get('user_id')
     active = request.form.get('active') == '1'
+    if not _staff_target(user_id):
+        flash("Developers manage staff accounts only; student accounts belong to the placement office.", "danger")
+        return redirect(url_for('dev_users_page'))
     ok, msg = set_user_active_status(user_id, active)
     if ok:
         status_name = "enabled" if active else "disabled"
@@ -1277,6 +1347,28 @@ def view_document_file(filename):
             abort(403)
 
     return send_from_directory(str(Path(DOCUMENTS_DIR).resolve()), filename)
+
+
+@app.route('/drives', methods=['GET'])
+@permission_required('query.own_record')
+def drives_page():
+    """Student drives page: every drive this year and how the student matches."""
+    from src import matcher
+    scope = scope_for(current_user)
+    student_id = scope.bound_student_id()
+    rows = []
+    error = None
+    if student_id:
+        try:
+            data = matcher.Data()
+            rows = matcher.eligible_drives(student_id, data)
+        except matcher.MatchDataMissing:
+            rows = []
+        except KeyError:
+            rows = []
+        except Exception as e:
+            error = str(e)
+    return render_template('drives.html', drives=rows, student_id=student_id, error=error, active_page='drives')
 
 
 @app.route('/profile', methods=['GET'])
