@@ -27,7 +27,7 @@
   {% set is_dev_home = current_user.is_authenticated and effective_role == 'developer' %}
   {% set home_endpoint = 'dev_dashboard' if is_dev_home else 'index' %}
 
-  {% if current_user.is_authenticated and not hide_shell %}
+  {% if current_user.is_authenticated and not hide_shell and not current_user.must_change_password %}
   <div class="shell">
     <aside class="sidebar" aria-label="Sidebar">
       <a href="{{ url_for(home_endpoint) }}" class="brand">

@@ -570,6 +570,15 @@ button, input, select, textarea {
   gap: var(--s-5);
 }
 
+.card--narrow {
+  max-width: 560px;
+}
+
+.card--center {
+  max-width: 520px;
+  margin: 0 auto;
+}
+
 .card--table {
   padding: 0;
   overflow: hidden;
