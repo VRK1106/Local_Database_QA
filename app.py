@@ -1348,16 +1348,20 @@ def index():
         conn = get_db_connection()
         cur = conn.cursor()
         cur.execute(
-            """SELECT query_text, timestamp, status FROM audit_logs
-               WHERE actor_user_id = ? AND action = 'query' AND query_text IS NOT NULL AND query_text != ''
+            """SELECT COALESCE(NULLIF(query_text, ''), detail) AS query_text, timestamp, status
+               FROM audit_logs
+               WHERE actor_user_id = ? AND action IN ('query', 'stream_query')
+                 AND COALESCE(NULLIF(query_text, ''), NULLIF(detail, '')) IS NOT NULL
                ORDER BY id DESC LIMIT 5""",
             (current_user.id,),
         )
         recent_questions = [dict(r) for r in cur.fetchall()]
         cur.execute(
-            """SELECT query_text, COUNT(*) AS cnt FROM audit_logs
-               WHERE action = 'query' AND query_text IS NOT NULL AND query_text != ''
-               GROUP BY query_text ORDER BY cnt DESC LIMIT 3"""
+            """SELECT COALESCE(NULLIF(query_text, ''), detail) AS query_text, COUNT(*) AS cnt
+               FROM audit_logs
+               WHERE action IN ('query', 'stream_query')
+                 AND COALESCE(NULLIF(query_text, ''), NULLIF(detail, '')) IS NOT NULL
+               GROUP BY COALESCE(NULLIF(query_text, ''), detail) ORDER BY cnt DESC LIMIT 3"""
         )
         top_q = [r["query_text"] for r in cur.fetchall() if r["query_text"]]
         if len(top_q) >= 3:
@@ -1458,19 +1462,82 @@ def documents_page():
 @app.route('/documents/view/<path:filename>', methods=['GET'])
 @login_required
 def view_document_file(filename):
-    """Serve or view an uploaded document file honoring visibility scope."""
+    """View a document in-browser first; download only via ?download=1."""
     doc_path = Path(DOCUMENTS_DIR) / filename
     if not doc_path.exists() or not doc_path.is_file():
         abort(404)
 
-    # Check permission for internal documents
     if not has_permission(current_user, 'docs.inspect'):
         db_st = stats()
         doc_info = next((d for d in (db_st.get("source_details") or []) if d.get("name") == filename), None)
         if not doc_info or doc_info.get("visibility") != "public":
             abort(403)
 
-    return send_from_directory(str(Path(DOCUMENTS_DIR).resolve()), filename)
+    if request.args.get('download') == '1':
+        return send_from_directory(str(Path(DOCUMENTS_DIR).resolve()), filename, as_attachment=True)
+    if request.args.get('raw') == '1':
+        return send_from_directory(str(Path(DOCUMENTS_DIR).resolve()), filename, as_attachment=False)
+
+    ext = doc_path.suffix.lower()
+    kind = _doc_kind(filename)
+    title = _clean_doc_title(filename) if not has_permission(current_user, 'docs.inspect') else filename
+    preview_mode = 'text'
+    text_body = ''
+    table_headers = []
+    table_rows = []
+
+    try:
+        if ext == '.pdf':
+            preview_mode = 'pdf'
+        elif ext == '.csv':
+            import csv
+            preview_mode = 'table'
+            with doc_path.open('r', encoding='utf-8', errors='replace', newline='') as f:
+                reader = list(csv.reader(f))
+            if reader:
+                table_headers = reader[0]
+                table_rows = reader[1:]
+        elif ext in ('.xlsx', '.xls'):
+            import openpyxl
+            preview_mode = 'table'
+            wb = openpyxl.load_workbook(doc_path, read_only=True, data_only=True)
+            ws = wb.active
+            rows_iter = ws.iter_rows(values_only=True)
+            first = next(rows_iter, None)
+            if first:
+                table_headers = [str(c or '') for c in first]
+                for row in rows_iter:
+                    table_rows.append([str(c if c is not None else '') for c in row])
+                    if len(table_rows) >= 500:
+                        break
+            wb.close()
+        elif ext == '.docx':
+            import docx
+            preview_mode = 'text'
+            d = docx.Document(str(doc_path))
+            text_body = '\n\n'.join(p.text for p in d.paragraphs if p.text.strip())
+        elif ext == '.md':
+            preview_mode = 'markdown'
+            text_body = doc_path.read_text(encoding='utf-8', errors='replace')
+        else:
+            preview_mode = 'text'
+            text_body = doc_path.read_text(encoding='utf-8', errors='replace')
+    except Exception as e:
+        preview_mode = 'text'
+        text_body = f"Could not preview file: {e}"
+
+    return render_template(
+        'doc_view.html',
+        filename=filename,
+        title=title,
+        kind=kind,
+        preview_mode=preview_mode,
+        text_body=text_body,
+        table_headers=table_headers,
+        table_rows=table_rows,
+        hide_shell=False,
+        active_page='documents',
+    )
 
 
 @app.route('/drives', methods=['GET'])

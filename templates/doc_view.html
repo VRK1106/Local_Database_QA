@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} — Campus Answers{% endblock %}
+{% block page_title %}{{ title }}{% endblock %}
+{% block page_sub %}{{ kind }} document{% endblock %}
+
+{% block content %}
+{% if preview_mode == 'table' %}
+<section class="card card--table">
+  <div class="card__head">
+    <span class="badge">{{ kind }}</span>
+    <a href="{{ url_for('view_document_file', filename=filename, download=1) }}" class="btn btn--primary btn--small">
+      <svg class="icon" aria-hidden="true"><use href="#icon-download"></use></svg>
+      <span>Download</span>
+    </a>
+  </div>
+  {% if table_headers %}
+  <div class="table-wrap table-wrap--scroll">
+    <table class="table" data-page-size="25">
+      <thead>
+        <tr>
+          {% for h in table_headers %}
+          <th scope="col">{{ h }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in table_rows %}
+        <tr>
+          {% for cell in row %}
+          <td>{{ cell }}</td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p class="empty-state__title">This sheet is empty</p>
+  </div>
+  {% endif %}
+</section>
+{% else %}
+<section class="card">
+  <div class="card__head">
+    <span class="badge">{{ kind }}</span>
+    <a href="{{ url_for('view_document_file', filename=filename, download=1) }}" class="btn btn--primary btn--small">
+      <svg class="icon" aria-hidden="true"><use href="#icon-download"></use></svg>
+      <span>Download</span>
+    </a>
+  </div>
+
+  {% if preview_mode == 'pdf' %}
+  <iframe class="doc-viewer-frame" src="{{ url_for('view_document_file', filename=filename, raw=1) }}" title="{{ title }}"></iframe>
+  {% elif preview_mode == 'markdown' %}
+  <div id="doc-md-body" class="answer-body"></div>
+  <script id="doc-md-raw" type="application/json">{{ text_body|tojson }}</script>
+  {% else %}
+  <div class="doc-prose">{{ text_body }}</div>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{% if preview_mode == 'markdown' %}
+<script>
+(function () {
+  var rawEl = document.getElementById('doc-md-raw');
+  var outEl = document.getElementById('doc-md-body');
+  if (!rawEl || !outEl) return;
+  try {
+    var txt = JSON.parse(rawEl.textContent || '""');
+    outEl.innerHTML = window.SafeHtml ? window.SafeHtml.renderMarkdown(txt) : txt;
+  } catch (e) {}
+})();
+</script>
+{% endif %}
+{% endblock %}

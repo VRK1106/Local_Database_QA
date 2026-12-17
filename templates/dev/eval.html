@@ -131,9 +131,12 @@
         c.classList.toggle('is-selected', on);
         c.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
+      var tbl = document.getElementById('eval-table');
       document.querySelectorAll('#eval-table tbody tr').forEach(function (tr) {
-        tr.hidden = (val === 'fail' && tr.getAttribute('data-pass') === '1');
+        var show = !(val === 'fail' && tr.getAttribute('data-pass') === '1');
+        tr.setAttribute('data-filter-hidden', show ? 'false' : 'true');
       });
+      if (window.refreshTablePagination) window.refreshTablePagination(tbl);
     });
   });
 })();

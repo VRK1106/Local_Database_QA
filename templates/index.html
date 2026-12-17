@@ -17,7 +17,7 @@
     {% endif %}
   </h2>
 
-  <form id="qa-form" class="input-group" onsubmit="event.preventDefault(); startStreamingQuery();">
+  <form id="qa-form" class="input-group">
     <label for="query-input" class="sr-only">Ask a question</label>
     <input id="query-input"
            name="query"
@@ -27,7 +27,6 @@
            placeholder="{% if is_officer %}For example: how many CSE students have no backlogs?{% else %}For example: am I eligible for the Infosys drive?{% endif %}"
            autocomplete="off">
     <button type="submit" id="submit-btn" class="btn btn--primary">
-      <span id="btn-icon" aria-hidden="true"></span>
       <span id="btn-text">Ask</span>
     </button>
 
@@ -39,14 +38,14 @@
 
   {% if is_officer %}
   <div class="tabs" role="tablist" aria-label="Question mode">
-    <button type="button" class="tabs__btn mode-btn" role="tab" aria-selected="{{ 'true' if (mode or 'rag') == 'rag' else 'false' }}" onclick="selectMode('rag', event)">Ask</button>
-    <button type="button" class="tabs__btn mode-btn" role="tab" aria-selected="{{ 'true' if mode == 'fact_check' else 'false' }}" onclick="selectMode('fact_check', event)">Check a claim</button>
-    <button type="button" class="tabs__btn mode-btn" role="tab" aria-selected="{{ 'true' if mode == 'search_only' else 'false' }}" onclick="selectMode('search_only', event)">Search only</button>
+    <button type="button" class="tabs__btn mode-btn" role="tab" aria-selected="{{ 'true' if (mode or 'rag') == 'rag' else 'false' }}" onclick="setMode('rag', event)">Ask</button>
+    <button type="button" class="tabs__btn mode-btn" role="tab" aria-selected="{{ 'true' if mode == 'fact_check' else 'false' }}" onclick="setMode('fact_check', event)">Check a claim</button>
+    <button type="button" class="tabs__btn mode-btn" role="tab" aria-selected="{{ 'true' if mode == 'search_only' else 'false' }}" onclick="setMode('search_only', event)">Search only</button>
   </div>
   {% else %}
   <div class="hero__chips">
     {% for chip_q in suggestion_chips[:3] %}
-    <button type="button" class="chip chip--on-royal" onclick="askSuggestion(this.dataset.q)" data-q="{{ chip_q }}">{{ chip_q }}</button>
+    <button type="button" class="chip chip--on-royal" onclick="applySuggestion(this.dataset.q)" data-q="{{ chip_q }}">{{ chip_q }}</button>
     {% endfor %}
   </div>
   {% endif %}
@@ -155,27 +154,35 @@
     <section id="answer-card" class="card" hidden aria-live="polite">
       <div class="card__head">
         <h2 id="answer-question" class="card__title"></h2>
-        <span id="answer-meta" class="card__meta"></span>
+        <div class="chip-row">
+          <span id="trust-badge-container"></span>
+          <span id="answer-meta" class="card__meta"></span>
+        </div>
       </div>
 
-      <div id="answer-steps" class="steps" hidden>
+      <div id="answer-steps" class="steps" hidden aria-live="polite">
         <div class="step" data-step="1"><div class="step__bar"></div><div class="step__label">Finding files</div></div>
         <div class="step" data-step="2"><div class="step__bar"></div><div class="step__label">Reading files</div></div>
         <div class="step" data-step="3"><div class="step__bar"></div><div class="step__label">Writing answer</div></div>
         <div class="step" data-step="4"><div class="step__bar"></div><div class="step__label">Checking facts</div></div>
       </div>
 
-      <div id="trust-badge-container"></div>
-      <div id="trust-panel"></div>
+      <div id="trust-panel" hidden></div>
 
       <div id="answer-text" class="answer-body"></div>
 
       <div id="citations-container" hidden>
         <div class="card__head">
           <h3 class="field__label">Sources (<span id="citation-count">0</span>)</h3>
+          <button type="button" id="show-all-sources-btn" class="btn btn--ghost btn--small" hidden>Show all</button>
         </div>
         <ul id="citation-list" class="sources-list"></ul>
-        <div id="citation-sql" hidden><code></code></div>
+        {% if is_officer %}
+        <div>
+          <button type="button" id="toggle-sql-btn" class="btn btn--ghost btn--small" hidden>Show the query</button>
+          <pre id="citation-sql" class="sql-preview mono" hidden><code></code></pre>
+        </div>
+        {% endif %}
       </div>
 
       <div class="card__foot">
@@ -252,7 +259,7 @@
   </aside>
 </div>
 
-<section class="card card--table">
+<section class="card card--table" id="recent-questions-card">
   <div class="card__head">
     <h2 class="card__title">{{ 'Recent questions' if is_officer else 'Your recent questions' }}</h2>
   </div>
@@ -267,10 +274,10 @@
           <th scope="col">Status</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody id="recent-questions-body">
         {% for q in recent_questions %}
-        <tr class="table__row-link" onclick="askSuggestion(this.dataset.q)" data-q="{{ q.query_text }}">
-          <th scope="row"><a href="#query-input" onclick="event.preventDefault(); askSuggestion('{{ q.query_text|e }}')">{{ q.query_text }}</a></th>
+        <tr class="table__row-link" onclick="applySuggestion(this.dataset.q)" data-q="{{ q.query_text }}">
+          <th scope="row"><a href="#query-input" onclick="event.preventDefault(); applySuggestion('{{ q.query_text|e }}')">{{ q.query_text }}</a></th>
           <td data-label="Answered by">Your files</td>
           <td data-label="Time" class="tabular">{{ (q.timestamp or '')[:16] }}</td>
           <td data-label="Status">
@@ -296,15 +303,12 @@
 
 <script id="page-config" type="application/json">
 {
-  "autoAsk": {{ (query != '')|tojson }},
+  "autoQuery": {{ (query != '')|tojson }},
   "selectedMode": {{ (mode or 'rag')|tojson }},
+  "defaultModel": {{ selected_model|tojson }},
+  "username": {{ display_user_name|tojson }},
   "ollamaOk": {{ ollama_ok|tojson }},
-  "isPlacement": {{ is_officer|tojson }},
-  "urls": {
-    "streamQuery": {{ url_for('api_stream_query')|tojson }},
-    "verifyTrust": {{ url_for('api_verify_trust')|tojson }},
-    "transcribe": {{ url_for('api_transcribe')|tojson }}
-  }
+  "isStudent": {{ (not is_officer)|tojson }}
 }
 </script>
 {% endblock %}
@@ -313,28 +317,7 @@
 <script src="{{ url_for('static', filename='js/trust.js') }}"></script>
 <script src="{{ url_for('static', filename='js/query.js') }}"></script>
 <script>
-function askSuggestion(text) {
-  var inp = document.getElementById('query-input');
-  var emptyCard = document.getElementById('answer-empty-card');
-  var answerCard = document.getElementById('answer-card');
-  if (inp) {
-    inp.value = text;
-    if (emptyCard) emptyCard.hidden = true;
-    if (answerCard) answerCard.hidden = false;
-    if (typeof startStreamingQuery === 'function') startStreamingQuery();
-  }
-}
-
 (function () {
-  var form = document.getElementById('qa-form');
-  if (form) {
-    form.addEventListener('submit', function () {
-      var emptyCard = document.getElementById('answer-empty-card');
-      var answerCard = document.getElementById('answer-card');
-      if (emptyCard) emptyCard.hidden = true;
-      if (answerCard) answerCard.hidden = false;
-    });
-  }
   var copyBtn = document.getElementById('copy-answer-btn');
   if (copyBtn) {
     copyBtn.addEventListener('click', function () {

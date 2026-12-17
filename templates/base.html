@@ -43,7 +43,7 @@
           <li>
             <a href="{{ url_for(item.endpoint) }}"
                class="nav-item{% if item.danger %} nav-item--danger{% endif %}"
-               {% if active_page == item.key %}aria-current="page"{% endif %}>
+               {% if active_page == item.key or request.endpoint == item.endpoint %}aria-current="page"{% endif %}>
               <svg class="icon" aria-hidden="true"><use href="#icon-{{ item.icon }}"></use></svg>
               <span class="nav-item__label">{{ item.label }}</span>
               {% if item.badge == 'tickets' and open_tickets_count > 0 %}
@@ -202,7 +202,7 @@
 
       {% with messages = get_flashed_messages(with_categories=true) %}
         {% if messages %}
-        <div class="page-stack" aria-live="polite">
+        <div class="page-stack flash-stack" aria-live="polite">
           {% for category, message in messages %}
             {% set kind = 'ok' if category == 'success' else ('warn' if category == 'warning' else ('bad' if category in ('error', 'danger') else 'info')) %}
             {% set icon_name = 'check-circle' if kind == 'ok' else ('alert-triangle' if kind == 'warn' else ('x-circle' if kind == 'bad' else 'info')) %}
@@ -234,7 +234,7 @@
     {% for item in nav_data.bottom %}
     <a href="{{ url_for(item.endpoint) }}"
        class="bottom-nav__item"
-       {% if active_page == item.key %}aria-current="page"{% endif %}>
+       {% if active_page == item.key or request.endpoint == item.endpoint %}aria-current="page"{% endif %}>
       <svg class="icon icon--lg" aria-hidden="true"><use href="#icon-{{ item.icon }}"></use></svg>
       <span>{{ item.short_label }}</span>
     </a>

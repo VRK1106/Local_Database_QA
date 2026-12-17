@@ -235,6 +235,7 @@
   function applyFilters() {
     var q = (searchEl.value || '').trim().toLowerCase();
     var dept = (deptEl.value || '').toLowerCase();
+    var tbl = document.getElementById('students-table');
     document.querySelectorAll('#students-table tbody tr').forEach(function (tr) {
       var matchQ = !q || (tr.getAttribute('data-search') || '').indexOf(q) !== -1;
       var matchD = !dept || tr.getAttribute('data-dept') === dept;
@@ -244,8 +245,9 @@
         || (activeFilter === 'placed' && placed)
         || (activeFilter === 'not_placed' && !placed)
         || (activeFilter === 'backlogs' && backlogs);
-      tr.hidden = !(matchQ && matchD && matchF);
+      tr.setAttribute('data-filter-hidden', (matchQ && matchD && matchF) ? 'false' : 'true');
     });
+    if (window.refreshTablePagination) window.refreshTablePagination(tbl);
   }
 
   if (searchEl) searchEl.addEventListener('input', applyFilters);

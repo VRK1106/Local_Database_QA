@@ -92,11 +92,13 @@
 
   function apply() {
     var u = (userIn.value || '').trim().toLowerCase();
+    var tbl = document.getElementById('dev-logs-table');
     document.querySelectorAll('#dev-logs-table tbody tr').forEach(function (tr) {
       var ml = (level === 'all' || tr.getAttribute('data-level') === level);
       var mu = (!u || (tr.getAttribute('data-user') || '').indexOf(u) !== -1);
-      tr.hidden = !(ml && mu);
+      tr.setAttribute('data-filter-hidden', (ml && mu) ? 'false' : 'true');
     });
+    if (window.refreshTablePagination) window.refreshTablePagination(tbl);
   }
 
   chips.forEach(function (chip) {

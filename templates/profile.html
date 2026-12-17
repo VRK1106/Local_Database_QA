@@ -5,14 +5,47 @@
 {% block page_sub %}What the placement office has on record for you.{% endblock %}
 
 {% block content %}
+{% set fmap = {} %}
+{% for f in student_fields %}
+  {% set _ = fmap.update({f.key: f}) %}
+{% endfor %}
+
 <div class="main-row">
   <div class="main-row__primary">
     <section class="card">
       <div class="card__head">
         <h2 class="card__title">Record</h2>
+        {% if fmap.get('placement_status') %}
+        {% set pval = fmap['placement_status'].value %}
+        <span class="badge {{ 'badge--ok' if pval.startswith('Placed') else 'badge--neutral' }}">{{ pval }}</span>
+        {% endif %}
       </div>
 
       {% if student_record %}
+      <div class="profile-header">
+        <span class="avatar avatar--lg" aria-hidden="true">{{ ((fmap.get('name', {}).get('value') or display_user_name)[:2])|upper }}</span>
+        <div class="profile-header__info">
+          <div class="profile-header__name">{{ fmap.get('name', {}).get('value', 'Not added') }}</div>
+          <div class="profile-header__sub">
+            {{ fmap.get('student_id', {}).get('value', 'Not added') }} ·
+            {{ fmap.get('specialization', {}).get('value', 'Not added') }} ·
+            Batch {{ fmap.get('batch', {}).get('value', 'Not added') }}
+          </div>
+        </div>
+      </div>
+
+      <div class="metric-grid" aria-label="Academic summary">
+        {% for key in ('cgpa', 'backlogs', 'attendance', 'tenth_mark', 'twelfth_mark') %}
+        {% set item = fmap.get(key) %}
+        {% if item %}
+        <div class="metric-tile">
+          <span class="metric-tile__label">{{ item.label }}</span>
+          <span class="metric-tile__val{% if item.missing %} text-muted{% endif %}">{{ item.value }}</span>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+
       <dl class="detail-list">
         {% for f in student_fields %}
         <div class="detail-list__item">
@@ -31,7 +64,7 @@
 
       {% if current_user.role == 'student' and not session.get('view_as') %}
       <div class="card__foot">
-        <a href="{{ url_for('download_my_data') }}" class="card__link">Download my data</a>
+        <a href="{{ url_for('download_my_data') }}" class="btn btn--secondary btn--small">Download my data</a>
       </div>
       {% endif %}
     </section>
@@ -42,6 +75,7 @@
       <div class="card__head">
         <h2 class="card__title">Report a mistake</h2>
       </div>
+      <p class="card__meta">Raise a ticket if anything in your record is wrong.</p>
 
       <form method="POST" action="{{ url_for('create_ticket_route') }}" class="form-grid form-grid--single" aria-label="Raise a ticket">
         <input type="hidden" name="category" value="personal_info">

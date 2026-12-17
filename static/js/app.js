@@ -123,12 +123,100 @@
     }
   });
 
-  // Auto-hide success flash banners after 6 seconds
+  // Smoothly auto-hide success flash banners after 3 seconds
   document.querySelectorAll('[data-flash="success"]').forEach(function (el) {
     setTimeout(function () {
-      if (el.parentNode) el.remove();
-    }, 6000);
+      if (!el.parentNode) return;
+      el.classList.add('is-hiding');
+      setTimeout(function () {
+        var stack = el.parentNode;
+        if (el.parentNode) el.remove();
+        if (stack && !stack.children.length && stack.classList.contains('flash-stack')) {
+          stack.remove();
+        }
+      }, 260);
+    }, 3000);
   });
+
+  // Table pagination (25 rows per page)
+  function initTablePagination(table) {
+    var pageSize = parseInt(table.getAttribute('data-page-size') || '25', 10);
+    var tbody = table.tBodies[0];
+    if (!tbody) return;
+    var card = table.closest('.card--table');
+    if (!card) return;
+
+    var pager = card.querySelector('.pager');
+    if (!pager) {
+      pager = document.createElement('div');
+      pager.className = 'pager';
+      pager.innerHTML =
+        '<span class="card__meta pager__info"></span>' +
+        '<div class="chip-row">' +
+          '<button type="button" class="btn btn--secondary btn--small pager__prev">Previous</button>' +
+          '<button type="button" class="btn btn--secondary btn--small pager__next">Next</button>' +
+        '</div>';
+      card.appendChild(pager);
+    }
+
+    var currentPage = 1;
+    var infoEl = pager.querySelector('.pager__info');
+    var prevBtn = pager.querySelector('.pager__prev');
+    var nextBtn = pager.querySelector('.pager__next');
+
+    function render(resetPage) {
+      if (resetPage) currentPage = 1;
+      var allRows = Array.from(tbody.rows);
+      var activeRows = allRows.filter(function (r) {
+        return r.getAttribute('data-filter-hidden') !== 'true';
+      });
+      var total = activeRows.length;
+      if (total <= pageSize) {
+        pager.hidden = true;
+        allRows.forEach(function (r) {
+          r.hidden = (r.getAttribute('data-filter-hidden') === 'true');
+        });
+        return;
+      }
+      var maxPage = Math.max(1, Math.ceil(total / pageSize));
+      if (currentPage > maxPage) currentPage = maxPage;
+      var start = (currentPage - 1) * pageSize;
+      var end = Math.min(start + pageSize, total);
+
+      allRows.forEach(function (r) { r.hidden = true; });
+      for (var i = start; i < end; i++) {
+        activeRows[i].hidden = false;
+      }
+
+      pager.hidden = false;
+      infoEl.textContent = 'Showing ' + (start + 1) + '\u2013' + end + ' of ' + total;
+      prevBtn.disabled = currentPage <= 1;
+      nextBtn.disabled = currentPage >= maxPage;
+    }
+
+    prevBtn.addEventListener('click', function () {
+      if (currentPage > 1) { currentPage--; render(false); }
+    });
+    nextBtn.addEventListener('click', function () {
+      currentPage++;
+      render(false);
+    });
+
+    table._refreshPagination = render;
+    render(true);
+  }
+
+  document.querySelectorAll('.card--table table').forEach(function (t) {
+    if (!t.classList.contains('table--plain')) {
+      initTablePagination(t);
+    }
+  });
+
+  window.refreshTablePagination = function (tableEl) {
+    if (tableEl && typeof tableEl._refreshPagination === 'function') {
+      tableEl._refreshPagination(true);
+    }
+  };
 
   // Dialog open/close helpers
   document.addEventListener('click', function (e) {

@@ -157,13 +157,16 @@
 <script>
 (function () {
   var input = document.getElementById('circular-search');
+  var tbl = document.getElementById('circulars-table');
   var rows = document.querySelectorAll('#circulars-table tbody tr');
   if (!input) return;
   input.addEventListener('input', function () {
     var q = (input.value || '').trim().toLowerCase();
     rows.forEach(function (r) {
-      r.hidden = q && (r.getAttribute('data-title') || '').indexOf(q) === -1;
+      var match = !q || (r.getAttribute('data-title') || '').indexOf(q) !== -1;
+      r.setAttribute('data-filter-hidden', match ? 'false' : 'true');
     });
+    if (window.refreshTablePagination) window.refreshTablePagination(tbl);
   });
 })();
 </script>

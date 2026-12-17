@@ -79,11 +79,13 @@
   function filter() {
     var u = (userIn.value || '').trim().toLowerCase();
     var a = (actSel.value || '').toLowerCase();
+    var tbl = document.getElementById('audit-table');
     document.querySelectorAll('#audit-table tbody tr').forEach(function (tr) {
       var mu = !u || (tr.getAttribute('data-user') || '').indexOf(u) !== -1;
       var ma = !a || (tr.getAttribute('data-action') || '').indexOf(a) !== -1;
-      tr.hidden = !(mu && ma);
+      tr.setAttribute('data-filter-hidden', (mu && ma) ? 'false' : 'true');
     });
+    if (window.refreshTablePagination) window.refreshTablePagination(tbl);
   }
   if (userIn) userIn.addEventListener('input', filter);
   if (actSel) actSel.addEventListener('change', filter);
