@@ -46,9 +46,9 @@
   </div>
   <div class="card-grid">
     {% for c in companies %}
-    <div class="inner-panel">
-      <div class="card__head">
-        <strong>{{ c }}</strong>
+    <div class="drive-tile">
+      <div class="drive-tile__name">{{ c }}</div>
+      <div>
         <a href="{{ url_for('matcher_page', company=c) }}" class="btn btn--secondary btn--small">Find students</a>
       </div>
     </div>

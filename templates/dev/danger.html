@@ -5,40 +5,76 @@
 {% block page_sub %}Wipes data. A backup is taken first.{% endblock %}
 
 {% block content %}
-<section class="card card--narrow">
-  <div class="banner banner--bad" role="alert">
-    <svg class="icon icon--lg" aria-hidden="true"><use href="#icon-alert-octagon"></use></svg>
-    <div class="banner__body">
-      <div class="banner__line">This deletes all documents, the index and imported records.</div>
-    </div>
+<div class="main-row">
+  <div class="main-row__primary">
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Reset database</h2>
+      </div>
+
+      <div class="banner banner--bad" role="alert">
+        <svg class="icon icon--lg" aria-hidden="true"><use href="#icon-alert-octagon"></use></svg>
+        <div class="banner__body">
+          <div class="banner__line">This deletes all documents, the search index, and imported student records.</div>
+        </div>
+      </div>
+
+      <form id="danger-reset-form" method="POST" action="{{ url_for('dev_reset_db') }}" class="form-grid form-grid--single">
+        <div class="field">
+          <label class="field__label" for="dz-password">Password <span class="field__req">(required)</span></label>
+          <div class="password-wrap">
+            <input id="dz-password" type="password" name="password" class="field__input" required autocomplete="current-password">
+            <button type="button" class="password-wrap__toggle" data-toggle-password="dz-password" aria-label="Show password" aria-pressed="false">
+              <svg class="icon" aria-hidden="true"><use href="#icon-eye"></use></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="dz-confirm">Type RESET to confirm <span class="field__req">(required)</span></label>
+          <input id="dz-confirm" type="text" name="confirm" class="field__input" required autocomplete="off">
+        </div>
+
+        <div class="field">
+          <label class="field__label" for="dz-reason">Reason <span class="field__req">(required)</span></label>
+          <textarea id="dz-reason" name="reason" class="field__textarea" minlength="10" placeholder="For example: clear test data before semester rollout" required></textarea>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn btn--danger" data-dialog-open="danger-confirm-dialog">Reset database</button>
+        </div>
+      </form>
+    </section>
   </div>
 
-  <form id="danger-reset-form" method="POST" action="{{ url_for('dev_reset_db') }}" class="form-grid form-grid--single">
-    <div class="field">
-      <label class="field__label" for="dz-password">Password</label>
-      <div class="password-wrap">
-        <input id="dz-password" type="password" name="password" class="field__input" required autocomplete="current-password">
-        <button type="button" class="password-wrap__toggle" data-toggle-password="dz-password" aria-label="Show password" aria-pressed="false">
-          <svg class="icon" aria-hidden="true"><use href="#icon-eye"></use></svg>
-        </button>
+  <aside class="main-row__side">
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Before you reset</h2>
       </div>
-    </div>
-
-    <div class="field">
-      <label class="field__label" for="dz-confirm">Type RESET to confirm</label>
-      <input id="dz-confirm" type="text" name="confirm" class="field__input" required autocomplete="off">
-    </div>
-
-    <div class="field">
-      <label class="field__label" for="dz-reason">Reason</label>
-      <textarea id="dz-reason" name="reason" class="field__textarea" minlength="10" placeholder="For example: clear test data before semester rollout" required></textarea>
-    </div>
-
-    <div class="form-actions">
-      <button type="button" class="btn btn--danger" data-dialog-open="danger-confirm-dialog">Reset database</button>
-    </div>
-  </form>
-</section>
+      <dl class="detail-list detail-list--single">
+        <div class="detail-list__item">
+          <dt class="detail-list__term">Indexed files</dt>
+          <dd class="detail-list__val tabular">{{ db_stats.sources }} files ({{ db_stats.total_chunks }} chunks)</dd>
+        </div>
+        <div class="detail-list__item">
+          <dt class="detail-list__term">Automatic safety backup</dt>
+          <dd class="detail-list__val">A snapshot is saved to Backups right before data is cleared.</dd>
+        </div>
+        <div class="detail-list__item">
+          <dt class="detail-list__term">Audit trail</dt>
+          <dd class="detail-list__val">Your username, reason, and timestamp are logged.</dd>
+        </div>
+      </dl>
+      <div class="card__foot">
+        <div class="chip-row">
+          <a href="{{ url_for('dev_backups_page') }}" class="btn btn--secondary btn--small">View backups</a>
+          <a href="{{ url_for('dev_index_page') }}" class="btn btn--ghost btn--small">Rebuild index instead</a>
+        </div>
+      </div>
+    </section>
+  </aside>
+</div>
 
 <dialog id="danger-confirm-dialog" class="dialog" aria-labelledby="dz-dlg-title">
   <div class="dialog__head">

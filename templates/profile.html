@@ -35,7 +35,7 @@
       </div>
 
       <div class="metric-grid" aria-label="Academic summary">
-        {% for key in ('cgpa', 'backlogs', 'attendance', 'tenth_mark', 'twelfth_mark') %}
+        {% for key in ('cgpa', 'backlogs', 'attendance', 'tenth_mark', 'twelfth_mark', 'batch') %}
         {% set item = fmap.get(key) %}
         {% if item %}
         <div class="metric-tile">
@@ -48,7 +48,7 @@
 
       <dl class="detail-list">
         {% for f in student_fields %}
-        {% if f.key not in ('cgpa', 'backlogs', 'attendance', 'tenth_mark', 'twelfth_mark') %}
+        {% if f.key not in ('cgpa', 'backlogs', 'attendance', 'tenth_mark', 'twelfth_mark', 'batch') %}
         <div class="detail-list__item">
           <dt class="detail-list__term">{{ f.label }}</dt>
           <dd class="detail-list__val{% if f.missing %} text-muted{% endif %}">{{ f.value }}</dd>

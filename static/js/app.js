@@ -134,7 +134,7 @@
         if (stack && !stack.children.length && stack.classList.contains('flash-stack')) {
           stack.remove();
         }
-      }, 260);
+      }, 310);
     }, 3000);
   });
 

@@ -616,7 +616,13 @@ button, input, select, textarea {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: var(--s-2);
+  gap: var(--s-3);
+}
+
+.card__head-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
 }
 
 .card__title {
@@ -1214,7 +1220,40 @@ button, input, select, textarea {
   gap: var(--s-3);
 }
 
+.inline-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--s-4);
+}
+
+.inline-form-row .field {
+  flex: 1 1 240px;
+  max-width: 380px;
+}
+
+.drive-tile {
+  border-radius: var(--r-panel);
+  padding: var(--s-4);
+  background: var(--royal-50);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.drive-tile__name {
+  font-size: var(--t-body);
+  font-weight: 700;
+  color: var(--ink);
+}
+
 /* 5.9 Banner */
+.flash-stack {
+  overflow: hidden;
+}
+
 .banner {
   display: flex;
   align-items: center;
@@ -1224,12 +1263,20 @@ button, input, select, textarea {
   border: 1px solid var(--line);
   background: var(--royal-50);
   color: var(--royal-700);
-  transition: opacity 250ms ease-out, transform 250ms ease-out;
+  overflow: hidden;
+  max-height: 220px;
+  transition: opacity 260ms ease-out, transform 260ms ease-out, max-height 300ms cubic-bezier(0.4, 0, 0.2, 1), padding 300ms cubic-bezier(0.4, 0, 0.2, 1), margin 300ms cubic-bezier(0.4, 0, 0.2, 1), border-width 300ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 .banner.is-hiding {
   opacity: 0;
-  transform: translateY(-4px);
+  transform: translateY(-6px);
+  max-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  margin-top: 0;
+  margin-bottom: 0;
+  border-width: 0;
 }
 
 .banner--ok {
@@ -1451,7 +1498,7 @@ button, input, select, textarea {
 
 .metric-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--s-3);
 }
 
@@ -1906,6 +1953,10 @@ dialog.dialog[open] {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .metric-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .topbar__sub,
   .pill--offline .pill__text,
   .user-chip__meta {
@@ -2131,6 +2182,21 @@ dialog.dialog[open] {
 }
 
 /* Motion */
+#main-content {
+  animation: pageIn 200ms ease-out;
+}
+
+@keyframes pageIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @keyframes popIn {
   from {
     opacity: 0;

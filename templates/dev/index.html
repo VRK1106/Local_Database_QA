@@ -7,9 +7,12 @@
 {% block content %}
 <section class="card card--table">
   <div class="card__head">
-    <h2 class="card__title">Documents ({{ overview.docs|length }})</h2>
+    <div class="card__head-title">
+      <h2 class="card__title">Documents ({{ overview.docs|length }})</h2>
+      <p class="card__meta">{{ overview.total_chunks }} chunks · Status: {{ job.state }}</p>
+    </div>
     <div class="chip-row">
-      <span class="card__meta">{{ overview.total_chunks }} chunks · {{ job.state }} · <a href="{{ url_for('dev_danger_page') }}">Danger Zone</a></span>
+      <a href="{{ url_for('dev_danger_page') }}" class="btn btn--secondary btn--small">Danger Zone</a>
       <button type="button" class="btn btn--primary btn--small" data-dialog-open="reindex-dialog" {% if job.state == 'running' %}disabled{% endif %}>Re-index all documents</button>
     </div>
   </div>

@@ -9,18 +9,64 @@
   <div class="main-row__primary">
     <section class="card">
       <div class="card__head">
-        <h2 class="card__title">Create backup</h2>
+        <div class="card__head-title">
+          <h2 class="card__title">Create backup</h2>
+          <p class="card__meta">Holds accounts, uploaded files, and the search index with a SHA-256 hash.</p>
+        </div>
       </div>
-      <p class="card__meta">Each backup holds accounts, uploaded files and the search index with a SHA-256 hash.</p>
-      <form method="POST" action="{{ url_for('dev_backup_create') }}" class="form-grid form-grid--single">
+      <form method="POST" action="{{ url_for('dev_backup_create') }}" class="inline-form-row">
         <div class="field">
           <label class="field__label" for="bk-reason">Reason</label>
           <input id="bk-reason" type="text" name="reason" class="field__input" placeholder="For example: before importing batch 2026" maxlength="80">
         </div>
-        <div class="form-actions">
-          <button type="submit" class="btn btn--primary">Create backup</button>
-        </div>
+        <button type="submit" class="btn btn--primary">Create backup</button>
       </form>
+    </section>
+
+    <section class="card card--table">
+      <div class="card__head">
+        <h2 class="card__title">Backups ({{ backups|length }})</h2>
+      </div>
+      {% if backups %}
+      <div class="table-wrap table-wrap--scroll">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">Time</th>
+              <th scope="col">File</th>
+              <th scope="col">Who</th>
+              <th scope="col">Reason</th>
+              <th scope="col" class="is-num">Size</th>
+              <th scope="col">Hash</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for b in backups %}
+            <tr>
+              <th scope="row" class="tabular">{{ (b.created_at or 'Not added')[:16] }}</th>
+              <td class="mono">{{ b.name }}</td>
+              <td>{{ b.who or 'Not added' }}</td>
+              <td>{{ b.reason or 'Not added' }}</td>
+              <td class="is-num tabular">{{ (b.size / 1024)|round(1) }} KB</td>
+              <td class="mono">
+                {% if b.hash_ok %}
+                <span class="badge badge--ok">OK</span>
+                {% else %}
+                <span class="badge badge--bad" title="{{ b.problems|join('; ') }}">FAILED</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <span class="empty-state__icon" aria-hidden="true"><svg class="icon icon--lg"><use href="#icon-hard-drive"></use></svg></span>
+        <p class="empty-state__title">No backups yet</p>
+        <p class="empty-state__line">Create your first backup above.</p>
+      </div>
+      {% endif %}
     </section>
   </div>
 
@@ -68,50 +114,4 @@
   </aside>
   {% endif %}
 </div>
-
-<section class="card card--table">
-  <div class="card__head">
-    <h2 class="card__title">Backups ({{ backups|length }})</h2>
-  </div>
-  {% if backups %}
-  <div class="table-wrap table-wrap--scroll">
-    <table class="table">
-      <thead>
-        <tr>
-          <th scope="col">Time</th>
-          <th scope="col">File</th>
-          <th scope="col">Who</th>
-          <th scope="col">Reason</th>
-          <th scope="col" class="is-num">Size</th>
-          <th scope="col">Hash</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for b in backups %}
-        <tr>
-          <th scope="row" class="tabular">{{ b.created_at or 'Not added' }}</th>
-          <td class="mono">{{ b.name }}</td>
-          <td>{{ b.who or 'Not added' }}</td>
-          <td>{{ b.reason or 'Not added' }}</td>
-          <td class="is-num tabular">{{ (b.size / 1024)|round(1) }} KB</td>
-          <td class="mono">
-            {% if b.hash_ok %}
-            <span class="badge badge--ok">OK</span>
-            {% else %}
-            <span class="badge badge--bad" title="{{ b.problems|join('; ') }}">FAILED</span>
-            {% endif %}
-          </td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% else %}
-  <div class="empty-state">
-    <span class="empty-state__icon" aria-hidden="true"><svg class="icon icon--lg"><use href="#icon-hard-drive"></use></svg></span>
-    <p class="empty-state__title">No backups yet</p>
-    <p class="empty-state__line">Create your first backup above.</p>
-  </div>
-  {% endif %}
-</section>
 {% endblock %}

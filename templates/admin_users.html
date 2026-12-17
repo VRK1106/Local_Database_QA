@@ -42,27 +42,74 @@
 </section>
 {% endif %}
 
-<div class="split-grid">
-  <section class="card" id="import-students">
+<div class="main-row">
+  <div class="main-row__primary">
+    <section class="card" id="import-students">
       <div class="card__head">
-        <h2 class="card__title">Import students</h2>
+        <div class="card__head-title">
+          <h2 class="card__title">Import students</h2>
+          <p class="card__meta">Columns: roll no, name, department, CGPA, backlogs.</p>
+        </div>
       </div>
-      <form method="POST" action="{{ url_for('admin_import_students') }}" enctype="multipart/form-data" class="form-grid form-grid--single">
+      <form method="POST" action="{{ url_for('admin_import_students') }}" enctype="multipart/form-data" class="inline-form-row">
         <div class="field">
           <label class="dropzone" for="import-csv-file">
             <svg class="icon icon--lg" aria-hidden="true"><use href="#icon-upload"></use></svg>
             <span>Drop CSV file here or choose file</span>
-            <span class="field__help">Columns: roll no, name, department, CGPA, backlogs.</span>
             <input id="import-csv-file" type="file" name="csv_file" class="dropzone__input" accept=".csv" required>
           </label>
           <span id="import-csv-name" class="field__help"></span>
         </div>
-        <div class="form-actions">
-          <button type="submit" class="btn btn--primary">Import</button>
-        </div>
+        <button type="submit" class="btn btn--primary">Import</button>
       </form>
     </section>
 
+    <section class="card card--table">
+      <div class="card__head">
+        <h2 class="card__title">All accounts ({{ users|length }})</h2>
+      </div>
+      {% if users %}
+      <div class="table-wrap">
+        <table class="table table--stack">
+          <thead>
+            <tr>
+              <th scope="col">Username</th>
+              <th scope="col">Role</th>
+              <th scope="col">Student ID</th>
+              <th scope="col">Status</th>
+              <th scope="col">Password reset</th>
+              <th scope="col">Created</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in users %}
+            <tr>
+              <th scope="row">{{ u.username }}</th>
+              <td data-label="Role">
+                <span class="badge">{{ 'Placement officer' if u.role == 'placement' else u.role|capitalize }}</span>
+              </td>
+              <td data-label="Student ID">{{ u.student_id or 'Not added' }}</td>
+              <td data-label="Status">
+                <span class="badge {{ 'badge--ok' if u.active else 'badge--bad' }}">{{ 'Active' if u.active else 'Disabled' }}</span>
+              </td>
+              <td data-label="Password reset">{{ 'Required' if u.must_change_password else 'Done' }}</td>
+              <td data-label="Created" class="tabular">{{ (u.created_at or 'Not added')[:16] }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <span class="empty-state__icon" aria-hidden="true"><svg class="icon icon--lg"><use href="#icon-users"></use></svg></span>
+        <p class="empty-state__title">No accounts yet</p>
+        <p class="empty-state__line">Import a CSV or create an account on the right.</p>
+      </div>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="main-row__side">
     <section class="card">
       <div class="card__head">
         <h2 class="card__title">Create one account</h2>
@@ -96,51 +143,8 @@
         <button type="submit" class="btn btn--primary">Create account</button>
       </form>
     </section>
+  </aside>
 </div>
-
-<section class="card card--table">
-  <div class="card__head">
-    <h2 class="card__title">All accounts ({{ users|length }})</h2>
-  </div>
-  {% if users %}
-  <div class="table-wrap">
-    <table class="table table--stack">
-      <thead>
-        <tr>
-          <th scope="col">Username</th>
-          <th scope="col">Role</th>
-          <th scope="col">Student ID</th>
-          <th scope="col">Status</th>
-          <th scope="col">Must change password</th>
-          <th scope="col">Created</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for u in users %}
-        <tr>
-          <th scope="row">{{ u.username }}</th>
-          <td data-label="Role">
-            <span class="badge">{{ 'Placement officer' if u.role == 'placement' else u.role|capitalize }}</span>
-          </td>
-          <td data-label="Student ID">{{ u.student_id or 'Not added' }}</td>
-          <td data-label="Status">
-            <span class="badge {{ 'badge--ok' if u.active else 'badge--bad' }}">{{ 'Active' if u.active else 'Disabled' }}</span>
-          </td>
-          <td data-label="Must change password">{{ 'Yes' if u.must_change_password else 'No' }}</td>
-          <td data-label="Created" class="tabular">{{ (u.created_at or 'Not added')[:16] }}</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  {% else %}
-  <div class="empty-state">
-    <span class="empty-state__icon" aria-hidden="true"><svg class="icon icon--lg"><use href="#icon-users"></use></svg></span>
-    <p class="empty-state__title">No accounts yet</p>
-    <p class="empty-state__line">Import a CSV or create an account above.</p>
-  </div>
-  {% endif %}
-</section>
 {% endblock %}
 
 {% block extra_scripts %}

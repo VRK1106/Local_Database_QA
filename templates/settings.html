@@ -5,57 +5,102 @@
 {% block page_sub %}Your account and this device.{% endblock %}
 
 {% block content %}
-<section class="card">
-  <div class="card__head">
-    <h2 class="card__title">Account</h2>
-    <a href="{{ url_for('change_password') }}" class="btn btn--secondary btn--small">Change password</a>
-  </div>
-  <dl class="detail-list">
-    <div class="detail-list__item">
-      <dt class="detail-list__term">Username</dt>
-      <dd class="detail-list__val">{{ current_user.username }}</dd>
+<div class="split-grid">
+  <section class="card">
+    <div class="card__head">
+      <h2 class="card__title">Account</h2>
+      <a href="{{ url_for('change_password') }}" class="btn btn--secondary btn--small">Change password</a>
     </div>
-    <div class="detail-list__item">
-      <dt class="detail-list__term">Role</dt>
-      <dd class="detail-list__val">{{ role_display }}</dd>
+    <dl class="detail-list">
+      <div class="detail-list__item">
+        <dt class="detail-list__term">Username</dt>
+        <dd class="detail-list__val">{{ current_user.username }}</dd>
+      </div>
+      <div class="detail-list__item">
+        <dt class="detail-list__term">Role</dt>
+        <dd class="detail-list__val">{{ role_display }}</dd>
+      </div>
+      <div class="detail-list__item">
+        <dt class="detail-list__term">Status</dt>
+        <dd class="detail-list__val"><span class="badge badge--ok">Active</span></dd>
+      </div>
+      <div class="detail-list__item">
+        <dt class="detail-list__term">Connection</dt>
+        <dd class="detail-list__val">Works offline on this college server</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="card">
+    <div class="card__head">
+      <h2 class="card__title">Display and reading</h2>
     </div>
-  </dl>
-</section>
+    <div class="form-grid">
+      <div class="field">
+        <label class="field__label" for="text-size-select">Text size</label>
+        <select id="text-size-select" class="field__select">
+          <option value="normal">Normal (15px)</option>
+          <option value="large">Large (17px)</option>
+        </select>
+        <span class="field__help">Saved on this browser.</span>
+      </div>
+      <div class="field">
+        <label class="field__label" for="auto-scroll-select">Scroll to new answers</label>
+        <select id="auto-scroll-select" class="field__select">
+          <option value="1">On</option>
+          <option value="0">Off</option>
+        </select>
+        <span class="field__help">Jumps to the answer when you ask.</span>
+      </div>
+    </div>
+  </section>
+</div>
 
+{% if effective_role == 'student' %}
 <section class="card">
   <div class="card__head">
-    <h2 class="card__title">Display</h2>
-  </div>
-  <div class="form-grid">
-    <div class="field">
-      <label class="field__label" for="text-size-select">Text size</label>
-      <select id="text-size-select" class="field__select">
-        <option value="normal">Normal</option>
-        <option value="large">Large</option>
-      </select>
-      <span class="field__help">Saved on this device only.</span>
+    <div class="card__head-title">
+      <h2 class="card__title">Your data and privacy</h2>
+      <p class="card__meta">Only you and the placement office can see your placement record.</p>
+    </div>
+    <div class="chip-row">
+      <a href="{{ url_for('profile_page') }}" class="btn btn--secondary btn--small">View my profile</a>
+      {% if current_user.role == 'student' and not session.get('view_as') %}
+      <a href="{{ url_for('download_my_data') }}" class="btn btn--primary btn--small">Download my data</a>
+      {% endif %}
     </div>
   </div>
 </section>
-
-{% if current_user.role == 'student' and not session.get('view_as') %}
+{% elif effective_role == 'placement' %}
 <section class="card">
   <div class="card__head">
-    <h2 class="card__title">Your data</h2>
-    <a href="{{ url_for('download_my_data') }}" class="btn btn--secondary btn--small">Download my data</a>
+    <div class="card__head-title">
+      <h2 class="card__title">Placement exports and tools</h2>
+      <p class="card__meta">Quick exports and office utilities.</p>
+    </div>
+    <div class="chip-row">
+      {% if current_user.has_permission('students.manage') %}
+      <a href="{{ url_for('admin_students_export', format='csv') }}" class="btn btn--secondary btn--small">Export students CSV</a>
+      <a href="{{ url_for('documents_export') }}" class="btn btn--secondary btn--small">Export file list</a>
+      <a href="{{ url_for('recycle_bin_page') }}" class="btn btn--secondary btn--small">Recycle bin</a>
+      {% endif %}
+      <a href="{{ url_for('api_docs') }}" class="btn btn--secondary btn--small">API docs</a>
+    </div>
   </div>
-  <p class="card__meta">Download everything the app keeps about you as a JSON file.</p>
 </section>
-{% endif %}
-
-{% if effective_role == 'developer' %}
+{% elif effective_role == 'developer' %}
 <section class="card">
   <div class="card__head">
-    <h2 class="card__title">Developer links</h2>
-  </div>
-  <div class="chip-row">
-    <a href="{{ url_for('api_docs') }}" class="btn btn--secondary btn--small">API docs</a>
-    <a href="{{ url_for('system_info_page') }}" class="btn btn--secondary btn--small">System info</a>
+    <div class="card__head-title">
+      <h2 class="card__title">Developer diagnostics and links</h2>
+      <p class="card__meta">{{ available_models|length }} local model(s) · {{ db_stats.total_chunks }} indexed chunks</p>
+    </div>
+    <div class="chip-row">
+      <a href="{{ url_for('api_docs') }}" class="btn btn--secondary btn--small">API docs</a>
+      <a href="{{ url_for('system_info_page') }}" class="btn btn--secondary btn--small">System info</a>
+      <a href="{{ url_for('dev_config_page') }}" class="btn btn--secondary btn--small">Config</a>
+      <a href="{{ url_for('dev_backups_page') }}" class="btn btn--secondary btn--small">Backups</a>
+    </div>
   </div>
 </section>
 {% endif %}
@@ -65,19 +110,30 @@
 <script>
 (function () {
   var sel = document.getElementById('text-size-select');
-  if (!sel) return;
-  try {
-    sel.value = localStorage.getItem('ca_text_size') === 'large' ? 'large' : 'normal';
-  } catch (e) {}
-  sel.addEventListener('change', function () {
-    var val = sel.value === 'large' ? 'large' : 'normal';
-    try { localStorage.setItem('ca_text_size', val); } catch (e) {}
-    if (val === 'large') {
-      document.documentElement.setAttribute('data-text-size', 'large');
-    } else {
-      document.documentElement.removeAttribute('data-text-size');
-    }
-  });
+  if (sel) {
+    try {
+      sel.value = localStorage.getItem('ca_text_size') === 'large' ? 'large' : 'normal';
+    } catch (e) {}
+    sel.addEventListener('change', function () {
+      var val = sel.value === 'large' ? 'large' : 'normal';
+      try { localStorage.setItem('ca_text_size', val); } catch (e) {}
+      if (val === 'large') {
+        document.documentElement.setAttribute('data-text-size', 'large');
+      } else {
+        document.documentElement.removeAttribute('data-text-size');
+      }
+    });
+  }
+
+  var scrollSel = document.getElementById('auto-scroll-select');
+  if (scrollSel) {
+    try {
+      scrollSel.value = localStorage.getItem('pref_auto_scroll') === '0' ? '0' : '1';
+    } catch (e) {}
+    scrollSel.addEventListener('change', function () {
+      try { localStorage.setItem('pref_auto_scroll', scrollSel.value); } catch (e) {}
+    });
+  }
 })();
 </script>
 {% endblock %}

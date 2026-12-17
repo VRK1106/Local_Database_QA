@@ -51,8 +51,8 @@
   <div class="card__head">
     <h2 class="card__title">Upload files</h2>
   </div>
-  <form id="upload-form" class="form-grid" enctype="multipart/form-data">
-    <div class="field field--span">
+  <form id="upload-form" class="card__body" enctype="multipart/form-data">
+    <div class="field">
       <label class="dropzone" for="upload-files">
         <svg class="icon icon--lg" aria-hidden="true"><use href="#icon-upload"></use></svg>
         <span>Drop files here or choose files</span>
@@ -62,15 +62,14 @@
       <div id="upload-file-names" class="field__help"></div>
     </div>
 
-    <div class="field">
-      <label class="field__label" for="upload-visibility">Visibility</label>
-      <select id="upload-visibility" name="visibility" class="field__select">
-        <option value="public">Public: students and staff</option>
-        <option value="internal">Internal: staff only</option>
-      </select>
-    </div>
-
-    <div class="form-actions">
+    <div class="inline-form-row">
+      <div class="field">
+        <label class="field__label" for="upload-visibility">Visibility</label>
+        <select id="upload-visibility" name="visibility" class="field__select">
+          <option value="public">Public: students and staff</option>
+          <option value="internal">Internal: staff only</option>
+        </select>
+      </div>
       <button type="submit" id="upload-submit-btn" class="btn btn--primary">Upload</button>
     </div>
   </form>

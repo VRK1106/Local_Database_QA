@@ -141,7 +141,7 @@
 
 <div class="main-row">
   <div class="main-row__primary">
-    <section id="answer-empty-card" class="card" aria-live="polite">
+    <section id="answer-empty-card" class="card" aria-live="polite"{% if recent_questions %} hidden{% endif %}>
       <div class="empty-state">
         <span class="empty-state__icon" aria-hidden="true">
           <svg class="icon icon--lg"><use href="#icon-help-circle"></use></svg>
