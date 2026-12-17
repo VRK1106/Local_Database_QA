@@ -1,365 +1,234 @@
 {% extends "base.html" %}
 
-{% block title %}Document Manager - Local Database QA System{% endblock %}
-{% block header_title %}Document Ingestion & Vector Database Hub{% endblock %}
-
-{% block extra_head %}
-<style>
-    .doc-grid {
-        display: grid;
-        grid-template-columns: 360px 1fr;
-        gap: 24px;
-    }
-
-    .upload-dropzone {
-        border: 2px dashed var(--accent-cyan);
-        background: rgba(6, 182, 212, 0.05);
-        border-radius: var(--radius-lg);
-        padding: 32px 20px;
-        text-align: center;
-        cursor: pointer;
-        transition: all 0.2s ease;
-    }
-
-    .upload-dropzone:hover {
-        background: rgba(6, 182, 212, 0.12);
-        border-color: #fff;
-    }
-
-    .upload-icon {
-        font-size: 40px;
-        color: var(--accent-cyan);
-        margin-bottom: 12px;
-    }
-
-    .file-table {
-        width: 100%;
-        border-collapse: collapse;
-        margin-top: 12px;
-    }
-
-    .file-table th, .file-table td {
-        padding: 14px 16px;
-        text-align: left;
-        border-bottom: 1px solid var(--bg-card-border);
-    }
-
-    .file-table th {
-        font-size: 12px;
-        font-weight: 600;
-        color: var(--text-muted);
-        text-transform: uppercase;
-        background: rgba(15, 23, 42, 0.5);
-    }
-
-    .file-table td {
-        font-size: 14px;
-    }
-
-    .action-btn {
-        padding: 6px 12px;
-        border-radius: var(--radius-md);
-        font-size: 12px;
-        font-weight: 600;
-        cursor: pointer;
-        border: none;
-        text-decoration: none;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-    }
-
-    .chunk-modal {
-        background: var(--bg-card);
-        border: 1px solid var(--bg-card-border);
-        border-radius: var(--radius-lg);
-        padding: 24px;
-        margin-top: 24px;
-    }
-
-    .chunk-list {
-        max-height: 400px;
-        overflow-y: auto;
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-        margin-top: 16px;
-    }
-
-    .chunk-box {
-        background: var(--bg-input);
-        border: 1px solid var(--bg-card-border);
-        border-radius: var(--radius-md);
-        padding: 14px;
-        font-size: 13px;
-        line-height: 1.6;
-    }
-
-    .chunk-meta {
-        font-size: 11px;
-        color: var(--accent-cyan);
-        margin-bottom: 6px;
-        font-weight: 600;
-    }
-</style>
-{% endblock %}
+{% block title %}{{ 'Circulars' if student_view else 'Circulars and files' }} — Campus Answers{% endblock %}
+{% block page_title %}{{ 'Circulars' if student_view else 'Circulars and files' }}{% endblock %}
+{% block page_sub %}{{ 'Notices and rules shared by the placement office.' if student_view else 'Upload notices and data. Choose who can see each file.' }}{% endblock %}
 
 {% block content %}
-<div class="doc-grid">
-    <!-- Left Column: Upload Box & Stats -->
-    <div class="left-col">
-        <div class="glass-card">
-            <h3 style="font-family: 'Outfit', sans-serif; font-size: 16px; margin-bottom: 16px;">
-                <i class="fa-solid fa-cloud-arrow-up" style="color: var(--accent-cyan);"></i> Ingest Local Documents
-            </h3>
-
-            <form action="{{ url_for('api_upload') }}" method="POST" enctype="multipart/form-data" id="upload-form">
-                <div style="margin-bottom: 14px;">
-                    <label style="display: block; font-size: 12px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">
-                        <i class="fa-solid fa-eye"></i> Document Visibility & Student Access
-                    </label>
-                    <select name="visibility" id="upload-visibility" class="form-select" style="font-size: 13px; padding: 8px 12px;">
-                        <option value="internal" selected>🔒 Internal (Placement Department Only)</option>
-                        <option value="public">🌐 Public (Accessible by Students & Notices)</option>
-                    </select>
-                </div>
-                <div class="upload-dropzone" onclick="document.getElementById('file-input').click()">
-                    <div class="upload-icon"><i class="fa-solid fa-database"></i></div>
-                    <div style="font-weight: 600; margin-bottom: 4px;">Click or Drag & Drop Database & Text Files</div>
-                    <div style="font-size: 12px; color: var(--text-muted);">Supports PDF, DOCX, TXT, MD, CSV, SQL (.db, .sqlite, .sql), NoSQL (.json, .jsonl)</div>
-                    <input type="file" name="files" id="file-input" multiple style="display: none;" onchange="handleFileUpload(event)">
-                </div>
-            </form>
-        </div>
-
-        <div class="glass-card">
-            <h3 style="font-family: 'Outfit', sans-serif; font-size: 16px; margin-bottom: 14px; color: var(--accent-rose);">
-                <i class="fa-solid fa-triangle-exclamation"></i> Database Purge & Maintenance
-            </h3>
-            <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 14px;">
-                Complete database resets are strictly restricted to the Developer role with cryptographic re-authentication and typed confirmation.
-            </p>
-            {% if current_user.has_permission('db.reset') %}
-                <a href="{{ url_for('dev_danger_page') }}" class="btn btn-danger" style="width: 100%; text-decoration: none; text-align: center; display: block;">
-                    <i class="fa-solid fa-skull-crossbones"></i> Open Developer Danger Zone
-                </a>
-            {% else %}
-                <div style="background: rgba(239, 68, 68, 0.08); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 8px; padding: 10px 14px; font-size: 12px; color: var(--accent-rose);">
-                    <i class="fa-solid fa-shield-halved"></i> Wipe privileges are restricted to Developer accounts. Contact system engineering for maintenance.
-                </div>
-            {% endif %}
-        </div>
-    </div>
-
-    <!-- Right Column: Document List -->
-    <div class="right-col">
-        <div class="glass-card">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
-                <h3 style="font-family: 'Outfit', sans-serif; font-size: 18px;">
-                    <i class="fa-solid fa-database" style="color: var(--accent-cyan);"></i> Indexed Document Collection
-                </h3>
-                <div style="display: flex; gap: 8px; margin-top: 6px;">
-                    <a href="{{ url_for('documents_export', format='csv') }}" class="action-btn" style="text-decoration: none;"><i class="fa-solid fa-file-csv"></i> Export CSV</a>
-                    <a href="{{ url_for('documents_export', format='xlsx') }}" class="action-btn" style="text-decoration: none;"><i class="fa-solid fa-file-excel"></i> Export Excel</a>
-                    {% if current_user.has_permission('students.manage') %}<a href="{{ url_for('recycle_bin_page') }}" class="action-btn" style="text-decoration: none;"><i class="fa-solid fa-trash-can-arrow-up"></i> Recycle Bin</a>{% endif %}
-                </div>
-                <span class="status-badge online">{{ db_stats.sources }} Documents</span>
-            </div>
-
-            {% if db_stats.source_details %}
-                <table class="file-table">
-                    <thead>
-                        <tr>
-                            <th>Document / DB Name</th>
-                            <th>Total Chunks</th>
-                            <th>Pages / Tables</th>
-                            <th>Visibility Scope</th>
-                            <th>Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        {% for doc in db_stats.source_details %}
-                            <tr>
-                                <td>
-                                    {% if '.db' in doc.name.lower() or '.sqlite' in doc.name.lower() or '.sql' in doc.name.lower() %}
-                                        <span class="status-badge online" style="background: rgba(139, 92, 246, 0.2); color: #a78bfa; margin-right: 6px;"><i class="fa-solid fa-table"></i> SQL DB</span>
-                                    {% elif '.json' in doc.name.lower() or '.jsonl' in doc.name.lower() %}
-                                        <span class="status-badge online" style="background: rgba(245, 158, 11, 0.2); color: #fbbf24; margin-right: 6px;"><i class="fa-solid fa-code"></i> NoSQL DB</span>
-                                    {% else %}
-                                        <i class="fa-solid fa-file-lines" style="color: var(--accent-cyan); margin-right: 8px;"></i>
-                                    {% endif %}
-                                    <strong>{{ doc.name }}</strong>
-                                </td>
-                                <td>{{ doc.chunks }} chunks</td>
-                                <td>{{ doc.pages }} pages</td>
-                                <td>
-                                    {% if doc.name == 'support_tickets' %}
-                                    <span class="action-btn" style="background: rgba(244, 63, 94, 0.2); color: #f87171;" title="Built from answered tickets; always staff-only">
-                                        <i class="fa-solid fa-lock"></i> Internal
-                                    </span>
-                                    {% else %}
-                                    <form action="{{ url_for('api_update_doc_visibility') }}" method="POST" style="display: inline-flex; align-items: center; gap: 6px;">
-                                        <input type="hidden" name="source_name" value="{{ doc.name }}">
-                                        {% if doc.visibility == 'public' %}
-                                            <input type="hidden" name="new_visibility" value="internal">
-                                            <button type="submit" class="action-btn" style="background: rgba(16, 185, 129, 0.2); color: var(--accent-emerald);" title="Click to make Internal">
-                                                <i class="fa-solid fa-globe"></i> Public
-                                            </button>
-                                        {% else %}
-                                            <input type="hidden" name="new_visibility" value="public">
-                                            <button type="submit" class="action-btn" style="background: rgba(244, 63, 94, 0.2); color: #f87171;" title="Click to make Public">
-                                                <i class="fa-solid fa-lock"></i> Internal
-                                            </button>
-                                        {% endif %}
-                                    </form>
-                                    {% endif %}
-                                </td>
-                                <td>
-                                    <div style="display: flex; gap: 8px;">
-                                        <a href="{{ url_for('view_document_file', filename=doc.name) }}" target="_blank" class="action-btn" style="background: rgba(16, 185, 129, 0.15); color: var(--accent-emerald);" title="Open / View original uploaded file">
-                                            <i class="fa-solid fa-file-arrow-up"></i> View
-                                        </a>
-                                        <a href="{{ url_for('documents_page', inspect=doc.name) }}" class="action-btn" style="background: rgba(6, 182, 212, 0.15); color: var(--accent-cyan);" title="Inspect vector chunks">
-                                            <i class="fa-solid fa-eye"></i> Chunks
-                                        </a>
-                                        <form action="{{ url_for('api_delete_doc') }}" method="POST" style="display: inline;" onsubmit="return confirm('Move {{ doc.name }} to the recycle bin?')">
-                                            <input type="hidden" name="source_name" value="{{ doc.name }}">
-                                            <button type="submit" class="action-btn" style="background: rgba(244, 63, 94, 0.15); color: #f87171;" title="Delete Document">
-                                                <i class="fa-solid fa-trash"></i>
-                                            </button>
-                                        </form>
-                                    </div>
-                                </td>
-                            </tr>
-                        {% endfor %}
-                    </tbody>
-                </table>
-            {% else %}
-                <div style="text-align: center; padding: 40px; color: var(--text-muted);">
-                    <i class="fa-solid fa-box-open" style="font-size: 40px; margin-bottom: 12px; display: block;"></i>
-                    No documents indexed in local database yet. Upload PDF/TXT files to start.
-                </div>
-            {% endif %}
-        </div>
-
-        <!-- Chunk Inspector Panel -->
-        {% if selected_doc %}
-            <div class="chunk-modal">
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <h4 style="font-family: 'Outfit', sans-serif; font-size: 16px; color: var(--accent-cyan);">
-                        <i class="fa-solid fa-magnifying-glass"></i> Inspecting Chunks: {{ selected_doc }} ({{ inspect_chunks|length }} Chunks)
-                    </h4>
-                    <div style="display: flex; align-items: center; gap: 12px;">
-                        <a href="{{ url_for('view_document_file', filename=selected_doc) }}" target="_blank" class="action-btn" style="background: rgba(16, 185, 129, 0.2); color: var(--accent-emerald); font-size: 12px; padding: 4px 10px; text-decoration: none;">
-                            <i class="fa-solid fa-arrow-up-right-from-square"></i> Open Raw File
-                        </a>
-                        <a href="{{ url_for('documents_page') }}" style="color: var(--text-muted); text-decoration: none;"><i class="fa-solid fa-xmark"></i> Close</a>
-                    </div>
-                </div>
-
-                <div class="chunk-list">
-                    {% for c in inspect_chunks %}
-                        <div class="chunk-box">
-                            <div class="chunk-meta">Chunk #{{ loop.index }} — Page {{ c.page }} (ID: {{ c.id }})</div>
-                            <div>{{ c.text }}</div>
-                        </div>
-                    {% endfor %}
-                </div>
-            </div>
-        {% endif %}
-    </div>
+{% if student_view %}
+<div class="field">
+  <label for="circular-search" class="sr-only">Search circulars</label>
+  <input id="circular-search" type="search" class="field__input" placeholder="For example: placement policy or Infosys">
 </div>
 
+<section class="card card--table">
+  {% if public_docs %}
+  <div class="table-wrap">
+    <table class="table table--stack" id="circulars-table">
+      <thead>
+        <tr>
+          <th scope="col">Title</th>
+          <th scope="col">Type</th>
+          <th scope="col">Added</th>
+          <th scope="col" class="is-num">Pages</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for doc in public_docs %}
+        <tr class="table__row-link" data-title="{{ doc.title|lower }}">
+          <th scope="row">
+            <a href="{{ url_for('view_document_file', filename=doc.name) }}" target="_blank" title="{{ doc.name }}">{{ doc.title }}</a>
+          </th>
+          <td data-label="Type">{{ doc.kind }}</td>
+          <td data-label="Added">{{ doc.added }}</td>
+          <td data-label="Pages" class="is-num">{{ doc.pages }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <span class="empty-state__icon" aria-hidden="true"><svg class="icon icon--lg"><use href="#icon-file-text"></use></svg></span>
+    <p class="empty-state__title">No circulars yet</p>
+    <p class="empty-state__line">Notices shared by the placement office show up here.</p>
+  </div>
+  {% endif %}
+</section>
+
+{% else %}
+<section class="card">
+  <div class="card__head">
+    <h2 class="card__title">Upload files</h2>
+  </div>
+  <form id="upload-form" class="form-grid" enctype="multipart/form-data">
+    <div class="field field--span">
+      <label class="dropzone" for="upload-files">
+        <svg class="icon icon--lg" aria-hidden="true"><use href="#icon-upload"></use></svg>
+        <span>Drop files here or choose files</span>
+        <span class="field__help">PDF, Word, Excel, CSV. Max 25 MB each.</span>
+        <input id="upload-files" type="file" name="files" class="dropzone__input" multiple accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.txt,.md" required>
+      </label>
+      <div id="upload-file-names" class="field__help"></div>
+    </div>
+
+    <div class="field">
+      <label class="field__label" for="upload-visibility">Visibility</label>
+      <select id="upload-visibility" name="visibility" class="field__select">
+        <option value="public">Public: students and staff</option>
+        <option value="internal">Internal: staff only</option>
+      </select>
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" id="upload-submit-btn" class="btn btn--primary">Upload</button>
+    </div>
+  </form>
+  <div id="upload-status" class="field__help" aria-live="polite"></div>
+</section>
+
+<section class="card card--table">
+  <div class="card__head">
+    <h2 class="card__title">All files</h2>
+    <a href="{{ url_for('documents_export') }}" class="btn btn--secondary btn--small">Export CSV</a>
+  </div>
+
+  {% if db_stats.source_details %}
+  <div class="table-wrap">
+    <table class="table table--stack">
+      <thead>
+        <tr>
+          <th scope="col">Name</th>
+          <th scope="col">Kind</th>
+          <th scope="col">Size</th>
+          <th scope="col">Visibility</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for doc in db_stats.source_details %}
+        {% set ext = doc.name.rsplit('.', 1)[-1]|lower if '.' in doc.name else '' %}
+        {% set is_data = ext in ['csv', 'xlsx', 'xls'] %}
+        <tr>
+          <th scope="row">
+            <a href="{{ url_for('view_document_file', filename=doc.name) }}" target="_blank">{{ doc.name }}</a>
+          </th>
+          <td data-label="Kind">{{ 'Data table' if is_data else 'Document' }}</td>
+          <td data-label="Size" class="tabular">{{ (doc.chunks or 0) ~ (' rows' if is_data else ' pages') }}</td>
+          <td data-label="Visibility">
+            <span class="badge {{ 'badge--ok' if doc.visibility == 'public' else 'badge--warn' }}">
+              {{ 'Public' if doc.visibility == 'public' else 'Internal' }}
+            </span>
+          </td>
+          <td data-label="Actions" class="table__actions">
+            <button type="button"
+                    class="btn btn--ghost btn--small"
+                    onclick="toggleVisibility('{{ doc.name|e }}', '{{ 'internal' if doc.visibility == 'public' else 'public' }}')">
+              {{ 'Make internal' if doc.visibility == 'public' else 'Make public' }}
+            </button>
+            <button type="button"
+                    class="btn btn--ghost-danger btn--small"
+                    onclick="openDeleteDoc('{{ doc.name|e }}')">
+              Delete
+            </button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <span class="empty-state__icon" aria-hidden="true"><svg class="icon icon--lg"><use href="#icon-file-text"></use></svg></span>
+    <p class="empty-state__title">No files uploaded yet</p>
+    <p class="empty-state__line">Upload notices or spreadsheets above to get started.</p>
+  </div>
+  {% endif %}
+</section>
+
+<dialog id="delete-doc-dialog" class="dialog" aria-labelledby="delete-doc-title">
+  <div class="dialog__head">
+    <h2 id="delete-doc-title" class="dialog__title">Move file to the recycle bin?</h2>
+    <button type="button" class="icon-btn icon-btn--transparent" aria-label="Close" data-dialog-close>
+      <svg class="icon"><use href="#icon-x"></use></svg>
+    </button>
+  </div>
+  <p id="delete-doc-msg" class="empty-state__line">You can restore it for 30 days.</p>
+  <div class="dialog__actions">
+    <button type="button" class="btn btn--secondary btn--small" data-dialog-close>Cancel</button>
+    <button type="button" id="confirm-delete-doc-btn" class="btn btn--danger btn--small">Move to recycle bin</button>
+  </div>
+</dialog>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+{% if student_view %}
 <script>
-async function handleFileUpload(event) {
-    const files = event.target.files;
-    if (!files.length) return;
-
-    const form = document.getElementById('upload-form');
-    const dropzone = document.querySelector('.upload-dropzone');
-    
-    // Capture FormData before modifying the DOM (which destroys the file input)
-    const formData = new FormData(form);
-
-    // Create progress UI
-    dropzone.innerHTML = `
-        <div style="margin-bottom: 12px;">
-            <i class="fa-solid fa-spinner fa-spin upload-icon" style="font-size: 32px;"></i>
-        </div>
-        <div style="font-weight: 600; margin-bottom: 8px;">Uploading & Ingesting...</div>
-        <div id="upload-progress-text" style="font-size: 13px; color: var(--accent-cyan);">Starting...</div>
-    `;
-
-    try {
-        const response = await fetch(form.action, {
-            method: 'POST',
-            headers: {
-                'Accept': 'application/json'
-            },
-            body: formData
-        });
-
-        if (!response.ok) {
-            throw new Error(`Upload failed with status ${response.status}`);
-        }
-
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder('utf-8');
-        let buffer = '';
-        let hasError = false;
-        let errorMessage = '';
-
-        while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-
-            buffer += decoder.decode(value, { stream: true });
-            let lines = buffer.split('\n');
-            buffer = lines.pop(); // keep the last partial line in buffer
-
-            for (const line of lines) {
-                if (line.trim() === '') continue;
-                try {
-                    const data = JSON.parse(line);
-                    if (data.status === 'error') {
-                        hasError = true;
-                        errorMessage = data.message;
-                        document.getElementById('upload-progress-text').innerText = data.message;
-                        document.getElementById('upload-progress-text').style.color = "var(--accent-rose)";
-                    } else if (data.status === 'progress' && !hasError) {
-                        document.getElementById('upload-progress-text').innerText = data.message;
-                    } else if (data.status === 'done') {
-                        if (hasError) {
-                            document.querySelector('.upload-icon').className = "fa-solid fa-circle-exclamation upload-icon";
-                            document.querySelector('.upload-icon').style.color = "var(--accent-rose)";
-                            document.getElementById('upload-progress-text').innerText = "Upload finished with errors: " + errorMessage;
-                            // Wait longer so they can read it
-                            setTimeout(() => window.location.reload(), 4000);
-                        } else if (data.indexed === 0 && data.skipped > 0) {
-                            document.querySelector('.upload-icon').className = "fa-solid fa-circle-check upload-icon";
-                            document.getElementById('upload-progress-text').innerText = "Finished: Files were skipped (already indexed).";
-                            setTimeout(() => window.location.reload(), 2000);
-                        } else if (data.indexed === 0) {
-                            document.querySelector('.upload-icon').className = "fa-solid fa-circle-xmark upload-icon";
-                            document.querySelector('.upload-icon').style.color = "var(--accent-rose)";
-                            document.getElementById('upload-progress-text').innerText = "Failed: No files were successfully indexed.";
-                            setTimeout(() => window.location.reload(), 3000);
-                        } else {
-                            document.querySelector('.upload-icon').className = "fa-solid fa-circle-check upload-icon";
-                            document.getElementById('upload-progress-text').innerText = "Ingestion Complete!";
-                            setTimeout(() => window.location.reload(), 1000);
-                        }
-                    }
-                } catch (e) {
-                    console.error("Error parsing JSON:", line);
-                }
-            }
-        }
-    } catch (err) {
-        document.getElementById('upload-progress-text').innerText = "Error: " + err.message;
-        document.getElementById('upload-progress-text').style.color = "var(--accent-rose)";
-        setTimeout(() => window.location.reload(), 3000);
-    }
-}
+(function () {
+  var input = document.getElementById('circular-search');
+  var rows = document.querySelectorAll('#circulars-table tbody tr');
+  if (!input) return;
+  input.addEventListener('input', function () {
+    var q = (input.value || '').trim().toLowerCase();
+    rows.forEach(function (r) {
+      r.hidden = q && (r.getAttribute('data-title') || '').indexOf(q) === -1;
+    });
+  });
+})();
 </script>
+{% else %}
+<script>
+(function () {
+  var fileInput = document.getElementById('upload-files');
+  var namesEl = document.getElementById('upload-file-names');
+  var form = document.getElementById('upload-form');
+  var statusEl = document.getElementById('upload-status');
+  var submitBtn = document.getElementById('upload-submit-btn');
+
+  if (fileInput && namesEl) {
+    fileInput.addEventListener('change', function () {
+      namesEl.textContent = Array.from(fileInput.files).map(function (f) { return f.name; }).join(', ');
+    });
+  }
+
+  if (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!fileInput || !fileInput.files.length) return;
+      var fd = new FormData(form);
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Uploading…';
+      fetch('{{ url_for("api_upload") }}', { method: 'POST', body: fd })
+        .then(function () { location.reload(); })
+        .catch(function () {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Upload';
+          if (statusEl) statusEl.textContent = 'Upload failed. Try again.';
+        });
+    });
+  }
+
+  window.toggleVisibility = function (filename, nextVis) {
+    fetch('{{ url_for("api_update_doc_visibility") }}', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ filename: filename, visibility: nextVis })
+    }).then(function () { location.reload(); });
+  };
+
+  var pendingDelete = null;
+  var dlg = document.getElementById('delete-doc-dialog');
+  var titleEl = document.getElementById('delete-doc-title');
+  var confirmBtn = document.getElementById('confirm-delete-doc-btn');
+
+  window.openDeleteDoc = function (filename) {
+    pendingDelete = filename;
+    if (titleEl) titleEl.textContent = 'Move ' + filename + ' to the recycle bin?';
+    if (dlg) dlg.showModal();
+  };
+
+  if (confirmBtn) {
+    confirmBtn.addEventListener('click', function () {
+      if (!pendingDelete) return;
+      fetch('{{ url_for("api_delete_doc") }}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename: pendingDelete })
+      }).then(function () { location.reload(); });
+    });
+  }
+})();
+</script>
+{% endif %}
 {% endblock %}

@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}Drives — Campus Answers{% endblock %}
+{% block page_title %}Drives{% endblock %}
+{% block page_sub %}Every drive this year and how you match.{% endblock %}
+
+{% block content %}
+<div class="chip-row" role="group" aria-label="Filter drives">
+  <button type="button" class="chip is-selected" aria-pressed="true" data-filter="all">All</button>
+  <button type="button" class="chip" aria-pressed="false" data-filter="eligible">Eligible</button>
+  <button type="button" class="chip" aria-pressed="false" data-filter="partial">Partly met</button>
+  <button type="button" class="chip" aria-pressed="false" data-filter="ineligible">Not eligible</button>
+  <button type="button" class="chip" aria-pressed="false" data-filter="closed">Closed</button>
+</div>
+
+{% if drives %}
+<div class="card-grid" id="drives-grid">
+  {% for d in drives %}
+  {% set met = d.rules|selectattr('passed')|list|length %}
+  {% set total_r = d.rules|length or 1 %}
+  {% set pct = ((met / total_r) * 100)|round|int %}
+  {% set status_key = 'eligible' if d.eligible else ('partial' if met > 0 else 'ineligible') %}
+  <article class="card" data-status="{{ status_key }}">
+    <div class="card__head">
+      <h2 class="card__title">{{ d.company }}</h2>
+      {% if d.eligible %}
+      <span class="badge badge--ok">Eligible</span>
+      {% elif met > 0 %}
+      <span class="badge badge--warn">Partly met</span>
+      {% else %}
+      <span class="badge badge--bad">Not eligible</span>
+      {% endif %}
+    </div>
+
+    <div class="progress">
+      <div class="progress__head">
+        <span>Rules met</span>
+        <span class="{{ 'text-ok' if d.eligible else 'text-warn' }}">{{ met }} of {{ total_r }} rules</span>
+      </div>
+      <div class="progress__track">
+        <div class="progress__fill{% if not d.eligible %} progress__fill--partial{% endif %}" style="width: {{ pct }}%;"></div>
+      </div>
+    </div>
+
+    <div class="card__foot">
+      <button type="button" class="btn btn--secondary btn--small" data-dialog-open="rules-dlg-{{ loop.index }}">See rules</button>
+    </div>
+
+    <dialog id="rules-dlg-{{ loop.index }}" class="dialog dialog--wide" aria-labelledby="rules-title-{{ loop.index }}">
+      <div class="dialog__head">
+        <h2 id="rules-title-{{ loop.index }}" class="dialog__title">{{ d.company }} rules</h2>
+        <button type="button" class="icon-btn icon-btn--transparent" aria-label="Close" data-dialog-close>
+          <svg class="icon"><use href="#icon-x"></use></svg>
+        </button>
+      </div>
+      <div class="dialog__body">
+        <div class="verdict {{ 'verdict--ok' if d.eligible else ('verdict--warn' if met > 0 else 'verdict--bad') }}">
+          <span class="verdict__icon" aria-hidden="true">
+            <svg class="icon icon--lg"><use href="#icon-{{ 'check' if d.eligible else ('alert-triangle' if met > 0 else 'x') }}"></use></svg>
+          </span>
+          <div>
+            <div class="verdict__title">{{ 'Yes, you are eligible' if d.eligible else ('Partly met' if met > 0 else 'No, not eligible yet') }}</div>
+            <p class="verdict__line">{{ met }} of {{ total_r }} rules met</p>
+          </div>
+        </div>
+
+        <table class="table table--plain">
+          <thead>
+            <tr>
+              <th scope="col">Rule</th>
+              <th scope="col">Detail</th>
+              <th scope="col">Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in d.rules %}
+            <tr>
+              <th scope="row">{{ r.name }}</th>
+              <td>{{ r.detail }}</td>
+              <td class="{{ 'text-ok' if r.passed else 'text-bad' }}">{{ 'Pass' if r.passed else 'Fail' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="dialog__actions">
+        <button type="button" class="btn btn--secondary btn--small" data-dialog-close>Close</button>
+      </div>
+    </dialog>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<section class="card">
+  <div class="empty-state">
+    <span class="empty-state__icon" aria-hidden="true"><svg class="icon icon--lg"><use href="#icon-briefcase"></use></svg></span>
+    <p class="empty-state__title">No drives yet</p>
+    <p class="empty-state__line">New drives show up here when the placement office adds them.</p>
+  </div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var chips = document.querySelectorAll('[data-filter]');
+  var cards = document.querySelectorAll('#drives-grid [data-status]');
+  chips.forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      var val = chip.getAttribute('data-filter');
+      chips.forEach(function (c) {
+        var on = c === chip;
+        c.classList.toggle('is-selected', on);
+        c.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      cards.forEach(function (card) {
+        card.hidden = (val !== 'all' && card.getAttribute('data-status') !== val);
+      });
+    });
+  });
+})();
+</script>
+{% endblock %}

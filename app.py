@@ -46,7 +46,9 @@ from src.config import (
     DEFAULT_OLLAMA_MODEL,
     APP_SECRET_KEY,
     CHROMA_DB_PATH,
-    AUTH_DB_PATH
+    AUTH_DB_PATH,
+    STUDENT_FIELDS,
+    format_student_fields,
 )
 from src.ingest import file_hash, index_file, VIRTUAL_SOURCES
 from src.vectorstore import (
@@ -1298,6 +1300,72 @@ def index():
     accessible_documents = [d for d in all_docs if scope.can_access_document(d.get('visibility'))]
     public_docs = [d for d in all_docs if d.get('visibility') == 'public']
 
+    student_matches = []
+    eligible_drives_count = 0
+    total_drives_count = 0
+    closest_deadline_date = "No deadline"
+    closest_deadline_company = ""
+    officer_stats = {"students_count": 0, "eligible_any_count": 0, "placed_count": 0}
+    drives_summary = []
+
+    try:
+        from src import matcher
+        mdata = matcher.Data()
+        total_drives_count = len(mdata.companies)
+        if scope.name == "student" and scope.bound_student_id():
+            student_matches = matcher.eligible_drives(scope.bound_student_id(), mdata)
+            eligible_drives_count = sum(1 for m in student_matches if m.eligible)
+            if mdata.companies:
+                first_c = sorted(mdata.companies.keys())[0]
+                crow = mdata.companies[first_c]
+                closest_deadline_date = str(crow.get("drive_date") or crow.get("deadline") or "Open")
+                closest_deadline_company = first_c
+        elif scope.name == "placement":
+            all_sids = sorted(mdata.students.keys())
+            officer_stats["students_count"] = len(all_sids)
+            officer_stats["placed_count"] = sum(
+                1 for r in mdata.students.values()
+                if str(r.get("placement_status") or r.get("placed_company") or "").strip().lower() not in ("", "eligible", "not placed", "not placed yet", "none")
+            )
+            eligible_set = set()
+            for cname in sorted(mdata.companies.keys()):
+                _, ok_list, _ = matcher.eligible_students(cname, mdata)
+                for m in ok_list:
+                    eligible_set.add(m.student_id)
+                crow = mdata.companies[cname]
+                drives_summary.append({
+                    "company": cname,
+                    "eligible_count": len(ok_list),
+                    "deadline": str(crow.get("drive_date") or crow.get("deadline") or "Open"),
+                })
+            officer_stats["eligible_any_count"] = len(eligible_set)
+    except Exception:
+        pass
+
+    recent_questions = []
+    suggestion_chips = ["Attendance rule", "Backlog policy", "Interview dress code"]
+    try:
+        conn = get_db_connection()
+        cur = conn.cursor()
+        cur.execute(
+            """SELECT query_text, timestamp, status FROM audit_logs
+               WHERE actor_user_id = ? AND action = 'query' AND query_text IS NOT NULL AND query_text != ''
+               ORDER BY id DESC LIMIT 5""",
+            (current_user.id,),
+        )
+        recent_questions = [dict(r) for r in cur.fetchall()]
+        cur.execute(
+            """SELECT query_text, COUNT(*) AS cnt FROM audit_logs
+               WHERE action = 'query' AND query_text IS NOT NULL AND query_text != ''
+               GROUP BY query_text ORDER BY cnt DESC LIMIT 3"""
+        )
+        top_q = [r["query_text"] for r in cur.fetchall() if r["query_text"]]
+        if len(top_q) >= 3:
+            suggestion_chips = top_q[:3]
+        conn.close()
+    except Exception:
+        pass
+
     return render_template(
         'index.html',
         query=query,
@@ -1306,9 +1374,65 @@ def index():
         mode=mode,
         top_k=top_k,
         student_record=student_record,
+        student_matches=student_matches,
+        eligible_drives_count=eligible_drives_count,
+        total_drives_count=total_drives_count,
+        closest_deadline_date=closest_deadline_date,
+        closest_deadline_company=closest_deadline_company,
+        officer_stats=officer_stats,
+        drives_summary=drives_summary,
+        recent_questions=recent_questions,
+        suggestion_chips=suggestion_chips,
         accessible_documents=accessible_documents,
         public_docs=public_docs,
-        active_page='qa'
+        active_page='home'
+    )
+
+
+def _clean_doc_title(filename: str) -> str:
+    """Clean display title for a circular/document filename."""
+    stem = Path(filename).stem
+    for prefix in ("sample_public_", "sample_internal_", "sample_"):
+        if stem.lower().startswith(prefix):
+            stem = stem[len(prefix):]
+            break
+    return stem.replace("_", " ").strip().capitalize() or filename
+
+
+def _doc_kind(filename: str) -> str:
+    """Human-readable file kind for circulars and officer files."""
+    ext = Path(filename).suffix.lower()
+    if ext == ".pdf":
+        return "PDF"
+    if ext in (".doc", ".docx"):
+        return "Word"
+    if ext in (".xls", ".xlsx", ".csv"):
+        return "Sheet"
+    return "Text"
+
+
+@app.route('/circulars', methods=['GET'])
+@permission_required('query.public')
+def circulars_page():
+    """Student circulars view: public documents only with clean titles."""
+    db_stats = stats()
+    all_docs = db_stats.get('source_details') or []
+    public_docs = []
+    for d in all_docs:
+        if d.get('visibility') == 'public':
+            public_docs.append({
+                "name": d.get("name", ""),
+                "title": _clean_doc_title(d.get("name", "")),
+                "kind": _doc_kind(d.get("name", "")),
+                "added": d.get("added_at") or "Recently",
+                "pages": d.get("pages") or d.get("chunks") or 1,
+            })
+    return render_template(
+        'documents.html',
+        db_stats=db_stats,
+        public_docs=public_docs,
+        student_view=True,
+        active_page='documents'
     )
 
 
@@ -1394,10 +1518,21 @@ def profile_page():
     except Exception:
         pass
 
+    student_open_tickets = []
+    try:
+        student_open_tickets = [
+            t for t in get_tickets_for_user(current_user)
+            if t.get("status") in ("open", "in_review")
+        ][:5]
+    except Exception:
+        pass
+
     return render_template(
         'profile.html',
         student_record=student_record,
-        discrepancy_fields=disputable_fields(student_record),
+        student_fields=format_student_fields(student_record),
+        discrepancy_fields=[f["label"] for f in STUDENT_FIELDS if not f.get("hidden")],
+        student_open_tickets=student_open_tickets,
         db_stats=db_stats,
         total_users=total_users_count,
         active_page='profile'

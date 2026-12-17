@@ -42,7 +42,7 @@ NAV_ITEMS: dict[str, list[dict]] = {
             "label": "Circulars",
             "short_label": "Circulars",
             "icon": "file-text",
-            "endpoint": "documents_page",
+            "endpoint": "circulars_page",
             "permission": "query.public",
             "primary": True,
             "mobile_order": 3,

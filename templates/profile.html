@@ -1,201 +1,86 @@
 {% extends "base.html" %}
 
-{% block title %}User Profile | Local DB QA System{% endblock %}
-{% block header_title %}User Account & Persona Profile{% endblock %}
+{% block title %}My profile — Campus Answers{% endblock %}
+{% block page_title %}My profile{% endblock %}
+{% block page_sub %}What the placement office has on record for you.{% endblock %}
 
 {% block content %}
-<div style="max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px;">
+<div class="main-row">
+  <div class="main-row__primary">
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Record</h2>
+      </div>
 
-    <!-- User Header Banner -->
-    <div class="glass-card" style="padding: 28px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px; border-left: 5px solid {% if current_user.is_developer %}var(--accent-rose){% elif current_user.is_placement %}var(--accent-cyan){% else %}var(--accent-purple){% endif %};">
-        <div style="display: flex; align-items: center; gap: 18px;">
-            <div style="width: 64px; height: 64px; border-radius: 16px; background: {% if current_user.is_developer %}rgba(244, 63, 94, 0.2){% elif current_user.is_placement %}rgba(6, 182, 212, 0.2){% else %}rgba(139, 92, 246, 0.2){% endif %}; display: flex; align-items: center; justify-content: center; font-size: 28px; color: {% if current_user.is_developer %}var(--accent-rose){% elif current_user.is_placement %}var(--accent-cyan){% else %}var(--accent-purple){% endif %}; border: 1px solid rgba(255,255,255,0.1);">
-                <i class="fa-solid {% if current_user.is_developer %}fa-code{% elif current_user.is_placement %}fa-user-tie{% else %}fa-user-graduate{% endif %}"></i>
-            </div>
-            <div>
-                <div style="display: flex; align-items: center; gap: 10px;">
-                    <h2 style="font-family: 'Outfit', sans-serif; font-size: 24px; font-weight: 700; color: #fff;">
-                        {{ student_record.name if (student_record and student_record.name) else current_user.username }}
-                    </h2>
-                    <span class="status-badge" style="font-size: 11px; padding: 3px 10px; background: {% if current_user.is_developer %}rgba(244, 63, 94, 0.2); color: var(--accent-rose);{% elif current_user.is_placement %}rgba(6, 182, 212, 0.2); color: var(--accent-cyan);{% else %}rgba(139, 92, 246, 0.2); color: var(--accent-purple);{% endif %};">
-                        {{ current_user.role|capitalize }}
-                    </span>
-                </div>
-                <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px; display: flex; gap: 16px; flex-wrap: wrap;">
-                    <span><i class="fa-solid fa-id-card"></i> Username: <code>{{ current_user.username }}</code></span>
-                    {% if current_user.student_id %}
-                    <span><i class="fa-solid fa-hashtag"></i> Student ID / USN: <strong style="color: var(--accent-cyan);">{{ current_user.student_id }}</strong></span>
-                    {% endif %}
-                    <span><i class="fa-solid fa-shield-halved"></i> Zero-Trust Scope: <strong style="color: #cbd5e1;">{{ current_user.role|capitalize }}Scope</strong></span>
-                </div>
-            </div>
+      {% if student_record %}
+      <dl class="detail-list">
+        {% for f in student_fields %}
+        <div class="detail-list__item">
+          <dt class="detail-list__term">{{ f.label }}</dt>
+          <dd class="detail-list__val{% if f.missing %} text-muted{% endif %}">{{ f.value }}</dd>
         </div>
+        {% endfor %}
+      </dl>
+      {% else %}
+      <div class="empty-state">
+        <span class="empty-state__icon" aria-hidden="true"><svg class="icon icon--lg"><use href="#icon-user"></use></svg></span>
+        <p class="empty-state__title">No record found</p>
+        <p class="empty-state__line">Ask the placement office to add your student record.</p>
+      </div>
+      {% endif %}
 
-        <div style="display: flex; gap: 10px;">
-            <a href="{{ url_for('settings_page') }}" class="btn" style="background: rgba(255,255,255,0.06); color: #fff; font-size: 13px; padding: 8px 16px;">
-                <i class="fa-solid fa-sliders"></i> Preferences
-            </a>
-            <a href="{{ url_for('change_password') }}" class="btn btn-primary" style="font-size: 13px; padding: 8px 16px;">
-                <i class="fa-solid fa-key"></i> Change Password
-            </a>
-        </div>
-    </div>
+      {% if current_user.role == 'student' and not session.get('view_as') %}
+      <div class="card__foot">
+        <a href="{{ url_for('download_my_data') }}" class="card__link">Download my data</a>
+      </div>
+      {% endif %}
+    </section>
+  </div>
 
-    {% if current_user.is_student %}
-    <!-- Student Verified Academic & Placement Record -->
-    <div class="glass-card">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-            <h3 style="font-family: 'Outfit', sans-serif; font-size: 18px; color: #fff; display: flex; align-items: center; gap: 10px;">
-                <i class="fa-solid fa-graduation-cap" style="color: var(--accent-purple);"></i> Verified Placement Database Record
-            </h3>
-            <span class="status-badge online"><i class="fa-solid fa-circle-check"></i> Department Verified</span>
-        </div>
+  <aside class="main-row__side" id="report-mistake">
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Report a mistake</h2>
+      </div>
 
-        {% if student_record %}
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 20px;">
-            {% for key, val in student_record.items() %}
-            <div style="background: rgba(0, 0, 0, 0.25); border: 1px solid var(--bg-card-border); border-radius: 10px; padding: 14px;">
-                <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600; letter-spacing: 0.5px; margin-bottom: 4px;">
-                    {{ key.replace('_', ' ') }}
-                </div>
-                <div style="font-size: 15px; font-weight: 700; color: #fff; word-break: break-word;">
-                    {{ val if val is not none and val != '' else '—' }}
-                </div>
-            </div>
+      <form method="POST" action="{{ url_for('create_ticket_route') }}" class="form-grid form-grid--single">
+        <input type="hidden" name="category" value="Record Discrepancy">
+        <input type="hidden" name="priority" value="medium">
+        <input type="hidden" name="title" value="Record correction request">
+
+        <div class="field">
+          <label class="field__label" for="disc-field">Which field is wrong?</label>
+          <select id="disc-field" name="discrepancy_field" class="field__select" required>
+            {% for label in discrepancy_fields %}
+            <option value="{{ label }}">{{ label }}</option>
             {% endfor %}
-        </div>
-        {% else %}
-        <div style="text-align: center; padding: 30px; color: var(--text-muted); background: rgba(0,0,0,0.2); border-radius: 8px;">
-            <i class="fa-solid fa-file-circle-question" style="font-size: 32px; margin-bottom: 10px; display: block; color: var(--accent-cyan);"></i>
-            No direct row found matching Student ID <code>{{ current_user.student_id or current_user.username }}</code> in active spreadsheets. 
-            Once the placement officer uploads the updated candidate roster, your verified metrics will populate automatically.
-        </div>
-        {% endif %}
-
-        <div style="background: rgba(6, 182, 212, 0.08); border: 1px dashed rgba(6, 182, 212, 0.3); border-radius: 8px; padding: 12px 16px; font-size: 12.5px; color: var(--text-muted); display: flex; align-items: center; gap: 10px;">
-            <i class="fa-solid fa-circle-info" style="color: var(--accent-cyan); font-size: 16px;"></i>
-            <span>Notice an error or outdated value in your record? Raise a ticket below and the Placement Office will check it against your documents.</span>
+          </select>
         </div>
 
-        <div style="margin-top: 12px;">
-            <a href="{{ url_for('download_my_data') }}" class="btn" style="background: rgba(255,255,255,0.05); color: var(--text-main); border: 1px solid var(--bg-card-border); text-decoration: none; font-size: 12.5px;">
-                <i class="fa-solid fa-download"></i> Download my data (JSON)
-            </a>
+        <div class="field">
+          <label class="field__label" for="disc-desc">What is the correct value, and what proves it?</label>
+          <textarea id="disc-desc" name="description" class="field__textarea" placeholder="For example: my CGPA is 8.4 on the semester 6 marksheet." required></textarea>
         </div>
 
-        <!-- Quick support: a discrepancy ticket straight from the profile (same /tickets/create flow) -->
-        <details style="margin-top: 14px;">
-            <summary class="btn btn-secondary" style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; list-style: none;">
-                <i class="fa-solid fa-flag"></i> Raise a ticket for wrong information
-            </summary>
-            <form action="{{ url_for('create_ticket_route') }}" method="POST" style="margin-top: 14px; display: flex; flex-direction: column; gap: 12px;">
-                <input type="hidden" name="category" value="personal_info">
-                <input type="hidden" name="priority" value="medium">
-                <div class="form-group" style="margin-bottom: 0;">
-                    <label class="form-label" for="discrepancy-field">Which field is wrong?</label>
-                    <select id="discrepancy-field" name="title" class="form-select" required>
-                        <option value="" disabled selected>Choose a field…</option>
-                        {% for label, val in discrepancy_fields %}
-                        <option value="Personal information discrepancy: {{ label }}">{{ label }} — {{ val }}</option>
-                        {% endfor %}
-                        <option value="Personal information discrepancy: Other">Other (describe below)</option>
-                    </select>
-                </div>
-                <div class="form-group" style="margin-bottom: 0;">
-                    <label class="form-label" for="discrepancy-details">What is the correct value, and what proves it?</label>
-                    <textarea id="discrepancy-details" name="description" class="form-control" rows="3" required
-                              placeholder="e.g. CGPA shows 8.2; my semester 6 grade card says 8.4."></textarea>
-                </div>
-                <div>
-                    <button type="submit" class="btn btn-primary"><i class="fa-solid fa-paper-plane"></i> Raise a ticket</button>
-                </div>
-            </form>
-        </details>
-    </div>
-    {% elif current_user.is_placement %}
-    <!-- Placement Officer Operational Summary -->
-    <div class="glass-card">
-        <h3 style="font-family: 'Outfit', sans-serif; font-size: 18px; color: #fff; margin-bottom: 16px; display: flex; align-items: center; gap: 10px;">
-            <i class="fa-solid fa-briefcase" style="color: var(--accent-cyan);"></i> Placement Office Authority Overview
-        </h3>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px;">
-            <div style="background: rgba(0, 0, 0, 0.25); border: 1px solid var(--bg-card-border); border-radius: 10px; padding: 16px;">
-                <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Managed User Accounts</div>
-                <div style="font-size: 24px; font-weight: 700; color: var(--accent-cyan); margin: 6px 0;">{{ total_users }} Accounts</div>
-                <a href="{{ url_for('admin_users_page') }}" style="font-size: 12px; color: var(--text-muted); text-decoration: none;"><i class="fa-solid fa-arrow-right"></i> Manage Students</a>
-            </div>
-            <div style="background: rgba(0, 0, 0, 0.25); border: 1px solid var(--bg-card-border); border-radius: 10px; padding: 16px;">
-                <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Indexed Documents</div>
-                <div style="font-size: 24px; font-weight: 700; color: var(--accent-emerald); margin: 6px 0;">{{ db_stats.sources }} Files</div>
-                <a href="{{ url_for('documents_page') }}" style="font-size: 12px; color: var(--text-muted); text-decoration: none;"><i class="fa-solid fa-arrow-right"></i> Ingestion Manager</a>
-            </div>
-            <div style="background: rgba(0, 0, 0, 0.25); border: 1px solid var(--bg-card-border); border-radius: 10px; padding: 16px;">
-                <div style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600;">Audit Trail</div>
-                <div style="font-size: 24px; font-weight: 700; color: var(--accent-purple); margin: 6px 0;">Active</div>
-                <a href="{{ url_for('audit_logs_page') }}" style="font-size: 12px; color: var(--text-muted); text-decoration: none;"><i class="fa-solid fa-arrow-right"></i> View Activity Logs</a>
-            </div>
+        <button type="submit" class="btn btn--primary">Send to placement office</button>
+      </form>
+
+      {% if student_open_tickets %}
+      <div class="card__body">
+        <h3 class="field__label">Your open requests</h3>
+        <div class="card__body">
+          {% for t in student_open_tickets %}
+          <div class="card__head">
+            <a href="{{ url_for('view_ticket_route', ticket_id=t.id) }}" class="card__link">{{ t.title }}</a>
+            <span class="badge {{ 'badge--violet' if t.status == 'in_review' else 'badge--sky' }}">
+              {{ 'In review' if t.status == 'in_review' else 'Open' }}
+            </span>
+          </div>
+          {% endfor %}
         </div>
-    </div>
-    {% elif current_user.is_developer %}
-    <!-- Developer Authority Overview -->
-    <div class="glass-card">
-        <h3 style="font-family: 'Outfit', sans-serif; font-size: 18px; color: #fff; margin-bottom: 16px; display: flex; align-items: center; gap: 10px;">
-            <i class="fa-solid fa-terminal" style="color: var(--accent-rose);"></i> Developer Core Operations Overview
-        </h3>
-        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 18px;">
-            You possess full root privileges across ChromaDB vector namespaces, raw file storage, user provisioning, and runtime model configurations.
-        </p>
-        <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-            <a href="{{ url_for('dev_dashboard') }}" class="btn btn-primary" style="font-size: 13px;">
-                <i class="fa-solid fa-code"></i> Developer Control Center
-            </a>
-            <a href="{{ url_for('system_info_page') }}" class="btn" style="background: rgba(255,255,255,0.06); color: #fff; font-size: 13px;">
-                <i class="fa-solid fa-server"></i> System Diagnostics
-            </a>
-            <a href="{{ url_for('dev_danger_page') }}" class="btn btn-danger" style="font-size: 13px;">
-                <i class="fa-solid fa-radiation"></i> Danger Zone
-            </a>
-        </div>
-    </div>
-    {% endif %}
-
-    <!-- Account Security & Offline Privacy Status -->
-    <div class="glass-card">
-        <h3 style="font-family: 'Outfit', sans-serif; font-size: 18px; color: #fff; margin-bottom: 16px; display: flex; align-items: center; gap: 10px;">
-            <i class="fa-solid fa-shield-halved" style="color: var(--accent-emerald);"></i> Account Security & Offline Privacy
-        </h3>
-
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px;">
-            <div style="display: flex; align-items: flex-start; gap: 12px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 8px;">
-                <i class="fa-solid fa-lock" style="color: var(--accent-emerald); font-size: 18px; margin-top: 2px;"></i>
-                <div>
-                    <div style="font-weight: 600; font-size: 13.5px; color: #fff;">100% Offline Storage</div>
-                    <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">No external APIs, cloud servers, or third-party analytics. All data stays local.</div>
-                </div>
-            </div>
-
-            <div style="display: flex; align-items: flex-start; gap: 12px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 8px;">
-                <i class="fa-solid fa-user-shield" style="color: var(--accent-cyan); font-size: 18px; margin-top: 2px;"></i>
-                <div>
-                    <div style="font-weight: 600; font-size: 13.5px; color: #fff;">Zero-Trust Scoping</div>
-                    <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Server-enforced query scopes prevent cross-student record visibility.</div>
-                </div>
-            </div>
-
-            <div style="display: flex; align-items: flex-start; gap: 12px; padding: 12px; background: rgba(0,0,0,0.2); border-radius: 8px;">
-                <i class="fa-solid fa-key" style="color: #fbbf24; font-size: 18px; margin-top: 2px;"></i>
-                <div>
-                    <div style="font-weight: 600; font-size: 13.5px; color: #fff;">Password Status</div>
-                    <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
-                        {% if current_user.must_change_password %}
-                        <span style="color: #fbbf24;">Temporary password active — update recommended.</span>
-                        {% else %}
-                        <span style="color: var(--accent-emerald);">Personal password verified and secure.</span>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+      </div>
+      {% endif %}
+    </section>
+  </aside>
 </div>
 {% endblock %}

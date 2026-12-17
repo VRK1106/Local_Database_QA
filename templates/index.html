@@ -1,560 +1,351 @@
 {% extends "base.html" %}
 
-{% block title %}Q&A Studio - Local Database QA System{% endblock %}
-{% block header_title %}Local Q&A Studio{% endblock %}
-
-{% block extra_head %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/query.css') }}">
-{% endblock %}
+{% block title %}Home — Campus Answers{% endblock %}
+{% block page_title %}{{ greeting_text }}, {{ first_name }}{% endblock %}
+{% block page_sub %}{{ today_str }}{% endblock %}
 
 {% block content %}
-<div class="qa-container" id="qa-container">
-    <!-- Left Column: Query Input & Answer Output -->
-    <div class="left-col">
-        <button type="button" id="reopen-panel-btn" class="reopen-panel-btn" onclick="toggleParametersPanel()">
-            <i class="fa-solid {% if current_user.is_student %}fa-graduation-cap{% else %}fa-sliders{% endif %}"></i> 
-            {% if current_user.is_student %}Show Student Placement Hub{% elif current_user.is_placement %}Show Search Preferences{% else %}Show Parameters & Namespaces{% endif %}
-        </button>
+{% set is_officer = (effective_role == 'placement') %}
 
-        {% if current_user.is_student %}
-        <!-- Executive Student Hero Card & 4-Stat KPI Grid -->
-        <div class="student-hero-card">
-            <div class="student-hero-header">
-                <div class="student-identity">
-                    <div class="student-avatar-badge">
-                        <i class="fa-solid fa-graduation-cap"></i>
-                    </div>
-                    <div>
-                        <div class="student-greeting-name">
-                            Welcome back, {{ current_user.username }}!
-                        </div>
-                        <div class="student-greeting-sub">
-                            USN: <span class="student-usn-badge">{{ current_user.student_id or 'Verified Candidate' }}</span>
-                            &bull; Placement Intelligence Assistant
-                        </div>
-                    </div>
-                </div>
-                <div style="display: flex; align-items: center; gap: 8px;">
-                    <a href="{{ url_for('tickets_list') }}" class="btn" style="background: rgba(6, 182, 212, 0.15); color: var(--accent-cyan); padding: 5px 12px; font-size: 11.5px; border: 1px solid rgba(6, 182, 212, 0.35); text-decoration: none; border-radius: var(--radius-md); display: inline-flex; align-items: center; gap: 6px;" title="File an academic discrepancy or placement issue ticket">
-                        <i class="fa-solid fa-headset"></i> Support Tickets
-                    </a>
-                    <a href="{{ url_for('profile_page') }}" class="btn" style="background: rgba(255, 255, 255, 0.08); color: #fff; padding: 5px 12px; font-size: 11.5px; border: 1px solid var(--bg-card-border); text-decoration: none; border-radius: var(--radius-md); display: inline-flex; align-items: center; gap: 6px;">
-                        Full Profile <i class="fa-solid fa-arrow-right"></i>
-                    </a>
-                </div>
-            </div>
-
-            <!-- 4 Balanced Mini-Stat KPI Cards -->
-            <div class="student-kpi-grid">
-                <div class="kpi-mini-card">
-                    <span class="kpi-label"><i class="fa-solid fa-chart-line" style="color: var(--accent-cyan);"></i> Verified CGPA</span>
-                    <div class="kpi-value cyan">{{ student_record.get('cgpa') or student_record.get('CGPA') or '—' if student_record else '—' }}</div>
-                    <span class="kpi-foot">Scale: 10.0</span>
-                </div>
-                <div class="kpi-mini-card">
-                    <span class="kpi-label"><i class="fa-solid fa-code-branch" style="color: var(--accent-purple);"></i> Department</span>
-                    <div class="kpi-value white" title="{{ student_record.get('specialization') or student_record.get('Branch') or student_record.get('Department') or 'General' if student_record else 'General' }}">{{ student_record.get('specialization') or student_record.get('Branch') or student_record.get('Department') or 'General' if student_record else 'General' }}</div>
-                    <span class="kpi-foot">Academic Branch</span>
-                </div>
-                <div class="kpi-mini-card">
-                    {% set cur_backlogs = student_record.get('backlogs', student_record.get('Backlogs', 0)) if student_record else 0 %}
-                    <span class="kpi-label"><i class="fa-solid fa-circle-exclamation" style="color: {% if cur_backlogs|int > 0 %}var(--accent-rose){% else %}var(--accent-emerald){% endif %};"></i> Active Backlogs</span>
-                    <div class="kpi-value {% if cur_backlogs|int > 0 %}rose{% else %}emerald{% endif %}">{{ cur_backlogs }}</div>
-                    <span class="kpi-foot">{% if cur_backlogs|int == 0 %}Clear Record{% else %}Requires Clearing{% endif %}</span>
-                </div>
-                <div class="kpi-mini-card">
-                    {% set cur_status = student_record.get('placed_company') or student_record.get('Placed_Company') or student_record.get('placement_status') or 'Eligible' if student_record else 'Eligible' %}
-                    <span class="kpi-label"><i class="fa-solid fa-trophy" style="color: var(--accent-amber);"></i> Drive Status</span>
-                    <div class="kpi-value amber" style="font-size: 13.5px;">{{ cur_status if cur_status not in ['No', 'None', '-'] else 'Eligible' }}</div>
-                    <span class="kpi-foot">Campus Recruitment</span>
-                </div>
-            </div>
-        </div>
-        {% endif %}
-        
-        <!-- Modern Unified Prompt Studio Card -->
-        <form id="qa-form" class="query-box">
-            <input type="hidden" name="mode" id="selected-mode" value="{{ mode }}">
-
-            <!-- Segmented Pipeline Mode Controller -->
-            <div class="mode-selector">
-                {% if current_user.is_developer %}
-                <button type="button" class="mode-btn {% if mode == 'rag' or not mode %}active{% endif %}" onclick="setMode('rag', event)">
-                    <i class="fa-solid fa-microchip"></i> RAG Pipeline (ChromaDB + LLM)
-                </button>
-                <button type="button" class="mode-btn {% if mode == 'direct' %}active{% endif %}" onclick="setMode('direct', event)">
-                    <i class="fa-solid fa-terminal"></i> Direct LLM Inference
-                </button>
-                <button type="button" class="mode-btn {% if mode == 'fact_check' %}active{% endif %}" onclick="setMode('fact_check', event)" title="Paste any statement or rumour; it is checked against your documents">
-                    <i class="fa-solid fa-scale-balanced"></i> Fact-Check a Claim
-                </button>
-                <button type="button" class="mode-btn {% if mode == 'search_only' %}active{% endif %}" onclick="setMode('search_only', event)">
-                    <i class="fa-solid fa-vector-square"></i> Vector k-NN Retrieval Only
-                </button>
-                {% elif current_user.is_placement %}
-                <button type="button" class="mode-btn {% if mode == 'rag' or not mode %}active{% endif %}" onclick="setMode('rag', event)">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i> Document Search &amp; AI Answer
-                </button>
-                <button type="button" class="mode-btn {% if mode == 'direct' %}active{% endif %}" onclick="setMode('direct', event)">
-                    <i class="fa-solid fa-comments"></i> General AI Assistant
-                </button>
-                <button type="button" class="mode-btn {% if mode == 'fact_check' %}active{% endif %}" onclick="setMode('fact_check', event)" title="Paste any statement or rumour; it is checked against your documents">
-                    <i class="fa-solid fa-scale-balanced"></i> Fact-Check a Claim
-                </button>
-                <button type="button" class="mode-btn {% if mode == 'search_only' %}active{% endif %}" onclick="setMode('search_only', event)">
-                    <i class="fa-solid fa-file-magnifying-glass"></i> Search Excerpts Only
-                </button>
-                {% else %}
-                <button type="button" class="mode-btn {% if mode == 'rag' or not mode %}active{% endif %}" onclick="setMode('rag', event)">
-                    <i class="fa-solid fa-graduation-cap"></i> Student AI Assistant
-                </button>
-                <button type="button" class="mode-btn {% if mode == 'direct' %}active{% endif %}" onclick="setMode('direct', event)">
-                    <i class="fa-solid fa-comment-dots"></i> General Discussion
-                </button>
-                <button type="button" class="mode-btn {% if mode == 'fact_check' %}active{% endif %}" onclick="setMode('fact_check', event)" title="Paste any statement or rumour; it is checked against your documents">
-                    <i class="fa-solid fa-scale-balanced"></i> Fact-Check a Claim
-                </button>
-                {% endif %}
-            </div>
-
-            <!-- Voice status (offline Whisper) -->
-            <div id="voice-status-banner" class="voice-banner" role="status" aria-live="polite" hidden>
-                <span id="voice-status-text"></span>
-                <div id="voice-meter" class="voice-meter" hidden><div id="mic-volume-bar"></div></div>
-            </div>
-
-            <!-- Quick Suggestion Question Chips -->
-            <div class="quick-chips-container">
-                <span style="font-size: 11px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 5px; margin-right: 2px; font-weight: 600;">
-                    <i class="fa-solid fa-lightbulb" style="color: var(--accent-amber);"></i> Quick:
-                </span>
-                {% if current_user.is_student %}
-                <button type="button" class="quick-chip" onclick="applySuggestion('Am I eligible for upcoming campus placement drives?')">
-                    <i class="fa-solid fa-circle-check" style="color: var(--accent-emerald);"></i> Placement Eligibility
-                </button>
-                <button type="button" class="quick-chip" onclick="applySuggestion('What is the college policy on dream offers and PPOs?')">
-                    <i class="fa-solid fa-file-contract" style="color: var(--accent-cyan);"></i> PPO &amp; Dream Policy
-                </button>
-                <button type="button" class="quick-chip" onclick="applySuggestion('What is my verified academic standing and CGPA recorded with placement cell?')">
-                    <i class="fa-solid fa-graduation-cap" style="color: var(--accent-purple);"></i> My Academic Standing
-                </button>
-                <button type="button" class="quick-chip" onclick="applySuggestion('What are the minimum eligibility criteria and backlogs allowed for Tier-1 companies?')">
-                    <i class="fa-solid fa-building-columns" style="color: var(--accent-amber);"></i> Tier-1 Criteria
-                </button>
-                {% else %}
-                <button type="button" class="quick-chip" onclick="applySuggestion('List the placement eligibility criteria for visiting companies')">
-                    <i class="fa-solid fa-magnifying-glass" style="color: var(--accent-cyan);"></i> Eligibility Criteria
-                </button>
-                <button type="button" class="quick-chip" onclick="applySuggestion('Summarize the latest placement circulars and schedules')">
-                    <i class="fa-solid fa-newspaper" style="color: var(--accent-purple);"></i> Recent Circulars
-                </button>
-                <button type="button" class="quick-chip" onclick="applySuggestion('What are the attendance requirements for placement training sessions?')">
-                    <i class="fa-solid fa-user-clock" style="color: var(--accent-amber);"></i> Training Attendance
-                </button>
-                {% endif %}
-            </div>
-
-            <!-- Target Document Scope Selector (Single or Multi-File Querying) -->
-            <div class="document-scope-bar" id="document-scope-bar">
-                <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 6px;">
-                    <div style="display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #cbd5e1;">
-                        <i class="fa-solid fa-folder-tree" style="color: var(--accent-cyan);"></i> Target Documents:
-                        <span id="scope-status-label" style="font-size: 11px; color: var(--accent-emerald); font-weight: 500;">All Files (Global Cross-Doc QA)</span>
-                    </div>
-                    <div style="display: flex; gap: 6px;">
-                        <button type="button" id="btn-select-all-docs" class="scope-action-btn active" onclick="selectAllScopeDocs()" title="Query across all database documents simultaneously">
-                            <i class="fa-solid fa-globe"></i> All Files
-                        </button>
-                        <button type="button" id="btn-clear-docs" class="scope-action-btn" onclick="clearAllScopeDocs()" title="Clear selection">
-                            <i class="fa-solid fa-xmark"></i> Clear
-                        </button>
-                    </div>
-                </div>
-
-                <div class="scope-chips-list" style="display: flex; flex-wrap: wrap; gap: 6px; max-height: 80px; overflow-y: auto;">
-                    {% if accessible_documents %}
-                        {% for doc in accessible_documents %}
-                        <label class="scope-doc-chip" title="Click to filter {{ doc.name }}">
-                            <input type="checkbox" name="sources" value="{{ doc.name }}" class="doc-source-checkbox" {% if doc.name in selected_sources %}checked{% endif %}>
-                            <i class="fa-solid {% if doc.name.endswith('.xlsx') or doc.name.endswith('.csv') %}fa-file-excel{% elif doc.name.endswith('.pdf') %}fa-file-pdf{% else %}fa-file-lines{% endif %}"></i>
-                            <span class="chip-filename">{{ doc.name }}</span>
-                            <span class="chip-vis {% if doc.visibility == 'public' %}vis-public{% else %}vis-internal{% endif %}">{{ doc.visibility|upper }}</span>
-                        </label>
-                        {% endfor %}
-                    {% else %}
-                        <span style="font-size: 11px; color: var(--text-muted); font-style: italic;">No uploaded documents found.</span>
-                    {% endif %}
-                </div>
-            </div>
-
-            <!-- Unified Interactive Prompt Input -->
-            <div class="query-input-wrapper">
-                <textarea name="q" id="query-input" class="query-textarea" placeholder="Ask any question about your local database documents, circulars, or placement criteria..." required>{{ query }}</textarea>
-                
-                <div class="query-bottom-bar">
-                    <div class="query-bottom-left">
-                        <button type="button" id="mic-btn" class="mic-btn" title="Ask by voice (offline)" aria-label="Ask by voice" aria-pressed="false">
-                            <i class="fa-solid fa-microphone" id="mic-icon"></i>
-                        </button>
-                        <span class="status-badge" style="font-size: 11px; padding: 4px 10px; background: rgba(255,255,255,0.04); color: var(--text-muted); border: 1px solid var(--bg-card-border); gap: 6px;">
-                            <i class="fa-solid fa-shield-halved" style="color: var(--accent-emerald);"></i> Runs 100% offline
-                        </span>
-                    </div>
-
-                    <div class="query-bottom-right">
-                        <span class="query-shortcut-hint">Press <strong>Enter ↵</strong> to ask</span>
-                        <button type="submit" id="submit-btn" class="send-btn">
-                            <i class="fa-solid fa-paper-plane" id="btn-icon"></i>
-                            <span id="btn-text">Ask</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-        </form>
-
-        <!-- Answer / Stream Output Section -->
-        <div class="answer-card" id="answer-card" hidden>
-            <div class="answer-header">
-                <div class="answer-title">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i> 
-                    <span id="card-mode-title">{% if mode == 'rag' %}Answer from your documents{% elif mode == 'direct' %}Direct Ollama Response{% else %}Vector Retrieval Matches{% endif %}</span>
-                </div>
-                <div style="display: flex; align-items: center; gap: 8px;" id="answer-header-badges">
-                    <span id="trust-badge-container"></span>
-                    <span class="status-badge online">
-                        <i class="fa-solid fa-microchip"></i> <span id="active-model-name">{{ selected_model }}</span>
-                    </span>
-                </div>
-            </div>
-
-            <div class="answer-question" id="answer-question"></div>
-            <div class="answer-body" id="answer-text"></div>
-            <div class="trust-panel" id="trust-panel" hidden></div>
-
-            <div class="answer-meta" id="answer-meta"></div>
-        </div>
-
-        {% if not current_user.is_student %}
-        <!-- Source Document References (Placement Officers / Admins) -->
-        <div class="glass-card citations-card" id="citations-container" hidden>
-            <div class="citations-title">
-                <i class="fa-solid fa-paperclip"></i> Sources used (<span id="citation-count">0</span>)
-            </div>
-            <div id="citation-list" class="citation-list"></div>
-            <details id="citation-sql" class="citation-sql" hidden>
-                <summary><i class="fa-solid fa-database"></i> SQL the system ran</summary>
-                <pre><code></code></pre>
-            </details>
-        </div>
-        {% endif %}
-    </div>
-
-    {% if current_user.is_developer %}
-    <!-- Right Column: Technical Core Engine Parameters (Developer View) -->
-    <div class="right-col" id="qa-right-col">
-        <div class="options-panel">
-            <div class="panel-title" style="display: flex; align-items: center; justify-content: space-between;">
-                <span style="display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--accent-rose); font-family: 'Outfit', sans-serif;">
-                    <i class="fa-solid fa-microchip"></i> Engine Pipeline & QA Parameters
-                </span>
-                <button type="button" class="panel-toggle-btn" onclick="toggleParametersPanel()" title="Collapse Panel">
-                    <i class="fa-solid fa-angles-right"></i>
-                </button>
-            </div>
-
-            <div class="form-group">
-                <label class="form-label" style="font-size: 11.5px; font-weight: 600; color: #cbd5e1; display: flex; justify-content: space-between;">
-                    <span><i class="fa-solid fa-brain" style="color: var(--accent-rose);"></i> LLM Inference Checkpoint</span>
-                    <span style="font-family: monospace; font-size: 10px; color: var(--accent-rose);">Ollama Engine</span>
-                </label>
-                <select name="model" id="model-select" class="form-select" style="font-size: 12.5px; font-family: monospace;">
-                    {% for m in available_models %}
-                        <option value="{{ m }}" {% if m == selected_model %}selected{% endif %}>{{ m }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label class="form-label" style="font-size: 11.5px; font-weight: 600; color: #cbd5e1; display: flex; justify-content: space-between;">
-                    <span><i class="fa-solid fa-layer-group" style="color: var(--accent-cyan);"></i> Vector Retriever Top-K</span>
-                    <span style="font-family: monospace; font-size: 10px; color: var(--accent-cyan);">Similarity k</span>
-                </label>
-                <select name="top_k" id="top-k-select" class="form-select" style="font-size: 12.5px; font-family: monospace;">
-                    <option value="2" {% if top_k == 2 %}selected{% endif %}>k=2 (Sparse Vector Window)</option>
-                    <option value="4" {% if top_k == 4 %}selected{% endif %}>k=4 (Dense Vector Balanced)</option>
-                    <option value="6" {% if top_k == 6 or not top_k %}selected{% endif %}>k=6 (High-Recall Multi-Chunk - Default)</option>
-                    <option value="8" {% if top_k == 8 %}selected{% endif %}>k=8 (Deep Context Aggregation)</option>
-                    <option value="12" {% if top_k == 12 %}selected{% endif %}>k=12 (Exhaustive Semantic Search)</option>
-                </select>
-                <div style="font-size: 10.5px; color: var(--text-muted); margin-top: 4px;">Cosine nearest-neighbors pulled from ChromaDB collection.</div>
-            </div>
-
-            <div class="form-group" style="background: rgba(255,255,255,0.02); padding: 10px; border-radius: 8px; border: 1px solid var(--bg-card-border);">
-                <label class="form-label" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; margin-bottom: 2px;">
-                    <span style="font-size: 12px; font-weight: 600; color: #e2e8f0;">
-                        <i class="fa-solid fa-shield-halved" style="color: var(--accent-emerald);"></i> NLI Cross-Encoder Guard
-                    </span>
-                    <input type="checkbox" id="trust-checkbox" style="accent-color: var(--accent-cyan); width: 16px; height: 16px; cursor: pointer;" checked>
-                </label>
-                <div style="font-size: 10.5px; color: var(--text-muted);">DeBERTa/NLI entailment classifier verifying premise-to-hypothesis consistency (&tau; &ge; 0.5).</div>
-            </div>
-
-            <div class="form-group" style="background: rgba(255,255,255,0.02); padding: 10px; border-radius: 8px; border: 1px solid var(--bg-card-border);">
-                <label class="form-label" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; margin-bottom: 2px;">
-                    <span style="font-size: 12px; font-weight: 600; color: #e2e8f0;">
-                        <i class="fa-solid fa-volume-high" style="color: var(--accent-cyan);"></i> Speech Dispatcher (TTS)
-                    </span>
-                    <input type="checkbox" id="tts-checkbox" style="accent-color: var(--accent-cyan); width: 16px; height: 16px; cursor: pointer;">
-                </label>
-                <div style="font-size: 10.5px; color: var(--text-muted);">Reads each finished answer aloud using your computer's built-in voices.</div>
-            </div>
-
-            <div class="form-group">
-                <label class="form-label" style="font-size: 11.5px; font-weight: 600; color: #cbd5e1;">
-                    <i class="fa-solid fa-database" style="color: var(--accent-amber);"></i> ChromaDB Namespaces (All Access)
-                </label>
-                <div class="doc-filter-list" style="max-height: 180px; overflow-y: auto;">
-                    {% if db_stats.source_details %}
-                        {% for doc in db_stats.source_details %}
-                            <label class="doc-filter-item">
-                                <input type="checkbox" name="sources" value="{{ doc.name }}" class="doc-source-checkbox" {% if doc.name in selected_sources %}checked{% endif %}>
-                                <span class="text-truncate">{{ doc.name }}</span>
-                                <span style="font-size: 10px; font-family: monospace; padding: 1px 5px; border-radius: 4px; margin-left: auto; {% if doc.visibility == 'public' %}background: rgba(16, 185, 129, 0.2); color: var(--accent-emerald);{% else %}background: rgba(244, 63, 94, 0.2); color: var(--accent-rose);{% endif %}">
-                                    {{ doc.visibility|upper }}
-                                </span>
-                            </label>
-                        {% endfor %}
-                    {% else %}
-                        <div style="font-size: 12px; color: var(--text-muted); padding: 8px;">
-                            No collections indexed yet.
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-    </div>
-    {% elif current_user.is_placement %}
-    <!-- Right Column: Settings & Filters (Placement Officers - Non-Technical) -->
-    <div class="right-col" id="qa-right-col">
-        <div class="options-panel">
-            <div class="panel-title" style="display: flex; align-items: center; justify-content: space-between;">
-                <span style="display: flex; align-items: center; gap: 8px; font-family: 'Outfit', sans-serif;">
-                    <i class="fa-solid fa-sliders" style="color: var(--accent-cyan);"></i> Search & Assistant Preferences
-                </span>
-                <button type="button" class="panel-toggle-btn" onclick="toggleParametersPanel()" title="Collapse Panel">
-                    <i class="fa-solid fa-angles-right"></i>
-                </button>
-            </div>
-
-            <div class="form-group">
-                <label class="form-label" style="font-size: 12.5px; font-weight: 600; color: #e2e8f0;">
-                    <i class="fa-solid fa-brain" style="color: var(--accent-purple);"></i> Assistant Engine
-                </label>
-                <select name="model" id="model-select" class="form-select" style="font-size: 13px;">
-                    {% for m in available_models %}
-                        <option value="{{ m }}" {% if m == selected_model %}selected{% endif %}>{{ m }}</option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <div class="form-group">
-                <label class="form-label" style="font-size: 12.5px; font-weight: 600; color: #e2e8f0;">
-                    <i class="fa-solid fa-layer-group" style="color: var(--accent-cyan);"></i> Search Depth
-                </label>
-                <select name="top_k" id="top-k-select" class="form-select" style="font-size: 13px;">
-                    <option value="2" {% if top_k == 2 %}selected{% endif %}>Fast Summary (2 Sources)</option>
-                    <option value="4" {% if top_k == 4 %}selected{% endif %}>Quick (4 Sources)</option>
-                    <option value="6" {% if top_k == 6 or not top_k %}selected{% endif %}>Standard (6 Sources - Recommended)</option>
-                    <option value="8" {% if top_k == 8 %}selected{% endif %}>In-Depth Research (8 Sources)</option>
-                </select>
-                <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Number of relevant document excerpts cross-referenced.</div>
-            </div>
-
-            <div class="form-group" style="background: rgba(255,255,255,0.02); padding: 10px; border-radius: 8px; border: 1px solid var(--bg-card-border);">
-                <label class="form-label" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; margin-bottom: 2px;">
-                    <span style="font-size: 12.5px; font-weight: 600; color: #e2e8f0;">
-                        <i class="fa-solid fa-shield-halved" style="color: var(--accent-emerald);"></i> Strict Fact-Checking
-                    </span>
-                    <input type="checkbox" id="trust-checkbox" style="accent-color: var(--accent-cyan); width: 16px; height: 16px; cursor: pointer;" checked>
-                </label>
-                <div style="font-size: 11px; color: var(--text-muted);">Cross-checks AI answers against retrieved text to prevent hallucinations.</div>
-            </div>
-
-            <div class="form-group" style="background: rgba(255,255,255,0.02); padding: 10px; border-radius: 8px; border: 1px solid var(--bg-card-border);">
-                <label class="form-label" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; margin-bottom: 2px;">
-                    <span style="font-size: 12.5px; font-weight: 600; color: #e2e8f0;">
-                        <i class="fa-solid fa-volume-high" style="color: var(--accent-cyan);"></i> Read Answers Aloud
-                    </span>
-                    <input type="checkbox" id="tts-checkbox" style="accent-color: var(--accent-cyan); width: 16px; height: 16px; cursor: pointer;">
-                </label>
-                <div style="font-size: 11px; color: var(--text-muted);">Speaks the generated response aloud using browser audio.</div>
-            </div>
-
-            <div class="form-group">
-                <label class="form-label" style="font-size: 12.5px; font-weight: 600; color: #e2e8f0;">
-                    <i class="fa-solid fa-folder-tree" style="color: var(--accent-amber);"></i> Search Specific Documents
-                </label>
-                <div class="doc-filter-list" style="max-height: 180px; overflow-y: auto;">
-                    {% if db_stats.source_details %}
-                        {% for doc in db_stats.source_details %}
-                            {% if current_user.is_placement or doc.visibility == 'public' %}
-                                <label class="doc-filter-item">
-                                    <input type="checkbox" name="sources" value="{{ doc.name }}" class="doc-source-checkbox" {% if doc.name in selected_sources %}checked{% endif %}>
-                                    <span class="text-truncate">{{ doc.name }}</span>
-                                </label>
-                            {% endif %}
-                        {% endfor %}
-                    {% else %}
-                        <div style="font-size: 12px; color: var(--text-muted); padding: 8px;">
-                            No documents indexed yet.
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
-        </div>
-    </div>
-    {% elif current_user.is_student %}
-    <!-- Right Column: Student Placement Hub (Academic Snapshot, Public Circulars, Readiness) -->
-    <div class="right-col" id="qa-right-col">
-        <div class="options-panel">
-            <div class="panel-title" style="display: flex; align-items: center; justify-content: space-between;">
-                <span style="display: flex; align-items: center; gap: 8px; font-family: 'Outfit', sans-serif;">
-                    <i class="fa-solid fa-graduation-cap" style="color: var(--accent-cyan);"></i> Student Placement Hub
-                </span>
-                <button type="button" class="panel-toggle-btn" onclick="toggleParametersPanel()" title="Collapse Panel">
-                    <i class="fa-solid fa-angles-right"></i>
-                </button>
-            </div>
-
-            <!-- Card 1: Verified Academic Snapshot -->
-            <div class="form-group" style="background: rgba(255,255,255,0.02); padding: 12px; border-radius: 8px; border: 1px solid var(--bg-card-border);">
-                <div style="font-size: 12px; font-weight: 600; color: #e2e8f0; display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
-                    <span><i class="fa-solid fa-id-card" style="color: var(--accent-purple);"></i> Verified Record</span>
-                    <span style="font-size: 10px; color: var(--accent-emerald); font-weight: 500;"><i class="fa-solid fa-shield-halved"></i> Official</span>
-                </div>
-                {% if student_record %}
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11.5px;">
-                    <div style="background: rgba(0,0,0,0.25); padding: 8px; border-radius: 6px;">
-                        <span style="color: var(--text-muted); font-size: 10px; display: block;">CGPA</span>
-                        <strong style="color: var(--accent-cyan); font-size: 14px;">{{ student_record.get('cgpa') or student_record.get('CGPA') or '—' }}</strong>
-                    </div>
-                    <div style="background: rgba(0,0,0,0.25); padding: 8px; border-radius: 6px;">
-                        <span style="color: var(--text-muted); font-size: 10px; display: block;">Branch</span>
-                        <strong style="color: #fff; font-size: 12px;">{{ student_record.get('specialization') or student_record.get('Branch') or student_record.get('Department') or '—' }}</strong>
-                    </div>
-                    <div style="background: rgba(0,0,0,0.25); padding: 8px; border-radius: 6px;">
-                        <span style="color: var(--text-muted); font-size: 10px; display: block;">Active Backlogs</span>
-                        {% set cur_r_backlogs = student_record.get('backlogs', student_record.get('Backlogs', 0)) %}
-                        <strong style="color: {% if cur_r_backlogs|int > 0 %}var(--accent-rose){% else %}var(--accent-emerald){% endif %}; font-size: 13px;">
-                            {{ cur_r_backlogs }}
-                        </strong>
-                    </div>
-                    <div style="background: rgba(0,0,0,0.25); padding: 8px; border-radius: 6px;">
-                        <span style="color: var(--text-muted); font-size: 10px; display: block;">Drive Status</span>
-                        {% set cur_r_status = student_record.get('placed_company') or student_record.get('Placed_Company') or student_record.get('placement_status') or 'Eligible' %}
-                        <strong style="color: #fff; font-size: 11px;">
-                            {{ cur_r_status if cur_r_status not in ['No', 'None', '-'] else 'Eligible' }}
-                        </strong>
-                    </div>
-                </div>
-                {% else %}
-                <div style="font-size: 11.5px; color: var(--text-muted); text-align: center; padding: 8px 0;">
-                    <i class="fa-solid fa-circle-notch fa-spin" style="color: var(--accent-cyan);"></i> Roster sync in progress.
-                </div>
-                {% endif %}
-                <div style="text-align: right; margin-top: 8px;">
-                    <a href="{{ url_for('profile_page') }}" style="font-size: 11px; color: var(--accent-cyan); text-decoration: none;">
-                        Detailed Profile &rarr;
-                    </a>
-                </div>
-            </div>
-
-            <!-- Card 2: Official Public Circulars & Policies -->
-            <div class="form-group">
-                <label class="form-label" style="font-size: 12px; font-weight: 600; color: #e2e8f0; display: flex; align-items: center; justify-content: space-between;">
-                    <span><i class="fa-solid fa-bullhorn" style="color: var(--accent-amber);"></i> Placement Circulars</span>
-                    <span style="font-size: 10px; color: var(--text-muted);">{{ public_docs|length if public_docs else 0 }} available</span>
-                </label>
-                <div class="doc-filter-list" style="max-height: 160px; overflow-y: auto;">
-                    {% if public_docs %}
-                        {% for doc in public_docs %}
-                            <div style="display: flex; align-items: center; justify-content: space-between; padding: 7px 8px; border-bottom: 1px dashed rgba(255,255,255,0.06); font-size: 12px;">
-                                <div style="display: flex; align-items: center; gap: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 170px;" title="{{ doc.name }}">
-                                    <i class="fa-solid fa-file-lines" style="color: var(--accent-cyan); font-size: 11px;"></i>
-                                    <span style="color: var(--text-main); font-weight: 500;">{{ doc.name }}</span>
-                                </div>
-                                <a href="{{ url_for('view_document_file', filename=doc.name) }}" target="_blank" class="btn" style="background: rgba(6, 182, 212, 0.15); color: var(--accent-cyan); padding: 2px 7px; font-size: 10.5px; border: 1px solid rgba(6, 182, 212, 0.3); border-radius: 4px; text-decoration: none;" title="Open document">
-                                    <i class="fa-solid fa-arrow-up-right-from-square"></i> View
-                                </a>
-                            </div>
-                        {% endfor %}
-                    {% else %}
-                        <div style="font-size: 11.5px; color: var(--text-muted); padding: 8px; text-align: center;">
-                            No public circulars published yet.
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
-
-            <!-- Card 3: Recruitment Readiness Checklist -->
-            <div class="form-group" style="background: rgba(255,255,255,0.02); padding: 12px; border-radius: 8px; border: 1px solid var(--bg-card-border);">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-                    <span style="font-size: 12px; font-weight: 600; color: #e2e8f0;">
-                        <i class="fa-solid fa-list-check" style="color: var(--accent-emerald);"></i> Placement Readiness
-                    </span>
-                    <span id="readiness-percent" style="font-size: 11px; font-weight: 700; color: var(--accent-emerald);">0%</span>
-                </div>
-                <div style="width: 100%; height: 5px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; margin-bottom: 10px;">
-                    <div id="readiness-bar" style="width: 0%; height: 100%; background: linear-gradient(90deg, var(--accent-cyan), var(--accent-emerald)); transition: width 0.3s ease;"></div>
-                </div>
-                <div id="student-checklist">
-                    <label class="checklist-item" onclick="updateChecklist('resume')">
-                        <input type="checkbox" id="check-resume" style="accent-color: var(--accent-emerald);">
-                        <span>Updated ATS-friendly Resume</span>
-                    </label>
-                    <label class="checklist-item" onclick="updateChecklist('portfolio')">
-                        <input type="checkbox" id="check-portfolio" style="accent-color: var(--accent-emerald);">
-                        <span>GitHub / Portfolio Projects Live</span>
-                    </label>
-                    <label class="checklist-item" onclick="updateChecklist('aptitude')">
-                        <input type="checkbox" id="check-aptitude" style="accent-color: var(--accent-emerald);">
-                        <span>Aptitude & Reasoning Practice</span>
-                    </label>
-                    <label class="checklist-item" onclick="updateChecklist('core_tech')">
-                        <input type="checkbox" id="check-core_tech" style="accent-color: var(--accent-emerald);">
-                        <span>Core CS Subjects & DSA Review</span>
-                    </label>
-                    <label class="checklist-item" onclick="updateChecklist('mock_hr')">
-                        <input type="checkbox" id="check-mock_hr" style="accent-color: var(--accent-emerald);">
-                        <span>HR & Behavioral Prep Completed</span>
-                    </label>
-                </div>
-            </div>
-
-            <!-- Voice Dispatcher for Students -->
-            <div class="form-group" style="background: rgba(255,255,255,0.02); padding: 10px; border-radius: 8px; border: 1px solid var(--bg-card-border);">
-                <label class="form-label" style="display: flex; justify-content: space-between; align-items: center; cursor: pointer; margin-bottom: 2px;">
-                    <span style="font-size: 12px; font-weight: 600; color: #e2e8f0;">
-                        <i class="fa-solid fa-volume-high" style="color: var(--accent-cyan);"></i> Read Answers Aloud
-                    </span>
-                    <input type="checkbox" id="tts-checkbox" style="accent-color: var(--accent-cyan); width: 16px; height: 16px; cursor: pointer;">
-                </label>
-                <div style="font-size: 10.5px; color: var(--text-muted);">Listen to assistant answers via audio synthesis.</div>
-            </div>
-        </div>
-    </div>
+<section class="hero" aria-label="Ask a question">
+  <p class="hero__context">Placement year {{ placement_year }}</p>
+  <h2 class="hero__heading">
+    {% if is_officer %}
+      Ask about any student, drive or circular
+    {% else %}
+      Ask about drives, rules or your own record
     {% endif %}
+  </h2>
+
+  <form id="qa-form" class="input-group" onsubmit="event.preventDefault(); startStreamingQuery();">
+    <label for="query-input" class="sr-only">Ask a question</label>
+    <input id="query-input"
+           name="query"
+           type="text"
+           class="input-group__input"
+           value="{{ query }}"
+           placeholder="{% if is_officer %}For example: how many CSE students have no backlogs?{% else %}For example: am I eligible for the Infosys drive?{% endif %}"
+           autocomplete="off">
+    <button type="submit" id="submit-btn" class="btn btn--primary">
+      <span id="btn-icon" aria-hidden="true"></span>
+      <span id="btn-text">Ask</span>
+    </button>
+
+    <input type="hidden" id="selected-mode" value="{{ mode or 'rag' }}">
+    <input type="hidden" id="model-select" value="{{ selected_model }}">
+    <input type="hidden" id="top-k-select" value="{{ top_k or 5 }}">
+    <input type="checkbox" id="trust-checkbox" checked class="sr-only" aria-hidden="true" tabindex="-1">
+  </form>
+
+  {% if is_officer %}
+  <div class="tabs" role="tablist" aria-label="Question mode">
+    <button type="button" class="tabs__btn mode-btn" role="tab" aria-selected="{{ 'true' if (mode or 'rag') == 'rag' else 'false' }}" onclick="selectMode('rag', event)">Ask</button>
+    <button type="button" class="tabs__btn mode-btn" role="tab" aria-selected="{{ 'true' if mode == 'fact_check' else 'false' }}" onclick="selectMode('fact_check', event)">Check a claim</button>
+    <button type="button" class="tabs__btn mode-btn" role="tab" aria-selected="{{ 'true' if mode == 'search_only' else 'false' }}" onclick="selectMode('search_only', event)">Search only</button>
+  </div>
+  {% else %}
+  <div class="hero__chips">
+    {% for chip_q in suggestion_chips[:3] %}
+    <button type="button" class="chip chip--on-royal" onclick="askSuggestion(this.dataset.q)" data-q="{{ chip_q }}">{{ chip_q }}</button>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+
+{% if is_officer %}
+<section class="stat-row" aria-label="Placement overview">
+  <div class="stat">
+    <div class="stat__top">
+      <span class="stat__icon" aria-hidden="true"><svg class="icon"><use href="#icon-users"></use></svg></span>
+      <span class="badge">Active</span>
+    </div>
+    <div>
+      <div class="stat__label">Students on record</div>
+      <div class="stat__value">{{ officer_stats.students_count }}</div>
+    </div>
+  </div>
+  <div class="stat">
+    <div class="stat__top">
+      <span class="stat__icon stat__icon--ok" aria-hidden="true"><svg class="icon"><use href="#icon-check-circle"></use></svg></span>
+      <span class="badge badge--ok">Eligible</span>
+    </div>
+    <div>
+      <div class="stat__label">Eligible for at least one drive</div>
+      <div class="stat__value">{{ officer_stats.eligible_any_count }}</div>
+    </div>
+  </div>
+  <div class="stat">
+    <div class="stat__top">
+      <span class="stat__icon stat__icon--sky" aria-hidden="true"><svg class="icon"><use href="#icon-briefcase"></use></svg></span>
+      <span class="badge badge--sky">Placed</span>
+    </div>
+    <div>
+      <div class="stat__label">Placed so far</div>
+      <div class="stat__value">{{ officer_stats.placed_count }}</div>
+    </div>
+  </div>
+  <div class="stat">
+    <div class="stat__top">
+      <span class="stat__icon stat__icon--violet" aria-hidden="true"><svg class="icon"><use href="#icon-message-square"></use></svg></span>
+      {% if open_tickets_count > 0 %}<span class="badge badge--violet">Open</span>{% endif %}
+    </div>
+    <div>
+      <div class="stat__label">Open tickets</div>
+      <div class="stat__value">{{ open_tickets_count }}</div>
+    </div>
+  </div>
+</section>
+{% else %}
+<section class="stat-row" aria-label="Your summary">
+  <div class="stat">
+    <div class="stat__top">
+      <span class="stat__icon" aria-hidden="true"><svg class="icon"><use href="#icon-briefcase"></use></svg></span>
+      <span class="badge">This month</span>
+    </div>
+    <div>
+      <div class="stat__label">Drives open</div>
+      <div class="stat__value">{{ total_drives_count }}</div>
+    </div>
+  </div>
+  <div class="stat">
+    <div class="stat__top">
+      <span class="stat__icon stat__icon--ok" aria-hidden="true"><svg class="icon"><use href="#icon-check-circle"></use></svg></span>
+      <span class="badge badge--ok">{{ eligible_drives_count }} of {{ total_drives_count }}</span>
+    </div>
+    <div>
+      <div class="stat__label">You are eligible for</div>
+      <div class="stat__value">{{ eligible_drives_count }}</div>
+    </div>
+  </div>
+  <div class="stat">
+    <div class="stat__top">
+      <span class="stat__icon stat__icon--sky" aria-hidden="true"><svg class="icon"><use href="#icon-calendar"></use></svg></span>
+      {% if closest_deadline_company %}<span class="badge badge--sky">{{ closest_deadline_company }}</span>{% endif %}
+    </div>
+    <div>
+      <div class="stat__label">Closest deadline</div>
+      <div class="stat__value">{{ closest_deadline_date }}</div>
+    </div>
+  </div>
+  <div class="stat">
+    <div class="stat__top">
+      <span class="stat__icon stat__icon--violet" aria-hidden="true"><svg class="icon"><use href="#icon-message-square"></use></svg></span>
+      {% if open_tickets_count > 0 %}<span class="badge badge--violet">In review</span>{% endif %}
+    </div>
+    <div>
+      <div class="stat__label">Open tickets</div>
+      <div class="stat__value">{{ open_tickets_count }}</div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<div class="main-row">
+  <div class="main-row__primary">
+    <section id="answer-empty-card" class="card" aria-live="polite">
+      <div class="empty-state">
+        <span class="empty-state__icon" aria-hidden="true">
+          <svg class="icon icon--lg"><use href="#icon-help-circle"></use></svg>
+        </span>
+        <h2 class="empty-state__title">Ask your first question</h2>
+        <p class="empty-state__line">Answers come only from your college's files and your own record.</p>
+      </div>
+    </section>
+
+    <section id="answer-card" class="card" hidden aria-live="polite">
+      <div class="card__head">
+        <h2 id="answer-question" class="card__title"></h2>
+        <span id="answer-meta" class="card__meta"></span>
+      </div>
+
+      <div id="answer-steps" class="steps" hidden>
+        <div class="step" data-step="1"><div class="step__bar"></div><div class="step__label">Finding files</div></div>
+        <div class="step" data-step="2"><div class="step__bar"></div><div class="step__label">Reading files</div></div>
+        <div class="step" data-step="3"><div class="step__bar"></div><div class="step__label">Writing answer</div></div>
+        <div class="step" data-step="4"><div class="step__bar"></div><div class="step__label">Checking facts</div></div>
+      </div>
+
+      <div id="trust-badge-container"></div>
+      <div id="trust-panel"></div>
+
+      <div id="answer-text" class="answer-body"></div>
+
+      <div id="citations-container" hidden>
+        <div class="card__head">
+          <h3 class="field__label">Sources (<span id="citation-count">0</span>)</h3>
+        </div>
+        <ul id="citation-list" class="sources-list"></ul>
+        <div id="citation-sql" hidden><code></code></div>
+      </div>
+
+      <div class="card__foot">
+        <div class="chip-row">
+          <button type="button" id="copy-answer-btn" class="btn btn--ghost btn--small">Copy</button>
+          <a href="{{ url_for('tickets_list') }}" class="btn btn--ghost btn--small">Raise a ticket about this</a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <aside class="main-row__side">
+    {% if is_officer %}
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Drives this month</h2>
+      </div>
+      <div class="card__body">
+        {% if drives_summary %}
+          {% for d in drives_summary[:5] %}
+          <div class="inner-panel">
+            <div class="card__head">
+              <strong>{{ d.company }}</strong>
+              <span class="badge badge--sky">{{ d.deadline }}</span>
+            </div>
+            <div class="card__head">
+              <span class="card__meta">{{ d.eligible_count }} eligible</span>
+              <a href="{{ url_for('matcher_page', company=d.company) }}" class="card__link">Open matcher</a>
+            </div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="card__meta">No drives loaded yet.</p>
+        {% endif %}
+      </div>
+      <div class="card__foot">
+        <a href="{{ url_for('matcher_page') }}" class="card__link">Open matcher</a>
+      </div>
+    </section>
+    {% else %}
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">How you match each drive</h2>
+      </div>
+      <div class="card__body">
+        {% if student_matches %}
+          {% for m in student_matches[:5] %}
+          {% set met = m.rules|selectattr('passed')|list|length %}
+          {% set total_r = m.rules|length or 1 %}
+          {% set pct = ((met / total_r) * 100)|round|int %}
+          {% set failed_rules = m.rules|rejectattr('passed')|list %}
+          <div class="progress">
+            <div class="progress__head">
+              <span>{{ m.company }}</span>
+              <span class="{{ 'text-ok' if m.eligible else 'text-warn' }}">{{ met }} of {{ total_r }} rules</span>
+            </div>
+            <div class="progress__track">
+              <div class="progress__fill{% if not m.eligible %} progress__fill--partial{% endif %}" style="width: {{ pct }}%;"></div>
+            </div>
+            {% if not m.eligible and failed_rules %}
+            <p class="progress__reason">{{ failed_rules[0].name }}: {{ failed_rules[0].detail }}</p>
+            {% endif %}
+          </div>
+          {% endfor %}
+        {% else %}
+          <p class="card__meta">No drive criteria loaded yet.</p>
+        {% endif %}
+      </div>
+      <div class="card__foot">
+        <a href="{{ url_for('drives_page') }}" class="card__link">See all drives</a>
+      </div>
+    </section>
+    {% endif %}
+  </aside>
 </div>
+
+<section class="card card--table">
+  <div class="card__head">
+    <h2 class="card__title">{{ 'Recent questions' if is_officer else 'Your recent questions' }}</h2>
+  </div>
+  {% if recent_questions %}
+  <div class="table-wrap">
+    <table class="table table--stack">
+      <thead>
+        <tr>
+          <th scope="col">Question</th>
+          <th scope="col">Answered by</th>
+          <th scope="col">Time</th>
+          <th scope="col">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for q in recent_questions %}
+        <tr class="table__row-link" onclick="askSuggestion(this.dataset.q)" data-q="{{ q.query_text }}">
+          <th scope="row"><a href="#query-input" onclick="event.preventDefault(); askSuggestion('{{ q.query_text|e }}')">{{ q.query_text }}</a></th>
+          <td data-label="Answered by">Your files</td>
+          <td data-label="Time" class="tabular">{{ (q.timestamp or '')[:16] }}</td>
+          <td data-label="Status">
+            {% if q.status == 'success' %}
+            <span class="badge badge--ok">Checked</span>
+            {% else %}
+            <span class="badge badge--warn">Check source</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <span class="empty-state__icon" aria-hidden="true"><svg class="icon icon--lg"><use href="#icon-search"></use></svg></span>
+    <p class="empty-state__title">No questions yet</p>
+    <p class="empty-state__line">Questions you ask show up here so you can reopen them anytime.</p>
+  </div>
+  {% endif %}
+</section>
+
+<script id="page-config" type="application/json">
+{
+  "autoAsk": {{ (query != '')|tojson }},
+  "selectedMode": {{ (mode or 'rag')|tojson }},
+  "ollamaOk": {{ ollama_ok|tojson }},
+  "isPlacement": {{ is_officer|tojson }},
+  "urls": {
+    "streamQuery": {{ url_for('api_stream_query')|tojson }},
+    "verifyTrust": {{ url_for('api_verify_trust')|tojson }},
+    "transcribe": {{ url_for('api_transcribe')|tojson }}
+  }
+}
+</script>
 {% endblock %}
 
 {% block extra_scripts %}
-<script id="page-config" type="application/json">{{ {
-    "isStudent": current_user.is_student,
-    "username": current_user.username,
-    "defaultModel": selected_model,
-    "autoQuery": query or ""
-} | tojson }}</script>
 <script src="{{ url_for('static', filename='js/trust.js') }}"></script>
 <script src="{{ url_for('static', filename='js/query.js') }}"></script>
-<script src="{{ url_for('static', filename='js/voice.js') }}"></script>
+<script>
+function askSuggestion(text) {
+  var inp = document.getElementById('query-input');
+  var emptyCard = document.getElementById('answer-empty-card');
+  var answerCard = document.getElementById('answer-card');
+  if (inp) {
+    inp.value = text;
+    if (emptyCard) emptyCard.hidden = true;
+    if (answerCard) answerCard.hidden = false;
+    if (typeof startStreamingQuery === 'function') startStreamingQuery();
+  }
+}
+
+(function () {
+  var form = document.getElementById('qa-form');
+  if (form) {
+    form.addEventListener('submit', function () {
+      var emptyCard = document.getElementById('answer-empty-card');
+      var answerCard = document.getElementById('answer-card');
+      if (emptyCard) emptyCard.hidden = true;
+      if (answerCard) answerCard.hidden = false;
+    });
+  }
+  var copyBtn = document.getElementById('copy-answer-btn');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', function () {
+      var body = document.getElementById('answer-text');
+      if (!body || !navigator.clipboard) return;
+      navigator.clipboard.writeText(body.innerText || '').then(function () {
+        copyBtn.textContent = 'Copied';
+        setTimeout(function () { copyBtn.textContent = 'Copy'; }, 2000);
+      });
+    });
+  }
+})();
+</script>
 {% endblock %}
