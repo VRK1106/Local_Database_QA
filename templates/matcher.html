@@ -1,69 +1,145 @@
 {% extends "base.html" %}
 
-{% block title %}Placement Matcher | Local DB QA System{% endblock %}
-{% block header_title %}Placement Matcher{% endblock %}
+{% block title %}Matcher — Campus Answers{% endblock %}
+{% block page_title %}Matcher{% endblock %}
+{% block page_sub %}See who fits a drive, or which drives fit a student.{% endblock %}
 
 {% block content %}
-<div class="glass-card">
-    <h3 style="font-size: 18px; font-weight: 600; color: #fff; margin-bottom: 6px;">
-        <i class="fa-solid fa-scale-balanced" style="color: var(--accent-cyan);"></i> Who fits which drive
-    </h3>
-    <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">
-        Rules checked: minimum CGPA, maximum active backlogs, eligible branches. Fit score for eligible
-        students = {{ weights.cgpa }} x CGPA/10 + {{ weights.skills }} x required skills held +
-        {{ weights.internships }} x internships (up to 3). Missing skills are mapped to the modules that teach them.
-    </p>
-    <div style="display: flex; gap: 16px; flex-wrap: wrap;">
-        <form method="GET" action="{{ url_for('matcher_page') }}" style="display: flex; gap: 8px; align-items: center;">
-            <label for="company" style="font-size: 13px; color: var(--text-muted);">Company</label>
-            <select id="company" name="company" class="form-select" style="width: auto;">
-                {% for c in companies %}<option value="{{ c }}" {% if c == company %}selected{% endif %}>{{ c }}</option>{% endfor %}
-            </select>
-            <button type="submit" class="btn btn-primary">Eligible students</button>
-        </form>
-        <form method="GET" action="{{ url_for('matcher_page') }}" style="display: flex; gap: 8px; align-items: center;">
-            <label for="student" style="font-size: 13px; color: var(--text-muted);">Student ID</label>
-            <input id="student" name="student" class="form-control" style="width: 140px;" value="{{ student }}" placeholder="STU001">
-            <button type="submit" class="btn btn-primary">Eligible drives</button>
-        </form>
+<section class="card">
+  <div class="tabs" role="tablist" aria-label="Matcher mode">
+    <button type="button" class="tabs__btn" role="tab" id="tab-company" aria-selected="{{ 'false' if (result and result.kind == 'student') or student else 'true' }}" onclick="switchMatcherTab('company')">By company</button>
+    <button type="button" class="tabs__btn" role="tab" id="tab-student" aria-selected="{{ 'true' if (result and result.kind == 'student') or student else 'false' }}" onclick="switchMatcherTab('student')">By student</button>
+  </div>
+
+  <form id="panel-company" method="GET" action="{{ url_for('matcher_page') }}" class="filter-bar" {% if (result and result.kind == 'student') or student %}hidden{% endif %}>
+    <div class="field">
+      <label class="field__label" for="company">Company</label>
+      <select id="company" name="company" class="field__select">
+        {% for c in companies %}
+        <option value="{{ c }}" {% if c == company %}selected{% endif %}>{{ c }}</option>
+        {% endfor %}
+      </select>
     </div>
-</div>
+    <button type="submit" class="btn btn--primary">Find eligible students</button>
+  </form>
+
+  <form id="panel-student" method="GET" action="{{ url_for('matcher_page') }}" class="filter-bar" {% if not ((result and result.kind == 'student') or student) %}hidden{% endif %}>
+    <div class="field">
+      <label class="field__label" for="student">Roll no</label>
+      <input id="student" name="student" class="field__input" value="{{ student }}" placeholder="For example: STU001">
+    </div>
+    <button type="submit" class="btn btn--primary">Find eligible drives</button>
+  </form>
+</section>
 
 {% if error %}
-<div class="alert alert-warning">{{ error }}</div>
+<div class="banner banner--warn" role="alert">
+  <svg class="icon icon--lg" aria-hidden="true"><use href="#icon-alert-triangle"></use></svg>
+  <div class="banner__body"><div class="banner__line">{{ error }}</div></div>
+</div>
 {% endif %}
 
 {% if result %}
-<div class="glass-card">
-    <h3 style="font-size: 16px; color: #fff; margin-bottom: 12px;">
-        {% if result.kind == 'company' %}{{ result.title }}: eligible students first, best fit first{% else %}Drives for {{ result.title }}: eligible first{% endif %}
-    </h3>
-    <div style="overflow-x: auto;">
-    <table class="file-table" style="width: 100%; font-size: 13px;">
+  {% set ok_count = result.rows|selectattr('eligible')|list|length %}
+  {% if result.kind == 'company' %}
+  <div class="verdict {{ 'verdict--ok' if ok_count > 0 else 'verdict--warn' }}">
+    <span class="verdict__icon" aria-hidden="true">
+      <svg class="icon icon--lg"><use href="#icon-{{ 'check' if ok_count > 0 else 'alert-triangle' }}"></use></svg>
+    </span>
+    <div>
+      <div class="verdict__title">{{ ok_count }} students eligible</div>
+      <p class="verdict__line">{{ result.title }} — {{ result.rows|length }} students checked</p>
+    </div>
+  </div>
+  {% endif %}
+
+  <section class="card card--table">
+    <div class="card__head">
+      <h2 class="card__title">{{ result.title }}</h2>
+      <button type="button" class="btn btn--secondary btn--small" onclick="exportMatcherCsv()">Export CSV</button>
+    </div>
+
+    <div class="table-wrap">
+      <table class="table table--stack" id="matcher-table">
         <thead>
-            <tr>
-                <th>{% if result.kind == 'company' %}Student{% else %}Company{% endif %}</th>
-                <th>Eligible</th>
-                <th>Rules</th>
-                <th>Fit (CGPA + skills + internships)</th>
-                <th>Skill gaps -> modules</th>
-                <th>Records</th>
-            </tr>
+          <tr>
+            <th scope="col">{{ 'Student' if result.kind == 'company' else 'Company' }}</th>
+            <th scope="col">{{ 'Fit' if result.kind == 'company' else 'Verdict' }}</th>
+            <th scope="col">Rules met</th>
+            <th scope="col">Skill gaps</th>
+          </tr>
         </thead>
         <tbody>
-        {% for m in result.rows %}
-            <tr>
-                <td>{% if result.kind == 'company' %}<strong>{{ m.name }}</strong> ({{ m.student_id }}){% else %}<strong>{{ m.company }}</strong>{% endif %}</td>
-                <td>{% if m.eligible %}<span style="color: var(--accent-emerald);">Yes</span>{% else %}<span style="color: #f87171;">No</span>{% endif %}</td>
-                <td>{% for r in m.rules %}<div>{% if r.passed %}&#10003;{% else %}&#10007;{% endif %} {{ r.detail }}</div>{% endfor %}</td>
-                <td>{{ '%.2f'|format(m.score) }} = {{ m.parts.cgpa }} + {{ m.parts.skills }} + {{ m.parts.internships }}</td>
-                <td>{% if m.skills_missing %}{% for s in m.skills_missing %}<div>{{ s }}: {{ m.gap_modules[s]|join(', ') or 'no module' }}</div>{% endfor %}{% else %}none{% endif %}</td>
-                <td style="font-size: 11px; color: var(--text-muted);">{{ m.record_ids[:2]|join(', ') }}</td>
-            </tr>
-        {% endfor %}
+          {% for m in result.rows %}
+          {% set met = m.rules|selectattr('passed')|list|length %}
+          {% set total_r = m.rules|length or 1 %}
+          {% set fit_pct = ((m.score or 0) * 100)|round|int %}
+          <tr>
+            <th scope="row">
+              {% if result.kind == 'company' %}{{ m.name }} ({{ m.student_id }}){% else %}{{ m.company }}{% endif %}
+            </th>
+            <td data-label="{{ 'Fit' if result.kind == 'company' else 'Verdict' }}">
+              {% if result.kind == 'company' %}
+              <div class="progress">
+                <div class="progress__head">
+                  <span class="{{ 'text-ok' if m.eligible else 'text-bad' }}">{{ 'Eligible' if m.eligible else 'Not eligible' }}</span>
+                  <span class="tabular">{{ fit_pct }}%</span>
+                </div>
+                <div class="progress__track progress__track--mini">
+                  <div class="progress__fill{% if not m.eligible %} progress__fill--partial{% endif %}" style="width: {{ fit_pct }}%;"></div>
+                </div>
+              </div>
+              {% else %}
+              <span class="badge {{ 'badge--ok' if m.eligible else 'badge--bad' }}">{{ 'Eligible' if m.eligible else 'Not eligible' }}</span>
+              {% endif %}
+            </td>
+            <td data-label="Rules met" class="tabular">{{ met }} of {{ total_r }}</td>
+            <td data-label="Skill gaps">
+              {% if m.skills_missing %}
+              <div class="chip-row">
+                {% for s in m.skills_missing %}
+                <span class="badge badge--warn">{{ s }}</span>
+                {% endfor %}
+              </div>
+              {% else %}
+              <span class="badge badge--ok">None</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
         </tbody>
-    </table>
+      </table>
     </div>
-</div>
+  </section>
 {% endif %}
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+function switchMatcherTab(kind) {
+  var cTab = document.getElementById('tab-company');
+  var sTab = document.getElementById('tab-student');
+  var cPanel = document.getElementById('panel-company');
+  var sPanel = document.getElementById('panel-student');
+  cTab.setAttribute('aria-selected', kind === 'company' ? 'true' : 'false');
+  sTab.setAttribute('aria-selected', kind === 'student' ? 'true' : 'false');
+  cPanel.hidden = (kind !== 'company');
+  sPanel.hidden = (kind !== 'student');
+}
+
+function exportMatcherCsv() {
+  var table = document.getElementById('matcher-table');
+  if (!table) return;
+  var rows = Array.from(table.querySelectorAll('tr')).map(function (tr) {
+    return Array.from(tr.querySelectorAll('th, td')).map(function (c) {
+      return '"' + (c.innerText || '').replace(/\s+/g, ' ').trim().replace(/"/g, '""') + '"';
+    }).join(',');
+  }).join('\n');
+  var blob = new Blob([rows], { type: 'text/csv;charset=utf-8;' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'matcher_results.csv';
+  a.click();
+}
+</script>
 {% endblock %}

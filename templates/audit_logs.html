@@ -1,70 +1,92 @@
 {% extends "base.html" %}
 
-{% block title %}Security Audit Logs | Local DB QA System{% endblock %}
-{% block header_title %}Security Audit Trail & Compliance{% endblock %}
+{% block title %}Activity log — Campus Answers{% endblock %}
+{% block page_title %}Activity log{% endblock %}
+{% block page_sub %}Who did what, and when.{% endblock %}
 
 {% block content %}
-<div class="glass-card">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-        <div>
-            <h3 style="font-size: 18px; font-weight: 600; color: #fff;">
-                <i class="fa-solid fa-clipboard-list" style="color: var(--accent-cyan);"></i> System Audit Logs (Last {{ logs|length }} Events)
-            </h3>
-            <p style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">
-                Immutable trail tracking all queries, authentication attempts, document operations, and access decisions.
-            </p>
-        </div>
-        <a href="{{ url_for('audit_logs_page') }}" class="btn btn-primary" style="font-size: 13px; padding: 8px 14px;">
-            <i class="fa-solid fa-arrows-rotate"></i> Refresh Log
-        </a>
-    </div>
+<section class="card card--table">
+  <div class="card__head">
+    <h2 class="card__title">Recent activity ({{ logs|length }})</h2>
+    <a href="{{ url_for('audit_logs_page') }}" class="btn btn--secondary btn--small">Refresh</a>
+  </div>
 
-    <div style="overflow-x: auto;">
-        <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
-            <thead>
-                <tr style="text-align: left; color: var(--text-muted); border-bottom: 1px solid var(--bg-card-border);">
-                    <th style="padding: 10px;">ID</th>
-                    <th style="padding: 10px;">Timestamp</th>
-                    <th style="padding: 10px;">User</th>
-                    <th style="padding: 10px;">Role</th>
-                    <th style="padding: 10px;">Action</th>
-                    <th style="padding: 10px;">Endpoint</th>
-                    <th style="padding: 10px;">Query / Details</th>
-                    <th style="padding: 10px;">Status</th>
-                    <th style="padding: 10px;">IP Address</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for log in logs %}
-                <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.04);">
-                    <td style="padding: 10px; color: var(--text-muted);">#{{ log.id }}</td>
-                    <td style="padding: 10px; color: var(--text-muted); white-space: nowrap;">{{ log.timestamp }}</td>
-                    <td style="padding: 10px; font-weight: 600; color: #fff;">{{ log.actor_username or log.username or 'anonymous' }}</td>
-                    <td style="padding: 10px;">
-                        {% set eff_role = (log.effective_role or log.role or 'unauthenticated')|lower %}
-                        <span class="status-badge" style="font-size: 10px; padding: 2px 6px; border-radius: 4px; font-weight: 600; background: {% if eff_role == 'developer' %}rgba(244, 63, 94, 0.2); color: var(--accent-rose); border: 1px solid rgba(244,63,94,0.3);{% elif eff_role == 'placement' %}rgba(6, 182, 212, 0.2); color: var(--accent-cyan); border: 1px solid rgba(6,182,212,0.3);{% elif eff_role == 'student' %}rgba(139, 92, 246, 0.2); color: var(--accent-purple); border: 1px solid rgba(139,92,246,0.3);{% else %}rgba(255, 255, 255, 0.1); color: var(--text-muted);{% endif %}">
-                            {{ eff_role|capitalize }}
-                        </span>
-                    </td>
-                    <td style="padding: 10px; font-weight: 500; color: #fff;">{{ log.action }}</td>
-                    <td style="padding: 10px; color: var(--text-muted); font-family: monospace;">{{ log.endpoint }}</td>
-                    <td style="padding: 10px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="{{ log.detail or log.query_text }}">
-                        {{ log.detail or log.query_text or '—' }}
-                    </td>
-                    <td style="padding: 10px;">
-                        {% if log.status == 'success' %}
-                            <span style="color: var(--accent-emerald); font-weight: 600;"><i class="fa-solid fa-circle-check"></i> OK</span>
-                        {% elif log.status == 'forbidden' or log.status == 'unauthorized' %}
-                            <span style="color: var(--accent-rose); font-weight: 600;"><i class="fa-solid fa-ban"></i> Denied</span>
-                        {% else %}
-                            <span style="color: #fbbf24; font-weight: 600;"><i class="fa-solid fa-triangle-exclamation"></i> {{ log.status }}</span>
-                        {% endif %}
-                    </td>
-                    <td style="padding: 10px; color: var(--text-muted); font-size: 11px;">{{ log.ip_address }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+  <div class="card__filters">
+    <div class="filter-bar">
+      <div class="field">
+        <label for="audit-user" class="sr-only">Filter by user</label>
+        <input id="audit-user" type="search" class="field__input" placeholder="For example: stu001">
+      </div>
+      <div class="field">
+        <label for="audit-action" class="sr-only">Filter by action</label>
+        <select id="audit-action" class="field__select">
+          <option value="">All actions</option>
+          <option value="query">Asked a question</option>
+          <option value="login">Signed in</option>
+          <option value="student">Student record</option>
+          <option value="doc">Document change</option>
+        </select>
+      </div>
     </div>
-</div>
+  </div>
+
+  {% if logs %}
+  <div class="table-wrap">
+    <table class="table table--stack" id="audit-table">
+      <thead>
+        <tr>
+          <th scope="col">Time</th>
+          <th scope="col">User</th>
+          <th scope="col">Role</th>
+          <th scope="col">Action</th>
+          <th scope="col">Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in logs %}
+        {% set eff_role = (log.effective_role or log.role or 'unauthenticated')|lower %}
+        {% set action_plain = 'Asked a question' if log.action == 'query' else ('Signed in' if log.action == 'login' else ('Edited a student' if 'student' in (log.action or '') else ('Uploaded a file' if 'upload' in (log.action or '') else (log.action or 'Action')))) %}
+        <tr data-user="{{ (log.actor_username or log.username or '')|lower }}" data-action="{{ (log.action or '')|lower }}">
+          <th scope="row" class="tabular">{{ (log.timestamp or '')[:16] }}</th>
+          <td data-label="User">{{ log.actor_username or log.username or 'Guest' }}</td>
+          <td data-label="Role">
+            <span class="badge">{{ 'Placement officer' if eff_role == 'placement' else eff_role|capitalize }}</span>
+          </td>
+          <td data-label="Action">{{ action_plain }}</td>
+          <td data-label="Details" class="table__ellipsis" title="{{ log.detail or log.query_text or '' }}">
+            {{ log.detail or log.query_text or 'Not added' }}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <span class="empty-state__icon" aria-hidden="true"><svg class="icon icon--lg"><use href="#icon-activity"></use></svg></span>
+    <p class="empty-state__title">No activity yet</p>
+    <p class="empty-state__line">Questions and record changes appear here.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var userIn = document.getElementById('audit-user');
+  var actSel = document.getElementById('audit-action');
+  function filter() {
+    var u = (userIn.value || '').trim().toLowerCase();
+    var a = (actSel.value || '').toLowerCase();
+    document.querySelectorAll('#audit-table tbody tr').forEach(function (tr) {
+      var mu = !u || (tr.getAttribute('data-user') || '').indexOf(u) !== -1;
+      var ma = !a || (tr.getAttribute('data-action') || '').indexOf(a) !== -1;
+      tr.hidden = !(mu && ma);
+    });
+  }
+  if (userIn) userIn.addEventListener('input', filter);
+  if (actSel) actSel.addEventListener('change', filter);
+})();
+</script>
 {% endblock %}

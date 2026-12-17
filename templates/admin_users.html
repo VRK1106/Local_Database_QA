@@ -1,161 +1,188 @@
 {% extends "base.html" %}
 
-{% block title %}User Management & Student Import | Local DB QA System{% endblock %}
-{% block header_title %}User Accounts & Student Access Control{% endblock %}
+{% block title %}Accounts — Campus Answers{% endblock %}
+{% block page_title %}Accounts{% endblock %}
+{% block page_sub %}Student and staff sign-ins.{% endblock %}
 
 {% block content %}
-<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-bottom: 24px;">
-    <!-- Import Students Wizard Card -->
-    <div class="glass-card">
-        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px;">
-            <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(6, 182, 212, 0.2); display: flex; align-items: center; justify-content: center; font-size: 18px; color: var(--accent-cyan);">
-                <i class="fa-solid fa-file-csv"></i>
-            </div>
-            <div>
-                <h3 style="font-size: 17px; font-weight: 600; color: #fff;">Import Students from CSV</h3>
-                <p style="font-size: 12px; color: var(--text-muted);">Batch-generate student accounts with temporary passwords</p>
-            </div>
-        </div>
-
-        <form method="POST" action="{{ url_for('admin_import_students') }}" enctype="multipart/form-data">
-            <div style="margin-bottom: 16px;">
-                <label style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 6px;">Select Student CSV File (Columns: USN / Roll No, Name, etc.)</label>
-                <input type="file" name="csv_file" class="form-control" accept=".csv" required>
-            </div>
-            <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;">
-                <i class="fa-solid fa-cloud-arrow-up"></i> Import & Generate Accounts
-            </button>
-        </form>
-
-        <div style="margin-top: 14px; font-size: 11.5px; color: var(--text-muted); background: rgba(0,0,0,0.2); padding: 10px; border-radius: 8px;">
-            <i class="fa-solid fa-circle-info" style="color: var(--accent-cyan);"></i> Accounts are created with <code>must_change_password=True</code>. Students will be prompted to set their private password upon first sign-in.
-        </div>
-    </div>
-
-    <!-- Create Single User Card -->
-    <div class="glass-card">
-        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px;">
-            <div style="width: 40px; height: 40px; border-radius: 10px; background: rgba(139, 92, 246, 0.2); display: flex; align-items: center; justify-content: center; font-size: 18px; color: var(--accent-purple);">
-                <i class="fa-solid fa-user-plus"></i>
-            </div>
-            <div>
-                <h3 style="font-size: 17px; font-weight: 600; color: #fff;">Create Single User Account</h3>
-                <p style="font-size: 12px; color: var(--text-muted);">Manually register a student or placement coordinator</p>
-            </div>
-        </div>
-
-        <form method="POST" action="{{ url_for('admin_create_user') }}">
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
-                <div>
-                    <label style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 4px;">Username</label>
-                    <input type="text" name="username" class="form-control" placeholder="e.g. tpo_coordinator" required>
-                </div>
-                <div>
-                    <label style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 4px;">Role</label>
-                    <select name="role" class="form-select">
-                        <option value="student">Student</option>
-                        {% if current_user.has_permission('users.create_placement') %}
-                        <option value="placement">Placement Officer</option>
-                        {% endif %}
-                    </select>
-                </div>
-            </div>
-
-            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px;">
-                <div>
-                    <label style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 4px;">Student ID (if Student)</label>
-                    <input type="text" name="student_id" class="form-control" placeholder="e.g. STU001 or USN">
-                </div>
-                <div>
-                    <label style="display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 4px;">Initial Password</label>
-                    <input type="password" name="password" class="form-control" placeholder="••••••••" required>
-                </div>
-            </div>
-
-            <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; background: linear-gradient(135deg, #8b5cf6, #3b82f6);">
-                <i class="fa-solid fa-check"></i> Register Account
-            </button>
-        </form>
-    </div>
-</div>
-
-<!-- Display Generated Credentials If Just Imported -->
 {% if credentials_report %}
-<div class="glass-card" style="border-left: 4px solid var(--accent-emerald);">
-    <h3 style="font-size: 16px; font-weight: 600; color: var(--accent-emerald); margin-bottom: 10px;">
-        <i class="fa-solid fa-check-circle"></i> Batch Import Completed: {{ credentials_report|length }} Accounts Generated
-    </h3>
-    <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 12px;">Distribute these one-time temporary passwords securely to students:</p>
-    <div style="max-height: 200px; overflow-y: auto; background: rgba(0,0,0,0.3); border-radius: 8px; padding: 12px; font-family: monospace; font-size: 12px;">
-        <table style="width: 100%; border-collapse: collapse;">
-            <thead>
-                <tr style="text-align: left; color: var(--text-muted); border-bottom: 1px solid rgba(255,255,255,0.1);">
-                    <th style="padding: 6px;">Username</th>
-                    <th style="padding: 6px;">Student ID</th>
-                    <th style="padding: 6px;">Temporary Password</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for cred in credentials_report %}
-                <tr style="border-bottom: 1px solid rgba(255,255,255,0.04);">
-                    <td style="padding: 6px; color: #fff;">{{ cred.username }}</td>
-                    <td style="padding: 6px; color: var(--accent-cyan);">{{ cred.student_id }}</td>
-                    <td style="padding: 6px; color: #fbbf24;"><code>{{ cred.temporary_password }}</code></td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
+<div class="banner banner--ok" role="status">
+  <svg class="icon icon--lg" aria-hidden="true"><use href="#icon-check-circle"></use></svg>
+  <div class="banner__body">
+    <div class="banner__title">{{ credentials_report|length }} accounts created</div>
+    <div class="banner__line">Give these out once. Students must change them at first sign-in.</div>
+  </div>
+  <button type="button" class="btn btn--secondary btn--small" onclick="copyAllCreds()">Copy all</button>
 </div>
+
+<section class="card card--table">
+  <div class="card__head">
+    <h2 class="card__title">Temporary passwords</h2>
+  </div>
+  <div class="table-wrap">
+    <table class="table table--stack" id="creds-table">
+      <thead>
+        <tr>
+          <th scope="col">Username</th>
+          <th scope="col">Roll no</th>
+          <th scope="col">Temporary password</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in credentials_report %}
+        <tr>
+          <th scope="row">{{ c.username }}</th>
+          <td data-label="Roll no">{{ c.student_id or 'Not added' }}</td>
+          <td data-label="Temporary password" class="mono">{{ c.password }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
 {% endif %}
 
-<!-- Registered Users Table -->
-<div class="glass-card">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
-        <h3 style="font-size: 17px; font-weight: 600; color: #fff;">
-            <i class="fa-solid fa-users"></i> Registered System Users ({{ users|length }})
-        </h3>
-    </div>
+<div class="main-row">
+  <div class="main-row__primary" id="import-students">
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Import students</h2>
+      </div>
+      <form method="POST" action="{{ url_for('admin_import_students') }}" enctype="multipart/form-data" class="form-grid form-grid--single">
+        <div class="field">
+          <label class="dropzone" for="import-csv-file">
+            <svg class="icon icon--lg" aria-hidden="true"><use href="#icon-upload"></use></svg>
+            <span>Drop CSV file here or choose file</span>
+            <span class="field__help">Columns: roll no, name, department, CGPA, backlogs.</span>
+            <input id="import-csv-file" type="file" name="csv_file" class="dropzone__input" accept=".csv" required>
+          </label>
+          <span id="import-csv-name" class="field__help"></span>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn btn--primary">Import</button>
+        </div>
+      </form>
+    </section>
+  </div>
 
-    <div style="overflow-x: auto;">
-        <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
-            <thead>
-                <tr style="text-align: left; color: var(--text-muted); border-bottom: 1px solid var(--bg-card-border); padding-bottom: 8px;">
-                    <th style="padding: 10px;">ID</th>
-                    <th style="padding: 10px;">Username</th>
-                    <th style="padding: 10px;">Role</th>
-                    <th style="padding: 10px;">Bound Student ID</th>
-                    <th style="padding: 10px;">Must Reset Password</th>
-                    <th style="padding: 10px;">Status</th>
-                    <th style="padding: 10px;">Created At</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for u in users %}
-                <tr style="border-bottom: 1px solid rgba(255, 255, 255, 0.04);">
-                    <td style="padding: 10px; color: var(--text-muted);">{{ u.id }}</td>
-                    <td style="padding: 10px; font-weight: 600; color: #fff;">{{ u.username }}</td>
-                    <td style="padding: 10px;">
-                        <span class="status-badge" style="font-size: 11px; padding: 2px 8px; background: {% if u.role == 'placement' %}rgba(6, 182, 212, 0.2); color: var(--accent-cyan);{% else %}rgba(139, 92, 246, 0.2); color: var(--accent-purple);{% endif %}">
-                            {{ u.role|capitalize }}
-                        </span>
-                    </td>
-                    <td style="padding: 10px; color: var(--accent-cyan); font-family: monospace;">{{ u.student_id or '—' }}</td>
-                    <td style="padding: 10px;">
-                        {% if u.must_change_password %}
-                            <span style="color: #fbbf24;"><i class="fa-solid fa-clock-rotate-left"></i> Yes</span>
-                        {% else %}
-                            <span style="color: var(--accent-emerald);"><i class="fa-solid fa-check"></i> No</span>
-                        {% endif %}
-                    </td>
-                    <td style="padding: 10px;">
-                        <span class="status-badge online"><span class="status-dot"></span> Active</span>
-                    </td>
-                    <td style="padding: 10px; color: var(--text-muted); font-size: 11.5px;">{{ u.created_at }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
-    </div>
+  <aside class="main-row__side">
+    <section class="card">
+      <div class="card__head">
+        <h2 class="card__title">Create one account</h2>
+      </div>
+      <form method="POST" action="{{ url_for('admin_create_user') }}" class="form-grid form-grid--single">
+        <div class="field">
+          <label class="field__label" for="acc-username">Username</label>
+          <input id="acc-username" type="text" name="username" class="field__input" placeholder="For example: stu002" required>
+        </div>
+        <div class="field">
+          <label class="field__label" for="acc-role">Role</label>
+          <select id="acc-role" name="role" class="field__select">
+            <option value="student">Student</option>
+            <option value="placement">Placement officer</option>
+          </select>
+        </div>
+        <div class="field" id="acc-student-wrap">
+          <label class="field__label" for="acc-student-id">Student ID</label>
+          <input id="acc-student-id" type="text" name="student_id" class="field__input" placeholder="For example: STU002">
+        </div>
+        <div class="field">
+          <label class="field__label" for="acc-password">Initial password</label>
+          <div class="password-wrap">
+            <input id="acc-password" type="password" name="password" class="field__input" required>
+            <button type="button" class="password-wrap__toggle" data-toggle-password="acc-password" aria-label="Show password" aria-pressed="false">
+              <svg class="icon" aria-hidden="true"><use href="#icon-eye"></use></svg>
+            </button>
+          </div>
+          <button type="button" class="btn btn--ghost btn--small" onclick="generateTempPassword()">Generate password</button>
+        </div>
+        <button type="submit" class="btn btn--primary">Create account</button>
+      </form>
+    </section>
+  </aside>
 </div>
+
+<section class="card card--table">
+  <div class="card__head">
+    <h2 class="card__title">All accounts ({{ users|length }})</h2>
+  </div>
+  {% if users %}
+  <div class="table-wrap">
+    <table class="table table--stack">
+      <thead>
+        <tr>
+          <th scope="col">Username</th>
+          <th scope="col">Role</th>
+          <th scope="col">Student ID</th>
+          <th scope="col">Status</th>
+          <th scope="col">Must change password</th>
+          <th scope="col">Created</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <th scope="row">{{ u.username }}</th>
+          <td data-label="Role">
+            <span class="badge">{{ 'Placement officer' if u.role == 'placement' else u.role|capitalize }}</span>
+          </td>
+          <td data-label="Student ID">{{ u.student_id or 'Not added' }}</td>
+          <td data-label="Status">
+            <span class="badge {{ 'badge--ok' if u.active else 'badge--bad' }}">{{ 'Active' if u.active else 'Disabled' }}</span>
+          </td>
+          <td data-label="Must change password">{{ 'Yes' if u.must_change_password else 'No' }}</td>
+          <td data-label="Created" class="tabular">{{ (u.created_at or 'Not added')[:16] }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <span class="empty-state__icon" aria-hidden="true"><svg class="icon icon--lg"><use href="#icon-users"></use></svg></span>
+    <p class="empty-state__title">No accounts yet</p>
+    <p class="empty-state__line">Import a CSV or create an account above.</p>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  var csvIn = document.getElementById('import-csv-file');
+  var csvName = document.getElementById('import-csv-name');
+  if (csvIn && csvName) {
+    csvIn.addEventListener('change', function () {
+      csvName.textContent = csvIn.files[0] ? csvIn.files[0].name : '';
+    });
+  }
+
+  var roleSel = document.getElementById('acc-role');
+  var stuWrap = document.getElementById('acc-student-wrap');
+  if (roleSel && stuWrap) {
+    roleSel.addEventListener('change', function () {
+      stuWrap.hidden = (roleSel.value !== 'student');
+    });
+  }
+
+  window.generateTempPassword = function () {
+    var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    var out = 'Ca@';
+    for (var i = 0; i < 9; i++) out += chars[Math.floor(Math.random() * chars.length)];
+    var inp = document.getElementById('acc-password');
+    if (inp) {
+      inp.value = out;
+      inp.type = 'text';
+    }
+  };
+
+  window.copyAllCreds = function () {
+    var rows = Array.from(document.querySelectorAll('#creds-table tbody tr')).map(function (tr) {
+      return Array.from(tr.children).map(function (c) { return c.innerText.trim(); }).join('\t');
+    }).join('\n');
+    if (navigator.clipboard) navigator.clipboard.writeText(rows);
+  };
+})();
+</script>
 {% endblock %}

@@ -1,58 +1,100 @@
 {% extends "base.html" %}
 
-{% block title %}Recycle Bin | Local DB QA System{% endblock %}
-{% block header_title %}Recycle Bin{% endblock %}
+{% block title %}Recycle bin — Campus Answers{% endblock %}
+{% block page_title %}Recycle bin{% endblock %}
+{% block page_sub %}Deleted items stay here for {{ days }} days.{% endblock %}
 
 {% block content %}
-<div class="glass-card">
-    <p style="font-size: 12.5px; color: var(--text-muted);">
-        Deleted student records and documents stay here for {{ days }} days and can be restored. While here they are left out of
-        every answer, search, match and export. After {{ days }} days they are removed for good.
-    </p>
-</div>
-
-<div class="glass-card">
-    <h3 style="font-size: 16px; color: #fff; margin-bottom: 10px;"><i class="fa-solid fa-user-graduate"></i> Student records ({{ students|length }})</h3>
-    <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
-        <thead><tr style="text-align: left; color: var(--text-muted);"><th style="padding: 6px;">Student ID</th><th style="padding: 6px;">Name</th><th style="padding: 6px;">Deleted (UTC)</th><th style="padding: 6px;">Days left</th><th></th></tr></thead>
-        <tbody>
+<section class="card card--table">
+  <div class="card__head">
+    <h2 class="card__title">Students ({{ students|length }})</h2>
+  </div>
+  {% if students %}
+  <div class="table-wrap">
+    <table class="table table--stack">
+      <thead>
+        <tr>
+          <th scope="col">Roll no</th>
+          <th scope="col">Name</th>
+          <th scope="col">Deleted</th>
+          <th scope="col">Days left</th>
+          <th scope="col">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
         {% for s in students %}
-        <tr style="border-top: 1px solid rgba(255,255,255,0.05);">
-            <td style="padding: 6px; font-family: monospace;">{{ s.student_id }}</td><td style="padding: 6px;">{{ s.name }}</td>
-            <td style="padding: 6px;">{{ s.deleted_at }}</td><td style="padding: 6px;">{{ s.days_left }}</td>
-            <td style="padding: 6px;">
-                <form method="POST" action="{{ url_for('recycle_restore_student', student_id=s.student_id) }}">
-                    <button type="submit" class="action-btn" style="background: rgba(16, 185, 129, 0.15); color: var(--accent-emerald);"><i class="fa-solid fa-rotate-left"></i> Restore</button>
-                </form>
-            </td>
+        <tr>
+          <th scope="row" class="tabular">{{ s.student_id }}</th>
+          <td data-label="Name">{{ s.name }}</td>
+          <td data-label="Deleted" class="tabular">{{ s.deleted_at }}</td>
+          <td data-label="Days left">
+            <span class="badge {{ 'badge--warn' if (s.days_left or 0) <= 5 else 'badge--neutral' }}">{{ s.days_left }} days</span>
+          </td>
+          <td data-label="Actions" class="table__actions">
+            <form method="POST" action="{{ url_for('recycle_restore_student', student_id=s.student_id) }}">
+              <button type="submit" class="btn btn--secondary btn--small">Restore</button>
+            </form>
+          </td>
         </tr>
-        {% else %}
-        <tr><td colspan="5" style="padding: 10px; color: var(--text-muted);">No deleted student records.</td></tr>
         {% endfor %}
-        </tbody>
+      </tbody>
     </table>
-</div>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <span class="empty-state__icon" aria-hidden="true"><svg class="icon icon--lg"><use href="#icon-trash"></use></svg></span>
+    <p class="empty-state__title">No deleted students</p>
+    <p class="empty-state__line">Removed student records appear here for {{ days }} days.</p>
+  </div>
+  {% endif %}
+</section>
 
-<div class="glass-card">
-    <h3 style="font-size: 16px; color: #fff; margin-bottom: 10px;"><i class="fa-solid fa-file"></i> Documents ({{ documents|length }})</h3>
-    <table style="width: 100%; border-collapse: collapse; font-size: 12.5px;">
-        <thead><tr style="text-align: left; color: var(--text-muted);"><th style="padding: 6px;">File</th><th style="padding: 6px;">Visibility</th><th style="padding: 6px;">Deleted (UTC)</th><th style="padding: 6px;">By</th><th style="padding: 6px;">Days left</th><th></th></tr></thead>
-        <tbody>
-        {% for d in documents %}
-        <tr style="border-top: 1px solid rgba(255,255,255,0.05);">
-            <td style="padding: 6px;">{{ d.name }}</td><td style="padding: 6px;">{{ d.visibility }}</td>
-            <td style="padding: 6px;">{{ d.deleted_at }}</td><td style="padding: 6px;">{{ d.deleted_by }}</td><td style="padding: 6px;">{{ d.days_left }}</td>
-            <td style="padding: 6px;">
-                <form method="POST" action="{{ url_for('recycle_restore_document') }}">
-                    <input type="hidden" name="trash_file" value="{{ d.trash_file }}">
-                    <button type="submit" class="action-btn" style="background: rgba(16, 185, 129, 0.15); color: var(--accent-emerald);"><i class="fa-solid fa-rotate-left"></i> Restore</button>
-                </form>
-            </td>
+<section class="card card--table">
+  <div class="card__head">
+    <h2 class="card__title">Files ({{ documents|length }})</h2>
+  </div>
+  {% if documents %}
+  <div class="table-wrap">
+    <table class="table table--stack">
+      <thead>
+        <tr>
+          <th scope="col">File</th>
+          <th scope="col">Visibility</th>
+          <th scope="col">Deleted</th>
+          <th scope="col">By</th>
+          <th scope="col">Days left</th>
+          <th scope="col">Actions</th>
         </tr>
-        {% else %}
-        <tr><td colspan="6" style="padding: 10px; color: var(--text-muted);">No deleted documents.</td></tr>
+      </thead>
+      <tbody>
+        {% for d in documents %}
+        <tr>
+          <th scope="row">{{ d.name }}</th>
+          <td data-label="Visibility">
+            <span class="badge {{ 'badge--ok' if d.visibility == 'public' else 'badge--warn' }}">{{ d.visibility|capitalize }}</span>
+          </td>
+          <td data-label="Deleted" class="tabular">{{ d.deleted_at }}</td>
+          <td data-label="By">{{ d.deleted_by }}</td>
+          <td data-label="Days left">
+            <span class="badge {{ 'badge--warn' if (d.days_left or 0) <= 5 else 'badge--neutral' }}">{{ d.days_left }} days</span>
+          </td>
+          <td data-label="Actions" class="table__actions">
+            <form method="POST" action="{{ url_for('recycle_restore_document') }}">
+              <input type="hidden" name="trash_file" value="{{ d.trash_file }}">
+              <button type="submit" class="btn btn--secondary btn--small">Restore</button>
+            </form>
+          </td>
+        </tr>
         {% endfor %}
-        </tbody>
+      </tbody>
     </table>
-</div>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <span class="empty-state__icon" aria-hidden="true"><svg class="icon icon--lg"><use href="#icon-file-text"></use></svg></span>
+    <p class="empty-state__title">No deleted files</p>
+    <p class="empty-state__line">Removed circulars and data tables appear here for {{ days }} days.</p>
+  </div>
+  {% endif %}
+</section>
 {% endblock %}
